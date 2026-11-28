@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: EduLabs <dev@edulabs.invalid>
+Date: Sat, 28 Nov 2026 00:00:00 +0000
+Subject: [PATCH] feat(edulabs): build stamp
+
+window.EDULABS_WEB_BUILD and <meta name="edulabs-web-build"> carry the EduLabs web build stamp
+(edulabs-web-build:<sha256 of the pin and patch set>), set at build time through EDULABS_WEB_BUILD.
+No UI or behaviour change.
+
+diff --git a/custom.js b/custom.js
+index 405b399..49ae528 100644
+--- a/custom.js
++++ b/custom.js
+@@ -2,3 +2,14 @@
+ // A couple of blank linkes follow to avoid merge conflicts.
+ 
+ 
++// EduLabs build stamp: which pinned upstream + patch set this app was built from (infra/jitsi/web-build in the EduLabs
++// repository). It only records the stamp; no UI or behaviour change.
++if (process.env.EDULABS_WEB_BUILD) {
++    window.EDULABS_WEB_BUILD = process.env.EDULABS_WEB_BUILD;
++
++    const meta = document.createElement('meta');
++
++    meta.name = 'edulabs-web-build';
++    meta.content = window.EDULABS_WEB_BUILD;
++    document.head.appendChild(meta);
++}
+diff --git a/webpack.config.js b/webpack.config.js
+index 5498565..1bb6a5e 100644
+--- a/webpack.config.js
++++ b/webpack.config.js
+@@ -333,7 +333,10 @@ module.exports = (_env, argv) => {
+                 ...config.plugins,
+                 ...getBundleAnalyzerPlugin(analyzeBundle, 'app'),
+                 new webpack.DefinePlugin({
+-                    '__DEV__': !isProduction
++                    '__DEV__': !isProduction,
++
++                    // EduLabs build stamp (infra/jitsi/web-build/build.cjs sets EDULABS_WEB_BUILD).
++                    'process.env.EDULABS_WEB_BUILD': JSON.stringify(process.env.EDULABS_WEB_BUILD || '')
+                 }),
+                 new webpack.IgnorePlugin({
+                     resourceRegExp: /^canvas$/,
