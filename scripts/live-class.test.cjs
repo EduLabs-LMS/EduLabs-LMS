@@ -142,9 +142,28 @@ test('buttons (owner, 2026-11-28): no tile view anywhere; students get exactly t
  assert.doesNotMatch(read('docs/ai/ONLINE_CLASS_RUNBOOK.md'), /TOOLBAR_BUTTONS=[^\n`]*tileview/);
 });
 
-test('the web settings applied live on the VPS on 2026-11-28 are in Git, exactly: no tile view, never crop the picture', () => {
+test('the web settings applied live on the VPS on 2026-11-28 are in Git, exactly: no tile view, never crop the picture, class audio/video quality', () => {
  const cfg = read('infra/jitsi/web/custom-config.js'), ui = read('infra/jitsi/web/custom-interface_config.js');
- assert.ok(cfg.endsWith('// Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.\nconfig.disableTileView = true;\n'));
+ assert.ok(cfg.endsWith('// Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.\nconfig.disableTileView = true;\n'
+   + '// Classes, audio: send each voice packet twice (Opus RED, where the browser supports it), so a lossy connection does not sound robotic; clearer mono voice.\n'
+   + 'config.enableOpusRed = true;\nconfig.audioQuality.opusMaxAverageBitrate = 48000;\n'
+   + '// Classes, video: more bitrate for the 720p layer so a moving camera stays sharp (upstream defaults: VP8 1.5, VP9 1.2, AV1 1.0 Mbit/s). Lower layers unchanged, so weak connections still get a smaller picture.\n'
+   + 'config.videoQuality.vp8.maxBitratesVideo = { low: 200000, standard: 500000, high: 2500000, fullHd: 3000000, ultraHd: 6000000, ssHigh: 2500000, none: 0 };\n'
+   + 'config.videoQuality.vp9.maxBitratesVideo = { low: 100000, standard: 300000, high: 2000000, fullHd: 2500000, ultraHd: 5000000, ssHigh: 2500000, none: 0 };\n'
+   + 'config.videoQuality.av1.maxBitratesVideo = { low: 100000, standard: 300000, high: 1800000, fullHd: 2000000, ultraHd: 4000000, ssHigh: 2500000, none: 0 };\n'));
+ assert.equal(crypto.createHash('sha256').update(cfg).digest('hex'), '581ce322388122b61cf1bd7646589698560f1c1ee2b73ec8721e6269e050f17b', 'byte-identical to the server file');
+ // Single stream was tried and reverted (weak links got no video at all): never set it to true in any web config file.
+ for (const f of fs.readdirSync('infra/jitsi/web').filter(f => f.endsWith('.js')))
+   assert.doesNotMatch(read(`infra/jitsi/web/${f}`), /disableSimulcast\s*[:=]\s*true/, f);
+ // Evaluated on top of upstream's defaults (which the generated config.js sets first): only 'high' raised, every other tier upstream's.
+ const q = require('./lib/jitsi-web-quality.cjs'), config = { audioQuality: { stereo: false, enableAdvancedAudioSettings: false },
+   videoQuality: Object.fromEntries(Object.entries(q.UPSTREAM).map(([c, t]) => [c, { maxBitratesVideo: { ...t } }])) };
+ vm.runInNewContext(cfg, { config });
+ assert.deepEqual(q.qualityProblems(config), []);
+ for (const c of ['vp8', 'vp9', 'av1']) for (const t of Object.keys(q.UPSTREAM[c])) if (t !== 'high') assert.equal(config.videoQuality[c].maxBitratesVideo[t], q.UPSTREAM[c][t], `${c}.${t}`);
+ assert.deepEqual([config.videoQuality.vp8.maxBitratesVideo.high, config.videoQuality.vp9.maxBitratesVideo.high, config.videoQuality.av1.maxBitratesVideo.high], [2500000, 2000000, 1800000]);
+ assert.equal(config.audioQuality.stereo, false, 'mono: upstream stereo:false kept');
+ assert.deepEqual(q.qualityProblems({ ...config, disableSimulcast: true }).length, 1);
  assert.ok(ui.endsWith('// Classes: never crop the teacher or the shared board to fill a tall phone screen; show the whole picture.\ninterfaceConfig.VIDEO_LAYOUT_FIT = "nocrop";\n'));
  assert.equal((cfg.match(/disableTileView/g) || []).length, 1); assert.equal((ui.match(/VIDEO_LAYOUT_FIT/g) || []).length, 1);
  assert.match(cfg, /^config\.whiteboard = \{ enabled: false \};$/m, 'the whiteboard stays off');

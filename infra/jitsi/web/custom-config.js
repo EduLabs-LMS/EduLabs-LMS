@@ -25,3 +25,10 @@ config.channelLastN = 4;
 config.whiteboard = { enabled: false };
 // Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.
 config.disableTileView = true;
+// Classes, audio: send each voice packet twice (Opus RED, where the browser supports it), so a lossy connection does not sound robotic; clearer mono voice.
+config.enableOpusRed = true;
+config.audioQuality.opusMaxAverageBitrate = 48000;
+// Classes, video: more bitrate for the 720p layer so a moving camera stays sharp (upstream defaults: VP8 1.5, VP9 1.2, AV1 1.0 Mbit/s). Lower layers unchanged, so weak connections still get a smaller picture.
+config.videoQuality.vp8.maxBitratesVideo = { low: 200000, standard: 500000, high: 2500000, fullHd: 3000000, ultraHd: 6000000, ssHigh: 2500000, none: 0 };
+config.videoQuality.vp9.maxBitratesVideo = { low: 100000, standard: 300000, high: 2000000, fullHd: 2500000, ultraHd: 5000000, ssHigh: 2500000, none: 0 };
+config.videoQuality.av1.maxBitratesVideo = { low: 100000, standard: 300000, high: 1800000, fullHd: 2000000, ultraHd: 4000000, ssHigh: 2500000, none: 0 };
