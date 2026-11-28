@@ -25,3 +25,5 @@ config.channelLastN = 4;
 config.whiteboard = { enabled: false };
 // Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.
 config.disableTileView = true;
+// Classes: send ONE video stream (one resolution, frame-rate layers only) from every browser, so a teacher's whole upload goes into the picture students see; Firefox otherwise splits it into 180p/360p/720p copies.
+config.disableSimulcast = true;

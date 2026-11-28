@@ -142,9 +142,12 @@ test('buttons (owner, 2026-11-28): no tile view anywhere; students get exactly t
  assert.doesNotMatch(read('docs/ai/ONLINE_CLASS_RUNBOOK.md'), /TOOLBAR_BUTTONS=[^\n`]*tileview/);
 });
 
-test('the web settings applied live on the VPS on 2026-11-28 are in Git, exactly: no tile view, never crop the picture', () => {
+test('the web settings applied live on the VPS on 2026-11-28 are in Git, exactly: no tile view, never crop the picture, one video stream', () => {
  const cfg = read('infra/jitsi/web/custom-config.js'), ui = read('infra/jitsi/web/custom-interface_config.js');
- assert.ok(cfg.endsWith('// Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.\nconfig.disableTileView = true;\n'));
+ assert.ok(cfg.endsWith('// Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.\nconfig.disableTileView = true;\n'
+  + "// Classes: send ONE video stream (one resolution, frame-rate layers only) from every browser, so a teacher's whole upload goes into the picture students see; Firefox otherwise splits it into 180p/360p/720p copies.\nconfig.disableSimulcast = true;\n"),
+  'the two lines applied live on 2026-11-28 (single stream, owner) follow disableTileView, exactly');
+ assert.equal((cfg.match(/^config\.disableSimulcast = true;$/gm) || []).length, 1, 'one video stream from every browser');
  assert.ok(ui.endsWith('// Classes: never crop the teacher or the shared board to fill a tall phone screen; show the whole picture.\ninterfaceConfig.VIDEO_LAYOUT_FIT = "nocrop";\n'));
  assert.equal((cfg.match(/disableTileView/g) || []).length, 1); assert.equal((ui.match(/VIDEO_LAYOUT_FIT/g) || []).length, 1);
  assert.match(cfg, /^config\.whiteboard = \{ enabled: false \};$/m, 'the whiteboard stays off');
