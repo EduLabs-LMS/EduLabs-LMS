@@ -18,7 +18,7 @@ config.analytics = { disabled: true };
 config.securityUi = { hideLobbyButton: true, disableLobbyPassword: true };
 config.remoteVideoMenu = { disableGrantModerator: true };
 
-// Cameras may be on (students too, owner 2026-11-28): each person receives at most four videos, so a phone never downloads thirty.
+// Cameras are off in these classes: receive at most four videos, so a phone never downloads fifteen.
 config.channelLastN = 4;
 
 // No Jitsi whiteboard for anyone (owner, 2026-11-14): its backend checks no token. Teachers share the EduLabs Board tab instead.
