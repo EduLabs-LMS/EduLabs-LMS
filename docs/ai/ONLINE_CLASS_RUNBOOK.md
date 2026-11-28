@@ -341,15 +341,16 @@ web      http://127.0.0.1:8000/ -> 200
 web      Referrer-Policy on / -> no-referrer
 web      Referrer-Policy on /libs/edulabs-missing.js -> no-referrer
 web      query strings are not logged
+web      build served -> upstream (no EduLabs stamp)
 bridge   http://127.0.0.1:8090/about/health -> 200
 focus    jicofo 127.0.0.1:8888/about/health (inside its container) -> 200
 turn     udp 51.195.252.97:3478 -> listening
 turns    tls 51.195.252.97:443 (turn.edulabs-eg.com) -> subject=CN = turn.edulabs-eg.com notAfter=...
-health: OK, 8 of 8 checks passed
+health: OK, 9 of 9 checks passed
 ```
 
 A failed check says what it got (`-> 000 (expected 200)`, `-> NOT listening`, ...), and the last line becomes
-`health: FAILED <n> of 8 checks: <names>` with exit code 1. The focus line asks jicofo from inside its container
+`health: FAILED <n> of 9 checks: <names>` with exit code 1. The focus line asks jicofo from inside its container
 (`docker compose exec -T jicofo curl http://127.0.0.1:8888/about/health`, as upstream's own `healthcheck.sh` does). It needs
 `JICOFO_ENABLE_HEALTH_CHECKS=1` in `/etc/edulabs/jitsi.env` (in `jitsi.env.example` since 2026-11-28); without it jicofo has no health
 page and the line reads `-> 404 (its health check is off: ...)`. Step 9a adds it to an existing server.
@@ -437,7 +438,7 @@ sed -i 's/^TOOLBAR_BUTTONS=.*/TOOLBAR_BUTTONS=microphone,camera,chat,raisehand,p
 stat -c '%U:%G %a' /etc/edulabs/jitsi.env           # root:root 600
 grep -E '^(JICOFO_ENABLE_HEALTH_CHECKS|TOOLBAR_BUTTONS)=' /etc/edulabs/jitsi.env
 ./jitsi.sh check && ./jitsi.sh up                    # outside class hours: re-creates jicofo and web
-./jitsi.sh health                                    # 8 lines, then "health: OK, 8 of 8 checks passed"
+./jitsi.sh health                                    # 9 lines, then "health: OK, 9 of 9 checks passed"
 ```
 
 ## 10. Connect EduLabs (only after the EduLabs part is approved and deployed)
@@ -466,14 +467,27 @@ Then redeploy EduLabs the usual way (`infra/deploy.sh`). EduLabs sends no Conten
 its pages today, so its class page can frame `$MEET_HOST` (the frame asks for camera, microphone, screen sharing and
 fullscreen); if either header is added later, it must allow that.
 
-**Teach from Chrome or Edge, with about 3 Mbit/s of free upload** (owner, 2026-11-28). A sharp camera picture needs about 3 Mbit/s
-of upload from the teacher's computer (the first class: 2.7 Mbit/s). Sharing a screen (slides, a PDF, the EduLabs Board) needs far less,
-because a still page compresses to almost nothing. Why Chrome or Edge: they send the camera as one layered stream (AV1/VP9 SVC; the pinned
-lib-jitsi-meet does this only for Chromium-based browsers newer than 112), so the bridge can give every student the best layer their
-connection takes. Firefox and Safari always send **simulcast**, three separate copies (180p, 360p, 720p) out of the same upload: in the
-first class from Firefox the "720p" copy carried only ~0.5 Mbit/s and the 360p ~0.08 Mbit/s, so students saw 240-360p quality. The class
-page tells staff on Firefox or Safari "For the sharpest video when you teach, use Chrome or Edge." (it never blocks anyone), and warns
-staff whose upload stays weak for about 20 seconds that turning the camera off and sharing the screen stays sharp.
+**Class audio and video quality** (owner, 2026-11-28: "the best stream quality and audio quality possible"; set in
+`infra/jitsi/web/custom-config.js`, the same bytes as the server file). Simulcast/SVC stays on: a weak connection gets a **smaller picture,
+never none**. (Single stream, `config.disableSimulcast`, was tried in a real class and reverted: with no smaller copy to send, students on a
+weak link got "video turned off to save bandwidth".)
+
+- **Audio:** `config.enableOpusRed = true` sends each voice packet twice (Opus RED, in browsers that support it), and
+  `audioQuality.opusMaxAverageBitrate = 48000` gives a clearer mono voice (upstream keeps `stereo: false`). Robotic or choppy voice is packet
+  loss. A duplicate packet covers a lost one.
+- **Video:** only the 720p ("high") layer gets more bits: VP8 2.5, VP9 2.0, AV1 1.8 Mbit/s (upstream 1.5, 1.2, 1.0). A picture that blurs when
+  the teacher moves is too few bits for 720p. The lower layers (180p/360p) and every other tier keep upstream's values, so weak connections
+  still get a smaller picture.
+- **The cost:** a student watching the teacher's 720p downloads up to about **2 Mbit/s (~0.9 GB per hour on mobile data)** when their
+  connection allows it. On a slower link the bridge sends a lower layer.
+
+What still matters most is the teacher. **Teach from Chrome or Edge, with about 3 Mbit/s of free upload** (the first class used 2.7 Mbit/s).
+Sharing a screen (slides, a PDF, the EduLabs Board) needs far less, because a still page compresses to almost nothing. Chrome and Edge send
+the camera as one layered stream (AV1/VP9 SVC; the pinned lib-jitsi-meet does this only for Chromium-based browsers newer than 112), and the
+bridge gives every student the best layer their connection takes. Firefox and Safari send **three separate VP8 copies** (180p, 360p, 720p)
+out of the same upload: in the first class from Firefox the 720p copy carried only ~0.5 Mbit/s. The class page tells staff on Firefox or
+Safari "For the sharpest video when you teach, use Chrome or Edge." (it never blocks anyone). Staff whose upload stays weak for about
+20 seconds are told that turning the camera off and sharing the screen stays sharp.
 
 **The Board** (no server part): staff see "Open board" on the class page. It opens `/class/<session>/board`, an EduLabs page
 with a white drawing area (pen, eraser, colours, pages, undo, save as picture), kept only in that browser. The teacher shares
@@ -545,7 +559,10 @@ cp -a /etc/edulabs/jitsi.env /root/jitsi.env.$OLD                        # back 
 
 Then, for a new upstream tag `NEW` that has been out at least two weeks: read its release notes and the diff of
 `env.example` and `docker-compose.yml` against `OLD` (and check the new release still lets the whiteboard be off); an update is a reviewed EduLabs change (new `PINNED`
-in `jitsi.sh`, `JITSI_IMAGE_VERSION` in `jitsi.env.example`, this runbook).
+in `jitsi.sh`, `JITSI_IMAGE_VERSION` in `jitsi.env.example`, this runbook). **If EduLabs' own web image is in use
+(`JITSI_WEB_IMAGE` set), the new jitsi-meet tag moves with it in the same change** (`web-build/pin.env`, a new release and image: section
+17). Until that image exists, comment out `JITSI_WEB_IMAGE` (upstream's web image of the new tag); `./jitsi.sh check` refuses an EduLabs image
+whose stamp is not this folder's.
 Then:
 
 ```bash
@@ -616,13 +633,39 @@ curl -sI "https://$MEET_HOST/" | grep -i content-security            # both orig
 
 To remove an origin, edit the same line by hand (keep `frame-ancestors` and at least one origin), then `./jitsi.sh check && ./jitsi.sh up`.
 
-## Later: the re-skin track (owner, 2026-11-28; not built)
+## 17. EduLabs' own web build (owner, 2026-11-28)
 
-The EduLabs look for Jitsi's own screens comes after the class works well, and is not part of any change so far. Plan: keep upstream
-**pinned** (the same jitsi-meet release as the images), keep EduLabs' changes as **patch files** in this repo, build **our own web
-image** from the pinned upstream plus the patches, and run **browser tests that fail when a patch no longer applies** (or no longer
-changes what it should), so an upstream update can never silently drop the EduLabs look. Until then Jitsi is configured only through
-`infra/jitsi/web/` and the meeting options EduLabs passes.
+EduLabs keeps its changes to Jitsi's web app as **patch files on a pinned upstream** (`infra/jitsi/web-build/`; how it works, how to add a
+patch: its README.md). They are built on a development PC into one release tarball, and on the VPS into a thin image. Patch 0001 is only a
+build stamp. The EduLabs look (re-skin) comes later as further patches. **Nothing is built on the VPS but the image** (a `docker build` that
+lays the tarball over the pinned base image already on the host; it downloads nothing).
+
+**Switch the web container to EduLabs' image** (outside class hours; the release tarball and its `.sha256` come from the PC, built from the
+same commit as this `/opt/jitsi/edulabs`):
+
+```bash
+cd /opt/jitsi/edulabs
+S=$(./jitsi.sh web-stamp); echo "$S"                                   # must equal the stamp printed by the PC's build
+cp /root/edulabs-jitsi-web-${S:0:12}.tar.gz /root/edulabs-jitsi-web-${S:0:12}.tar.gz.sha256 web-build/
+(cd web-build && sha256sum -c edulabs-jitsi-web-${S:0:12}.tar.gz.sha256)
+docker image inspect --format '{{.RepoDigests}}' ghcr.io/jitsi/web:stable-11248-3   # lists the pinned digest (pin.env BASE_IMAGE)
+docker build --pull=false --build-arg RELEASE=edulabs-jitsi-web-${S:0:12}.tar.gz --build-arg EDULABS_WEB_STAMP=$S \
+  -t localhost/edulabs-jitsi-web:${S:0:12} web-build
+echo "JITSI_WEB_IMAGE=localhost/edulabs-jitsi-web:${S:0:12}" >> /etc/edulabs/jitsi.env
+./jitsi.sh check && ./jitsi.sh up && ./jitsi.sh health                 # "web      build served -> EduLabs <S>"
+./test-token.sh moderator                                              # repeat the step 9 smoke test
+```
+
+`./jitsi.sh check` refuses an image that is not built on this host, has another name, or whose label stamp differs from this folder's.
+The `localhost/` name means Docker can never pull it from a registry. `./jitsi.sh pull` skips it.
+
+**Roll back to upstream's web image:** delete (or comment out) the `JITSI_WEB_IMAGE=` line in `/etc/edulabs/jitsi.env`, then
+`./jitsi.sh check && ./jitsi.sh up && ./jitsi.sh health` (the health line says `upstream (no EduLabs stamp)`). Nothing else changes: the web
+settings in `/srv/jitsi/cfg/web` are the same for both images.
+
+**A new upstream tag:** the docker-jitsi-meet tag (section 13) and the jitsi-meet tag in `web-build/pin.env` always move together, in one
+reviewed change. On the PC: change the pin, run the build, refresh any patch it names, and run the slow browser test. Then the steps
+above with the new tarball. The full procedure: `infra/jitsi/web-build/README.md`, "Moving to a new upstream tag".
 
 ## What was not verified
 

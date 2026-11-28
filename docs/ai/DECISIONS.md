@@ -710,7 +710,7 @@ The owner's decisions after the first real class on staging (teacher on a PC, st
 1. **Students may turn their cameras on** ("it's a big thing for all teachers"). They still arrive with the camera and microphone off. Earlier
    decisions stand: students never get moderator, no Jitsi whiteboard for anyone, no lobby.
 2. **First make the class work well; the EduLabs look (re-skin) comes later.** Jitsi is not restyled in this track. The later re-skin track is
-   noted in the runbook ("Later: the re-skin track"): pinned upstream + patch files + an own image, with browser tests that fail when a patch no
+   noted in the runbook (now section 17, "EduLabs' own web build"): pinned upstream + patch files + an own image, with browser tests that fail when a patch no
    longer applies. Nothing of it is built now.
 3. **For students, the large video is the teacher (or what the teacher shares)**, not whoever spoke last and not themselves. Built in the class
    page with the pinned IFrame API (no Jitsi change): a student's page keeps a moderator (the Group's staff, from the token) pinned: a staff
@@ -739,3 +739,31 @@ Also built in this track (display only; nothing changes who may join, when, or a
   `JICOFO_ENABLE_HEALTH_CHECKS=1` (without it `/about/health` answers 404). Nothing reachable from outside the host was widened.
 
 The IFrame API names used and where they were read: ONLINE_CLASS_AUDIT.md, section 12.
+
+## Jitsi web build and class quality (owner, 2026-11-28; live class track 2, branch `claude/jitsi-patches-01`; no database change)
+
+1. **Class quality: keep simulcast/SVC, give the 720p layer more bits, protect the voice** (source: the owner's chat, amendment 1 to the
+   track 2 prompt; it replaces the single-stream decision of the same day). The owner asked for "the best stream quality and audio quality
+   possible" and left the technical choice to the owner's chat. Single stream (`config.disableSimulcast`) was tried in a real class and
+   reverted on the server: on a weak link the bridge had no smaller copy to send, so students got no video at all. It is **not used**, and
+   a fast test fails if any `infra/jitsi/web/*.js` sets it to true. Instead (`infra/jitsi/web/custom-config.js`, byte-identical to the server
+   file except the reworded `channelLastN` comment):
+   - Opus RED: `enableOpusRed`, each voice packet sent twice where the browser supports audio/red.
+   - Mono voice at 48 kbit/s (`audioQuality.opusMaxAverageBitrate`).
+   - The "high" (720p) bitrate cap raised to VP8 2.5, VP9 2.0 and AV1 1.8 Mbit/s. Every other tier stays lib-jitsi-meet's default, so a
+     weak connection gets a smaller picture, never none.
+
+   The cost: a student watching the teacher's 720p downloads up to ~2 Mbit/s (~0.9 GB per hour on mobile data) when the connection allows
+   it. The teacher's browser hint stays ("use Chrome or Edge"): Chromium sends one layered VP9/AV1 stream, Firefox three VP8 copies out of
+   the same upload.
+2. **EduLabs keeps its own Jitsi web changes as patch files on a pinned upstream, built into its own web image**
+   (`infra/jitsi/web-build/`). A Jitsi update must never silently drop them:
+   - a patch that no longer applies stops the build, naming the patch and printing the rejected hunk;
+   - a patched app that does not boot fails the slow browser test (`npm run test:jitsi-web-build`);
+   - an image whose stamp is not the repo's is refused by `./jitsi.sh check`.
+
+   The tool is built now. The re-skin is not: patch 0001 only stamps the build (`window.EDULABS_WEB_BUILD`,
+   `<meta name="edulabs-web-build">`). The pin (jitsi-meet `stable/jitsi-meet_11248` = f765042b, the commit of the base image's
+   jitsi-meet-web 1.0.9442-1; lib-jitsi-meet 7d14f385; base image by digest) moves together with the docker-jitsi-meet tag. The build runs
+   on a development PC, never on the VPS. The VPS only builds the thin image. `JITSI_WEB_IMAGE` unset = upstream's web image exactly; that
+   is also the rollback.

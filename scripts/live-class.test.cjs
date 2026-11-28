@@ -210,9 +210,11 @@ test('jitsi.sh health: one line per check, a failed check never stops the next, 
  const has = name => `case ",$FAIL," in *",${name},"*) true ;; *) false ;; esac`;
  stub('sleep', 'exit 0');
  stub('timeout', 'shift; exec "$@"');
- stub('curl', `url=""; head=0; for a in "$@"; do case "$a" in http*) url=$a ;; -D) head=1 ;; esac; done
+ stub('curl', `url=""; head=0; out=""; prev=""; for a in "$@"; do case "$a" in http*) url=$a ;; -D) head=1 ;; esac; [ "$prev" = -o ] && out=$a; prev=$a; done
 case "$url" in
  *8000/healthroom*) exit 0 ;;
+ *8000/libs/app.bundle.min.js) if ${has('web')}; then printf 000; exit 56; fi
+         { printf 'var a=1;'; [ -n "$SERVED_STAMP" ] && printf 'window.EDULABS_WEB_BUILD="edulabs-web-build:%s";' "$SERVED_STAMP"; printf 'var b=2;'; } > "$out"; printf 200 ;;
  *8000*) if ${has('web')}; then printf 000; exit 56; fi
          if [ $head = 1 ]; then printf 'HTTP/1.1 200 OK\r\nReferrer-Policy: no-referrer\r\n\r\n'; else printf 200; fi ;;
  *8090*) if ${has('bridge')}; then printf 000; exit 7; fi; printf 200 ;;
@@ -226,32 +228,54 @@ esac`);
  stub('openssl', `case "$1" in s_client) cat >/dev/null; if ${has('turns')}; then exit 1; fi; echo CERT ;; x509) read l || exit 1; [ "$l" = CERT ] || exit 1; echo 'subject=CN=turn.example.test'; echo 'notAfter=Feb  1 00:00:00 2027 GMT' ;; esac`);
  const env = path.join(dir, 'jitsi.env');
  fs.writeFileSync(env, 'PUBLIC_IP=192.0.2.10\nTURN_HOST=turn.example.test\n');
- const run = fail => spawnSync('bash', ['infra/jitsi/jitsi.sh', 'health'], { encoding: 'utf8', env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, JITSI_ENV_FILE: env, JITSI_UPSTREAM_DIR: dir, FAIL: fail } });
- const names = ['web ', 'web      Referrer-Policy on / ', 'web      Referrer-Policy on /libs/edulabs-missing.js ', 'web      query strings', 'bridge ', 'focus ', 'turn ', 'turns '];
+ const run = (fail, served = '') => spawnSync('bash', ['infra/jitsi/jitsi.sh', 'health'], { encoding: 'utf8', env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, JITSI_ENV_FILE: env, JITSI_UPSTREAM_DIR: dir, FAIL: fail, SERVED_STAMP: served } });
+ const names = ['web ', 'web      Referrer-Policy on / ', 'web      Referrer-Policy on /libs/edulabs-missing.js ', 'web      query strings', 'web      build served ', 'bridge ', 'focus ', 'turn ', 'turns '];
+ const stamp = spawnSync('bash', ['infra/jitsi/jitsi.sh', 'web-stamp'], { encoding: 'utf8' }).stdout.trim();
+ assert.match(stamp, /^[0-9a-f]{64}$/);
  try {
   const ok = run('');
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   const lines = ok.stdout.trim().split('\n');
-  assert.equal(lines.length, 9, ok.stdout);
+  assert.equal(lines.length, 10, ok.stdout);
   for (const n of names) assert.ok(lines.some(l => l.startsWith(n)), n + '\n' + ok.stdout);
   assert.match(ok.stdout, /^focus    jicofo 127\.0\.0\.1:8888\/about\/health \(inside its container\) -> 200$/m);
   assert.match(ok.stdout, /^turns    tls 192\.0\.2\.10:443 \(turn\.example\.test\) -> subject=CN=turn\.example\.test notAfter=Feb  1 00:00:00 2027 GMT$/m);
-  assert.equal(lines.at(-1), 'health: OK, 8 of 8 checks passed');
+  assert.equal(lines.at(-1), 'health: OK, 9 of 9 checks passed');
+  // Which web build is served, read from /libs/app.bundle.min.js: JITSI_WEB_IMAGE unset = upstream (no stamp) ...
+  assert.match(ok.stdout, /^web      build served -> upstream \(no EduLabs stamp\)$/m);
+  const strayStamp = run('', stamp);
+  assert.equal(strayStamp.status, 1);
+  assert.match(strayStamp.stdout, new RegExp(`^web      build served -> EduLabs ${stamp}, expected upstream \\(JITSI_WEB_IMAGE unset\\)$`, 'm'));
+  assert.equal(strayStamp.stdout.trim().split('\n').at(-1), 'health: FAILED 1 of 9 checks: web-build');
+  // ... set = EduLabs with this folder's stamp; an upstream or other EduLabs bundle served instead is a failed line.
+  fs.writeFileSync(env, `PUBLIC_IP=192.0.2.10\nTURN_HOST=turn.example.test\nJITSI_WEB_IMAGE=localhost/edulabs-jitsi-web:${stamp.slice(0, 12)}\n`);
+  const ours = run('', stamp);
+  assert.equal(ours.status, 0, ours.stdout);
+  assert.match(ours.stdout, new RegExp(`^web      build served -> EduLabs ${stamp}$`, 'm'));
+  assert.equal(ours.stdout.trim().split('\n').at(-1), 'health: OK, 9 of 9 checks passed');
+  const notOurs = run('');
+  assert.equal(notOurs.status, 1);
+  assert.match(notOurs.stdout, new RegExp(`^web      build served -> upstream \\(no EduLabs stamp\\), expected EduLabs ${stamp}$`, 'm'));
+  const older = run('', 'a'.repeat(64));
+  assert.match(older.stdout, new RegExp(`^web      build served -> EduLabs ${'a'.repeat(64)}, expected EduLabs ${stamp}$`, 'm'));
+  assert.equal(older.stdout.trim().split('\n').at(-1), 'health: FAILED 1 of 9 checks: web-build');
+  fs.writeFileSync(env, 'PUBLIC_IP=192.0.2.10\nTURN_HOST=turn.example.test\n');
   // The VPS on 2026-11-28: jicofo answers 404 (its health check off). Every line still prints, TURN included; exit 1.
   const focus = run('focus404');
   assert.equal(focus.status, 1);
-  assert.equal(focus.stdout.trim().split('\n').length, 9, focus.stdout);
+  assert.equal(focus.stdout.trim().split('\n').length, 10, focus.stdout);
   assert.match(focus.stdout, /^focus .* -> 404 \(its health check is off: set JICOFO_ENABLE_HEALTH_CHECKS=1 in .*, then \.\/jitsi\.sh up\)$/m);
   assert.match(focus.stdout, /^turn     udp 192\.0\.2\.10:3478 -> listening$/m); assert.match(focus.stdout, /^turns    tls .* -> subject=/m);
-  assert.equal(focus.stdout.trim().split('\n').at(-1), 'health: FAILED 1 of 8 checks: focus');
+  assert.equal(focus.stdout.trim().split('\n').at(-1), 'health: FAILED 1 of 9 checks: focus');
   // A refused or reset connection (curl exits 7 or 56) is a failed line, never the end of the script.
   const many = run('web,bridge,focus,turn,turns');
   assert.equal(many.status, 1);
-  assert.equal(many.stdout.trim().split('\n').length, 9, many.stdout);
+  assert.equal(many.stdout.trim().split('\n').length, 10, many.stdout);
   assert.match(many.stdout, /^web      http:\/\/127\.0\.0\.1:8000\/ -> 000 \(expected 200\)$/m);
   assert.match(many.stdout, /^focus .* -> 000 \(expected 200\)$/m);
   assert.match(many.stdout, /^turns    tls 192\.0\.2\.10:443 \(turn\.example\.test\) -> NOT answering$/m);
-  assert.equal(many.stdout.trim().split('\n').at(-1), 'health: FAILED 7 of 8 checks: web referrer(/) referrer(/libs/edulabs-missing.js) bridge focus turn turns');
+  assert.match(many.stdout, /^web      build served \(\/libs\/app\.bundle\.min\.js\) -> 000 \(expected 200\)$/m);
+  assert.equal(many.stdout.trim().split('\n').at(-1), 'health: FAILED 8 of 9 checks: web referrer(/) referrer(/libs/edulabs-missing.js) web-build bridge focus turn turns');
  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
  // Nothing reachable from outside the host was widened: jicofo's REST is not switched to 0.0.0.0, the ports stay loopback.
  const envText = read('infra/jitsi/jitsi.env.example'), compose = read('infra/jitsi/compose.override.yml');

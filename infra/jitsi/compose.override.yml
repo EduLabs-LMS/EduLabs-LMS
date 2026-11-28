@@ -47,6 +47,9 @@ x-edulabs-logging: &edulabs-logging
 
 services:
   web:
+    # EduLabs' own web build when JITSI_WEB_IMAGE is set (web-build/README.md; ./jitsi.sh check refuses one not built here or with a
+    # stamp unlike this folder's); unset = upstream's own expression, exactly. Rollback: unset JITSI_WEB_IMAGE, ./jitsi.sh up.
+    image: ${JITSI_WEB_IMAGE:-${JITSI_IMAGE_REPO:-ghcr.io/jitsi}/web:${JITSI_IMAGE_VERSION:-stable-11248-3}}
     restart: unless-stopped
     tmpfs: !override
       - /run:size=16M,mode=1770,uid=1000,gid=1000,exec

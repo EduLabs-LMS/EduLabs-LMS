@@ -11,6 +11,7 @@
 #   ./jitsi.sh logs [service] [--since 30m]
 #   ./jitsi.sh health     loopback checks of web, bridge, focus, TURN: one line each, then a summary; exit 1 if any failed
 #   ./jitsi.sh stats      one snapshot of CPU / memory / network per container, plus the bridge's own numbers
+#   ./jitsi.sh web-stamp  the stamp hash of this folder's web-build/ (pin + patches); EduLabs' web image must carry it
 #
 # Its own project name (edulabs-jitsi): it never touches the EduLabs Compose project.
 set -euo pipefail
@@ -31,6 +32,36 @@ envget() { grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2-; }
 compose() {
   docker compose -p "$PROJECT" --env-file "$ENV_FILE" \
     -f "$UPSTREAM/docker-compose.yml" -f "$HERE/compose.override.yml" "$@"
+}
+
+# EduLabs' own build of Jitsi's web app (web-build/README.md). Its stamp: the pin and each patch's name and sha256, one line each,
+# exactly as web-build/build.cjs writes it; the hash of that text is what the built app and the image label carry.
+web_stamp_text() {
+  local pin=$HERE/web-build/pin.env p
+  pv() { grep -E "^$1=" "$pin" | tail -n 1 | cut -d= -f2-; }
+  printf 'edulabs-jitsi-web-build 1\n'
+  printf 'jitsi-meet %s %s %s\n' "$(pv JITSI_MEET_GIT)" "$(pv JITSI_MEET_TAG)" "$(pv JITSI_MEET_COMMIT)"
+  printf 'lib-jitsi-meet %s %s %s\n' "$(pv LIB_JITSI_MEET_GIT)" "$(pv LIB_JITSI_MEET_VERSION)" "$(pv LIB_JITSI_MEET_COMMIT)"
+  printf 'base-image %s\n' "$(pv BASE_IMAGE)"
+  for p in $(cd "$HERE/web-build/patches" && find jitsi-meet lib-jitsi-meet -maxdepth 1 -name '*.patch' 2>/dev/null | LC_ALL=C sort); do
+    printf 'patch %s %s\n' "$p" "$(sha256sum < "$HERE/web-build/patches/$p" | cut -d' ' -f1)"
+  done
+}
+web_stamp() { web_stamp_text | sha256sum | cut -d' ' -f1; }
+
+# JITSI_WEB_IMAGE unset: upstream's web image, exactly as before (rollback = unset it and ./jitsi.sh up). Set: it must be the image
+# built on THIS host from this folder's web-build/ (named localhost/... so nothing can ever pull it from a registry), carrying the
+# repo's stamp in its label.
+web_image_ok() {
+  local img want label
+  img=$(envget JITSI_WEB_IMAGE || true)
+  if [ -z "$img" ]; then echo "web image: upstream (JITSI_WEB_IMAGE unset)"; return 0; fi
+  want=$(web_stamp)
+  [ "$img" = "localhost/edulabs-jitsi-web:${want:0:12}" ] || die "JITSI_WEB_IMAGE is '$img'; this folder's web build is localhost/edulabs-jitsi-web:${want:0:12} (web-build/README.md). Unset it to serve upstream"
+  docker image inspect "$img" >/dev/null 2>&1 || die "$img is not built on this host (web-build/README.md; it is never pulled). Unset JITSI_WEB_IMAGE to serve upstream"
+  label=$(docker image inspect --format '{{ index .Config.Labels "org.edulabs.jitsi-web.stamp" }}' "$img" 2>/dev/null || true)
+  [ "$label" = "$want" ] || die "$img carries the web build stamp '${label:-none}', not this folder's $want; build it from the matching release, or unset JITSI_WEB_IMAGE"
+  echo "web image: $img (EduLabs web build $want)"
 }
 
 preflight() {
@@ -140,6 +171,7 @@ image_users_ok() {
   repo=$(envget JITSI_IMAGE_REPO); repo=${repo:-ghcr.io/jitsi}
   for svc in $S6_SERVICES; do
     img="$repo/$svc:$PINNED"
+    if [ "$svc" = web ] && [ -n "$(envget JITSI_WEB_IMAGE || true)" ]; then img=$(envget JITSI_WEB_IMAGE); fi
     if ! docker image inspect "$img" >/dev/null 2>&1; then
       [ "${1:-}" != strict ] || die "$img is not pulled yet (./jitsi.sh pull)"
       echo "note: $img is not pulled yet; ./jitsi.sh up checks its user"; continue
@@ -195,7 +227,7 @@ check_ports() {
 # ./jitsi.sh health: loopback checks of web, bridge, focus and TURN. Every check prints exactly one line, a failed check never stops the
 # ones after it, and the last line counts them; the exit code is 1 if any check failed (0 if all passed).
 #   <name padded to 8> <what was checked> -> <result>        e.g.  "bridge   http://127.0.0.1:8090/about/health -> 200"
-#   health: OK, 8 of 8 checks passed       |       health: FAILED 1 of 8 checks: focus
+#   health: OK, 9 of 9 checks passed       |       health: FAILED 1 of 9 checks: focus
 # A curl that cannot connect prints 000 (it never ends the script: set -e would otherwise stop at the first refused port).
 health() {
   local total=0 failed="" code probe p ip host cert
@@ -212,6 +244,17 @@ health() {
   probe="edulabs-health-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
   curl -s -o /dev/null "http://127.0.0.1:8000/healthroom?jwt=$probe&token=$probe" -m 5 || true; sleep 2
   if compose logs --since 2m web 2>&1 | grep -q "$probe"; then result fail "web      a query string WAS logged" query-log; else result ok "web      query strings are not logged"; fi
+  # Which web build is SERVED, read from the app bundle itself (patch 0001's stamp), not from the image label: upstream when
+  # JITSI_WEB_IMAGE is unset, else EduLabs with this folder's stamp.
+  local tmp got want
+  tmp=$(mktemp); code=$(curl -s -m 10 -o "$tmp" -w '%{http_code}' http://127.0.0.1:8000/libs/app.bundle.min.js 2>/dev/null || true)
+  got=$(grep -o 'edulabs-web-build:[0-9a-f]\{64\}' "$tmp" 2>/dev/null | head -n 1 || true); got=${got#edulabs-web-build:}; rm -f "$tmp"
+  want=""; if [ -n "$(envget JITSI_WEB_IMAGE || true)" ]; then want=$(web_stamp); fi
+  local served="upstream (no EduLabs stamp)" expected="upstream (JITSI_WEB_IMAGE unset)"
+  [ -z "$got" ] || served="EduLabs $got"; [ -z "$want" ] || expected="EduLabs $want"
+  if [ "$code" != 200 ]; then result fail "web      build served (/libs/app.bundle.min.js) -> $code (expected 200)" web-build
+  elif [ "$got" = "$want" ]; then result ok "web      build served -> $served"
+  else result fail "web      build served -> $served, expected $expected" web-build; fi
   code=$(http_code http://127.0.0.1:8090/about/health)
   [ "$code" = 200 ] && result ok "bridge   http://127.0.0.1:8090/about/health -> $code" || result fail "bridge   http://127.0.0.1:8090/about/health -> $code (expected 200)" bridge
   # jicofo's REST listens on 127.0.0.1 INSIDE its container (jicofo.rest.host; upstream publishes 8888, but that reaches nothing), and
@@ -233,19 +276,21 @@ health() {
 }
 
 case "${1:-}" in
-  check) preflight; compose config --quiet; check_ports; image_users_ok; published_ports; echo "OK: preflight passed for $PINNED" ;;
-  up) preflight; compose config --quiet; check_ports; image_users_ok strict; compose up -d --remove-orphans; compose ps; all_running 20 ;;
+  check) preflight; web_image_ok; compose config --quiet; check_ports; image_users_ok; published_ports; echo "OK: preflight passed for $PINNED" ;;
+  up) preflight; web_image_ok; compose config --quiet; check_ports; image_users_ok strict; compose up -d --remove-orphans; compose ps; all_running 20 ;;
   running) all_running 0 ;;
   ports) published_ports ;;
   down) compose down ;;
   restart) shift; compose restart "$@" ;;
   ps) shift; compose ps "$@" ;;
-  pull) preflight; compose pull ;;
+  pull) preflight   # EduLabs' web image is built here, never pulled: with JITSI_WEB_IMAGE set, pull every other service
+    if [ -n "$(envget JITSI_WEB_IMAGE || true)" ]; then compose pull $(compose config --services | grep -vx web); else compose pull; fi ;;
   config) shift; compose config "$@" ;;
   logs) shift; compose logs --tail 200 "$@" ;;
   health) health ;;
   stats)
     docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.NetIO}}' $(compose ps -q) $(docker ps -q --filter name=edulabs) 2>/dev/null || true
     echo; echo "bridge:"; curl -s http://127.0.0.1:8090/colibri/stats | python3 -c 'import json,sys; s=json.load(sys.stdin); [print(f"  {k}: {s.get(k)}") for k in ("conferences","participants","endpoints_sending_audio","endpoints_sending_video","bit_rate_download","bit_rate_upload","packet_rate_download","packet_rate_upload","stress_level")]' || echo "  (colibri stats unavailable)" ;;
-  *) sed -n '2,14p' "$0"; exit 2 ;;
+  web-stamp) web_stamp ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac
