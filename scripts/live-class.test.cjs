@@ -151,7 +151,11 @@ test('the web settings applied live on the VPS on 2026-11-28 are in Git, exactly
    + 'config.videoQuality.vp8.maxBitratesVideo = { low: 200000, standard: 500000, high: 2500000, fullHd: 3000000, ultraHd: 6000000, ssHigh: 2500000, none: 0 };\n'
    + 'config.videoQuality.vp9.maxBitratesVideo = { low: 100000, standard: 300000, high: 2000000, fullHd: 2500000, ultraHd: 5000000, ssHigh: 2500000, none: 0 };\n'
    + 'config.videoQuality.av1.maxBitratesVideo = { low: 100000, standard: 300000, high: 1800000, fullHd: 2000000, ultraHd: 4000000, ssHigh: 2500000, none: 0 };\n'));
- assert.equal(crypto.createHash('sha256').update(cfg).digest('hex'), '581ce322388122b61cf1bd7646589698560f1c1ee2b73ec8721e6269e050f17b', 'byte-identical to the server file');
+ // The server file (sha256 581ce322...) differs only in the reworded channelLastN comment, which is not deployed yet.
+ const cameras = '// Cameras may be on (students too, owner 2026-11-28): each person receives at most four videos, so a phone never downloads thirty.\n';
+ assert.equal(cfg.split(cameras).length, 2);
+ const server = cfg.replace(cameras, '// Cameras are off in these classes: receive at most four videos, so a phone never downloads fifteen.\n');
+ assert.equal(crypto.createHash('sha256').update(server).digest('hex'), '581ce322388122b61cf1bd7646589698560f1c1ee2b73ec8721e6269e050f17b', 'otherwise byte-identical to the server file');
  // Single stream was tried and reverted (weak links got no video at all): never set it to true in any web config file.
  for (const f of fs.readdirSync('infra/jitsi/web').filter(f => f.endsWith('.js')))
    assert.doesNotMatch(read(`infra/jitsi/web/${f}`), /disableSimulcast\s*[:=]\s*true/, f);
