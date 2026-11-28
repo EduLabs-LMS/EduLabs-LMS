@@ -182,10 +182,16 @@ handshake (runbook step 9 checks it).
   private address, and coturn would drop it. Nothing outside can reach 49160-49200: no rule allows it, and runbook step 9 proves it
   with an outside probe logged as `[UFW BLOCK]`, plus a relayed call. If that call fails with blocked `IN=br-jitsi` lines, the
   runbook gives one rule bound to the Jitsi network's fixed interface name `br-jitsi` (set in the override).
-- **E (published ports):** read from the stable-11248-3 Compose files: web 8000/8443 (loopback through `jitsi.env`), jicofo
-  127.0.0.1:8888, jvb 10000/udp and 127.0.0.1:8080; prosody only `expose`s; no whiteboard container; no 4443. `./jitsi.sh
-  ports` lists them from `docker compose config`, `check`/`up` refuse any non-loopback port except 10000/udp, and the runbook
-  lists the expected `ss -tulpn` lines after start.
+- **E (published ports):** what this repo publishes on the host (corrected 2026-11-28; the table at the top of
+  `infra/jitsi/compose.override.yml`): web **127.0.0.1:8000** (the Cloudflare Tunnel's meet hostname) and its unused HTTPS on
+  **127.0.0.1:8444**, the bridge's REST on **127.0.0.1:8090**, the focus (jicofo) REST on **127.0.0.1:8888**, and the media port
+  **10000/udp** (public). Upstream's stable-11248-3 defaults are web 8000/8443 and the bridge on 127.0.0.1:8080; only the host side
+  moves (`HTTPS_PORT=127.0.0.1:8444`, `JVB_COLIBRI_PORT=8090` in `jitsi.env`), because **EduLabs' Caddy already holds 127.0.0.1:8080
+  and 127.0.0.1:8443** (the Cloudflare Tunnel uses them); inside the containers the ports are upstream's. jicofo's REST listens on
+  127.0.0.1 inside its own container, so the published 8888 reaches nothing; `./jitsi.sh health` asks it from inside the container
+  (section 12). Prosody only `expose`s; no whiteboard container; no 4443. `./jitsi.sh ports` lists them from `docker compose config`,
+  `check`/`up` refuse any non-loopback port except 10000/udp and any of 8000, 8444, 8090, 8888 held by something else, and the
+  runbook lists the expected `ss -tulpn` lines after start.
 
 ## 9. Part B as built (2026-11-14; differs from the plan in section 4 where noted)
 
@@ -252,3 +258,36 @@ Read from the pinned sources (docker-jitsi-meet `stable-11248-3`, jitsi-meet `st
 - Not verified on the VPS: that the module loads in the running image, and the header and log behaviour live (runbook step 9 and
   `./jitsi.sh health` check them). nginx refuses to start on an unknown directive, so a missing module shows up as a web container that
   does not start, not as a silent gap.
+
+## 12. The class works well: IFrame API, browsers, health (owner, 2026-11-28; branch `claude/fix-live-class-01`)
+
+Read from the pinned sources (jitsi-meet `stable/jitsi-meet_11248`: `modules/API/external/external_api.js`, `modules/API/API.js`,
+`react/features/external-api/middleware.ts`; lib-jitsi-meet `v2205.0.0+7d14f385`, the version that jitsi-meet pins; docker-jitsi-meet
+`stable-11248-3`; jicofo master of 2026-11-23, the image installs jicofo from its Debian package). Not run against the real server.
+
+**What the class page uses** (`frontend/features/live-class/class-view.tsx`; the harness stub plays each one):
+
+| For | IFrame API (stable-11248-3) | Notes |
+| --- | --- | --- |
+| Teacher on the large video (students only) | events `videoConferenceJoined` (own `id`), `participantJoined` / `participantLeft` (`id`), `participantRoleChanged` (`id`, `role`), `contentSharingParticipantsChanged` (`data`: the ids sharing); request `getRoomsInfo()` (each participant's `id` and `role`); command `pinParticipant(id)` and `pinParticipant(id, 'desktop')` (a person's screen), `pinParticipant()` to unpin | `participantJoined` carries no role, so the roles are re-read with `getRoomsInfo()` whenever someone arrives. A pin is not overridden by the dominant speaker (`_electParticipantInLargeVideo` takes the pinned participant first), unlike `setLargeVideoParticipant`. The same pin is sent once more after 1.5 s: a shared screen's virtual participant can appear a moment after the share is reported. |
+| Camera blocked | events `cameraError` and `micError` (`type`, `message`) | Sent from `displayErrorsForCreateInitialLocalTracks` only: the devices opened at join. The microphone is always opened at join (muted), so a site-wide refusal is seen; a camera a student turns on later and the browser refuses goes to `TRACK_CREATE_ERROR`, which the IFrame API does not report. `NotReadableError` (device busy) arrives as `gum.general`. |
+| Weak upload (staff) | request `getConnectionStats()` (`connectionQuality`, 0-100), `isVideoMuted()`, event `videoMuteStatusChanged` (`muted`) | With the camera on, lib-jitsi-meet's `connectionQuality` is the sent bitrate against the target for the resolution (after the first 10 s); 30 is the line below which Jitsi's own indicator stops saying "good". No per-layer send bitrate is exposed. |
+
+**Why Chrome or Edge for teaching:** lib-jitsi-meet sends one layered stream (scalability mode, AV1/VP9 SVC) only when
+`browser.supportsScalabilityModeAPI()`, i.e. `isChromiumBased()` and engine version > 112. Firefox (and Safari) always get simulcast:
+three encodings of the camera from one upload budget. Measured on 2026-11-28 from Firefox: 180p, 360p and 720p, the 720p one at
+~0.5 Mbit/s and the 360p one at ~0.08 Mbit/s, so "720p" looked like 240-360p. The page tells staff on such a browser (display only).
+
+**Tile view off, no crop:** with 3+ people Jitsi switched to tile view by itself, and each viewer then asked the bridge for the teacher at
+180p or 360p although it estimated 4-6 Mbit/s to them. `config.disableTileView = true` keeps one large video (a phone then received the
+teacher at 720p30, ~540 kbit/s), and `interfaceConfig.VIDEO_LAYOUT_FIT = "nocrop"` stops a phone cropping a 16:9 camera or board to fill
+a tall screen (`'both'`, the default, crops). Both were applied live on the VPS on 2026-11-28 and are now in `infra/jitsi/web/`.
+
+**The focus health check:** `./jitsi.sh health` stopped at the focus line with exit 56 because `code=$(curl ...)` under `set -e` ends the
+script when curl fails (56: connection reset), so the TURN lines never printed. Two facts behind the failure: jicofo's REST listens on
+`127.0.0.1` **inside** its container (`jicofo.rest.host`; docker-jitsi-meet sets `0.0.0.0` only with `JICOFO_ENABLE_REST=1`), so the
+published `127.0.0.1:8888` reaches nothing; and `/about/health` exists only when `jicofo.health.enabled` is true (default false,
+`JICOFO_ENABLE_HEALTH_CHECKS=1` in docker-jitsi-meet), hence the 404 inside. Now: `JICOFO_ENABLE_HEALTH_CHECKS=1` in `jitsi.env` (jicofo
+then starts a hidden test conference every 10 s, which is what upstream's own `healthcheck.sh` expects) and the check runs
+`docker compose exec -T jicofo curl http://127.0.0.1:8888/about/health`. `JICOFO_ENABLE_REST` stays unset: it would open jicofo's whole REST
+interface (conference requests among it) to the whole Docker network.

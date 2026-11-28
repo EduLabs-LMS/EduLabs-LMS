@@ -72,3 +72,29 @@ export function parseOpenRow(row: unknown): (Omit<LiveClassReply, 'join'> & { ro
     ...(state === 'open' ? { room: text('room')!, moderator: r.moderator as boolean, displayName: text('displayName')! } : {}),
   };
 }
+
+/**
+ * Who a student sees on the large video (owner, 2026-11-28): the teacher or what the teacher shares, never whoever spoke last and never
+ * themselves. `order` is the meeting's participants in the order they arrived (the page's own observation), `moderators` the staff among
+ * them (the meeting's role), `sharing` who shares a screen now, latest last. A sharing staff member wins (the latest one if several);
+ * otherwise the first staff member to arrive. Null when no staff member is there. Staff are never pinned (the page does not call this).
+ */
+export function liveClassStage(p: { me?: string; order: readonly string[]; moderators: ReadonlySet<string>; sharing: readonly string[] }): { id: string; screen: boolean } | null {
+  const staff = (id: string) => id !== p.me && p.moderators.has(id);
+  const sharer = [...p.sharing].reverse().find(staff);
+  if (sharer) return { id: sharer, screen: true };
+  const first = p.order.find(staff);
+  return first ? { id: first, screen: false } : null;
+}
+
+/** Weak upload (staff, camera on): the meeting's own send-quality figure (0-100) below this for WEAK_UPLOAD_MS shows the warning. */
+export const WEAK_UPLOAD_QUALITY = 30;
+export const WEAK_UPLOAD_MS = 20000;
+/** How often the page reads the meeting's connection figures (staff only). */
+export const STATS_POLL_MS = 5000;
+
+/** A teacher's browser sends one layered stream (sharp at any size) only when it is Chromium-based; Firefox and Safari send simulcast. */
+export function chromiumBrowser(nav: { userAgent?: string; userAgentData?: { brands?: readonly { brand: string }[] } }) {
+  if (nav.userAgentData) return Boolean(nav.userAgentData.brands?.some(b => b.brand === 'Chromium'));
+  return /\bChrome\/\d/.test(nav.userAgent ?? '');
+}

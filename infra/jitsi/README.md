@@ -12,9 +12,9 @@ copy-paste procedure (install, firewall, DNS, tunnel, start, health, logs, load,
 | `turnserver.conf.template` | coturn: TURN over TLS on 443/tcp, TURN on 3478/udp, relays only to this host's bridge |
 | `render-turn.sh` | Writes `/etc/edulabs/jitsi/turnserver.conf` from the template and the env file |
 | `certbot-deploy-hook.sh` | Puts the renewed TURN certificate where coturn reads it and restarts coturn |
-| `jitsi.sh` | The only way to run the project: `check`, `up`, `down`, `logs`, `health`, `stats`, ... |
+| `jitsi.sh` | The only way to run the project: `check`, `up`, `down`, `logs`, `health`, `stats`, ... `health` prints one line per check (web, Referrer-Policy, query log, bridge, focus from inside its container, TURN, TURN over TLS) and a summary, and exits 1 if any failed (runbook step 9) |
 | `test-token.sh` | A 10-minute test address (moderator or member) for a smoke test before EduLabs is wired up |
-| `web/custom-config.js`, `web/custom-interface_config.js` | No deep linking, name from the token, branding off, no whiteboard |
+| `web/custom-config.js`, `web/custom-interface_config.js` | No deep linking, name from the token, branding off, no whiteboard, no tile view, never crop the picture (`VIDEO_LAYOUT_FIT = "nocrop"`). Changing them on a running server: runbook step 9a |
 | `web/nginx-custom/edulabs.conf` | The meet host's nginx: no access log (addresses carry tokens), `Referrer-Policy: no-referrer` on every response |
 
 Secrets never live in Git. EduLabs talks to this server through one module (`server/services/live-class-provider.ts`) and

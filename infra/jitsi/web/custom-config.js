@@ -23,3 +23,5 @@ config.channelLastN = 4;
 
 // No Jitsi whiteboard for anyone (owner, 2026-11-14): its backend checks no token. Teachers share the EduLabs Board tab instead.
 config.whiteboard = { enabled: false };
+// Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.
+config.disableTileView = true;

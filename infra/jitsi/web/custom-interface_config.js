@@ -13,3 +13,5 @@ interfaceConfig.MOBILE_APP_PROMO = false;
 interfaceConfig.HIDE_INVITE_MORE_HEADER = true;
 // Fifteen students joining one after another should not cover the teacher's screen with notices.
 interfaceConfig.DISABLE_JOIN_LEAVE_NOTIFICATIONS = true;
+// Classes: never crop the teacher or the shared board to fill a tall phone screen; show the whole picture.
+interfaceConfig.VIDEO_LAYOUT_FIT = "nocrop";

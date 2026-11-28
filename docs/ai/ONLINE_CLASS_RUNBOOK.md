@@ -26,7 +26,7 @@ run by Claude: the files were written and checked on a development PC only (see 
 | **443/tcp** | public | coturn **TURN over TLS** for phones on networks that block UDP (it looks like HTTPS). Caddy is on 127.0.0.1 only, so the public 443 is free (step 1 checks it). |
 | **3478/udp** | public | coturn TURN/STUN over UDP for networks that block port 10000 but allow 3478. |
 | 127.0.0.1:8000/tcp | loopback | Jitsi web, reached only by the Cloudflare Tunnel (meet hostname). |
-| 127.0.0.1:8444, :8090, :8888/tcp | loopback | Jitsi's own (unused HTTPS; bridge and focus health/stats). Loopback only. |
+| 127.0.0.1:8444, :8090, :8888/tcp | loopback | Jitsi's own (unused HTTPS; bridge and focus health/stats). Loopback only. jicofo's REST listens on 127.0.0.1 inside its container, so 8888 reaches nothing; `./jitsi.sh health` asks jicofo from inside the container. |
 
 EduLabs' Caddy already publishes **127.0.0.1:8080 and 127.0.0.1:8443** (the Cloudflare Tunnel uses them), so Jitsi is moved
 off both on the host side: `HTTPS_PORT=127.0.0.1:8444` (web's unused HTTPS, container port 8443) and `JVB_COLIBRI_PORT=8090`
@@ -319,7 +319,7 @@ app win under contention. Every container: restart `unless-stopped`, logs 3 x 10
 
 ```bash
 cd /opt/jitsi/edulabs
-./jitsi.sh health                 # web 200, Referrer-Policy on a page and a 404, query strings not logged, bridge 200, focus 200, turn, turns
+./jitsi.sh health                 # one line per check, then a summary; exit 1 if any failed (format below)
 curl -sI "https://$MEET_HOST/" | head -1                       # HTTP/2 200 through Cloudflare
 curl -sI "https://$MEET_HOST/" | grep -i content-security       # frame-ancestors https://staging.edulabs-eg.com
 curl -s  "https://$MEET_HOST/config.js" | grep -E 'disableDeepLinking|enableClosePage' | head    # true / false
@@ -332,6 +332,27 @@ curl -s -o /dev/null "https://$MEET_HOST/smoketest?jwt=TEST&token=TEST"; sleep 3
 ./test-token.sh moderator         # open the printed address on the teacher's laptop (Chrome or Edge)
 ./test-token.sh member <room>     # same room name as the line above; open on an Android phone ON MOBILE DATA (Wi-Fi off)
 ```
+
+`./jitsi.sh health` prints one line per check, `<name> <what was checked> -> <result>`, and never stops early (a refused or reset
+connection is `-> 000` on that line, not the end of the script). Healthy:
+
+```
+web      http://127.0.0.1:8000/ -> 200
+web      Referrer-Policy on / -> no-referrer
+web      Referrer-Policy on /libs/edulabs-missing.js -> no-referrer
+web      query strings are not logged
+bridge   http://127.0.0.1:8090/about/health -> 200
+focus    jicofo 127.0.0.1:8888/about/health (inside its container) -> 200
+turn     udp 51.195.252.97:3478 -> listening
+turns    tls 51.195.252.97:443 (turn.edulabs-eg.com) -> subject=CN = turn.edulabs-eg.com notAfter=...
+health: OK, 8 of 8 checks passed
+```
+
+A failed check says what it got (`-> 000 (expected 200)`, `-> NOT listening`, ...), and the last line becomes
+`health: FAILED <n> of 8 checks: <names>` with exit code 1. The focus line asks jicofo from inside its container
+(`docker compose exec -T jicofo curl http://127.0.0.1:8888/about/health`, as upstream's own `healthcheck.sh` does). It needs
+`JICOFO_ENABLE_HEALTH_CHECKS=1` in `/etc/edulabs/jitsi.env` (in `jitsi.env.example` since 2026-11-28); without it jicofo has no health
+page and the line reads `-> 404 (its health check is off: ...)`. Step 9a adds it to an existing server.
 
 Expected, and what each line proves:
 
@@ -372,6 +393,53 @@ room, and in Chrome on the laptop open `chrome://webrtc-internals`: the phone's 
 this one rule (it matches only packets arriving on the Jitsi Docker interface, which no outside host can send on) and
 retry: `ufw allow in on br-jitsi to 51.195.252.97 port 49160:49200 proto udp comment 'EduLabs class: relay, Jitsi network only'`.
 
+## 9a. Change an `infra/jitsi` file on the running server
+
+The server's copy of this repo's `infra/jitsi/` is `/opt/jitsi/edulabs`; the web files Jitsi reads are installed from it into
+`/srv/jitsi/cfg/web` (step 5). The web container copies that folder into `/run/web/config/` when it starts and **generates** the
+running `config.js` (upstream's defaults + `custom-config.js`) and `interface_config.js` (upstream's + `custom-interface_config.js`)
+there; nginx serves those two generated files. Never edit `/run/web/config` by hand except as below. After any change, check that the
+server copy is the Git copy: `sha256sum /opt/jitsi/edulabs/web/*.js /srv/jitsi/cfg/web/custom-*.js` against `sha256sum infra/jitsi/web/*.js`
+in the deployed commit. The first line below replaces `/opt/jitsi/edulabs` entirely: move any backup kept inside it first (the
+2026-11-28 live edits kept backups on the server), e.g. to `/root/`.
+
+```bash
+cd /opt/jitsi && rm -rf /opt/jitsi/edulabs && cp -r "$EDULABS_SRC/infra/jitsi" /opt/jitsi/edulabs && chmod 0755 /opt/jitsi/edulabs/*.sh && cd /opt/jitsi/edulabs
+CFG=/srv/jitsi/cfg
+install -m 0644 web/custom-config.js           $CFG/web/custom-config.js
+install -m 0644 web/custom-interface_config.js $CFG/web/custom-interface_config.js
+```
+
+**With a restart** (simplest; outside class hours: everyone in a class reconnects): `./jitsi.sh restart web`, then
+`curl -s http://127.0.0.1:8000/config.js | tail -n 2` and `curl -s http://127.0.0.1:8000/interface_config.js | tail -n 2` show the new last
+lines. **Without a restart** (nobody is disconnected; people get the change the next time they open the class): regenerate the two files
+inside the running container the way its start script does (read from the stable-11248-3 image's `/etc/s6-overlay/scripts/config`; not yet
+run on the VPS), then check the same two `curl` lines:
+
+```bash
+docker exec "$(./jitsi.sh ps -q web)" bash -c 'set -e; cd /run/web/config
+  cp /config/custom-config.js /config/custom-interface_config.js .
+  : "${XMPP_HIDDEN_DOMAIN:=$XMPP_RECORDER_DOMAIN}"; export XMPP_HIDDEN_DOMAIN
+  { tpl /defaults/system-config.js; tpl /defaults/settings-config.js; cat custom-config.js; } > config.js.new
+  cat /defaults/interface_config.js custom-interface_config.js > interface_config.js.new
+  mv config.js.new config.js; mv interface_config.js.new interface_config.js'
+```
+
+A change to `jitsi.env` or `compose.override.yml` always needs `./jitsi.sh check && ./jitsi.sh up` (it re-creates the containers whose
+settings changed).
+
+**Applying live class track 1 (2026-11-28, `claude/fix-live-class-01`)** on a server that already has the two web lines:
+
+```bash
+# copy infra/jitsi and the two web files as above (their sha256 must equal the Git copies), then the two env changes:
+grep -q '^JICOFO_ENABLE_HEALTH_CHECKS=' /etc/edulabs/jitsi.env || echo 'JICOFO_ENABLE_HEALTH_CHECKS=1' >> /etc/edulabs/jitsi.env
+sed -i 's/^TOOLBAR_BUTTONS=.*/TOOLBAR_BUTTONS=microphone,camera,chat,raisehand,participants-pane,fullscreen,settings,hangup/' /etc/edulabs/jitsi.env
+stat -c '%U:%G %a' /etc/edulabs/jitsi.env           # root:root 600
+grep -E '^(JICOFO_ENABLE_HEALTH_CHECKS|TOOLBAR_BUTTONS)=' /etc/edulabs/jitsi.env
+./jitsi.sh check && ./jitsi.sh up                    # outside class hours: re-creates jicofo and web
+./jitsi.sh health                                    # 8 lines, then "health: OK, 8 of 8 checks passed"
+```
+
 ## 10. Connect EduLabs (only after the EduLabs part is approved and deployed)
 
 EduLabs needs four settings in its own protected web env (`/etc/edulabs/web.env`, root 0600). With any of them missing,
@@ -397,6 +465,15 @@ grep -E '^LIVE_CLASS_(PROVIDER|URL|APP_ID)=' /etc/edulabs/web.env      # the sec
 Then redeploy EduLabs the usual way (`infra/deploy.sh`). EduLabs sends no Content-Security-Policy or Permissions-Policy on
 its pages today, so its class page can frame `$MEET_HOST` (the frame asks for camera, microphone, screen sharing and
 fullscreen); if either header is added later, it must allow that.
+
+**Teach from Chrome or Edge, with about 3 Mbit/s of free upload** (owner, 2026-11-28). A sharp camera picture needs about 3 Mbit/s
+of upload from the teacher's computer (the first class: 2.7 Mbit/s). Sharing a screen (slides, a PDF, the EduLabs Board) needs far less,
+because a still page compresses to almost nothing. Why Chrome or Edge: they send the camera as one layered stream (AV1/VP9 SVC; the pinned
+lib-jitsi-meet does this only for Chromium-based browsers newer than 112), so the bridge can give every student the best layer their
+connection takes. Firefox and Safari always send **simulcast**, three separate copies (180p, 360p, 720p) out of the same upload: in the
+first class from Firefox the "720p" copy carried only ~0.5 Mbit/s and the 360p ~0.08 Mbit/s, so students saw 240-360p quality. The class
+page tells staff on Firefox or Safari "For the sharpest video when you teach, use Chrome or Edge." (it never blocks anyone), and warns
+staff whose upload stays weak for about 20 seconds that turning the camera off and sharing the screen stays sharp.
 
 **The Board** (no server part): staff see "Open board" on the class page. It opens `/class/<session>/board`, an EduLabs page
 with a white drawing area (pen, eraser, colours, pages, undo, save as picture), kept only in that browser. The teacher shares
@@ -431,10 +508,31 @@ uptime                                   # load average; above 4 means the CPUs 
 docker inspect -f '{{.Name}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' $(docker ps -aq)
 ```
 
-What to expect for ~15 phones with cameras off and the teacher sharing a PDF or the EduLabs Board tab (estimates, to be confirmed by
-the first real class): bridge download ~1-3 Mbit/s (the teacher), upload ~15-40 Mbit/s (one screen stream per student), bridge
-CPU well under one core. Write down the first class's numbers in this file. If the bridge's stress level stays above 0.8, or
-EduLabs pages slow down while a class runs, that is the signal to move classes to their own server.
+**The first class's numbers** (2026-11-28, staging, measured on the bridge with `/debug?full=true`): the teacher on a PC, students on
+Android phones (Firefox and Chrome); 3 people, one camera (the teacher's). Roles were right (teacher OWNER, students PARTICIPANT).
+
+| | Measured |
+| --- | --- |
+| Whole VPS | ~2.5% CPU |
+| Bridge (jvb), one camera on | ~5% of one core, 300 MB; stress level 0.03; ~0.55 Mbit/s out per viewer of the teacher's 720p |
+| Bridge, cameras off | ~3% of one core, ~0.01 Mbit/s out |
+| Teacher's PC upload (Firefox) | ~2.7 Mbit/s; VP8 simulcast 180p/360p/720p, the 720p layer ~0.5 Mbit/s, the 360p ~0.08 Mbit/s |
+| Before the fix | with 3 people Jitsi switched to tile view by itself and each viewer asked for the teacher at 180p or 360p although the bridge estimated 4-6 Mbit/s to them; the phone cropped the 16:9 camera to a near-square (`VIDEO_LAYOUT_FIT` 'both') |
+| After `disableTileView` + `VIDEO_LAYOUT_FIT = "nocrop"` | one large video; the phone received the teacher's camera at 720p30, ~540 kbit/s ("way better") |
+
+**Student cameras are allowed** (owner, 2026-11-28): students still arrive with the camera and microphone off and may turn the camera on.
+Each person receives at most 4 videos at a time (`config.channelLastN = 4`), so many cameras on do not mean many streams to each phone; a
+student's large video stays the teacher (or what the teacher shares).
+
+**Planned limits on this VPS until a load test proves otherwise** (owner, 2026-11-28; documented, not enforced by EduLabs):
+
+- about **30 students per class with student cameras on**;
+- about **50 students per class with only the teacher's camera** (note: `MAX_PARTICIPANTS=40` in `jitsi.env` still refuses the 41st
+  person; raising it is a separate, reviewed change);
+- **at most 2 classes at the same time**.
+
+If the bridge's stress level stays above 0.8, or EduLabs pages slow down while a class runs, that is the signal to stop growing and move
+classes to their own server. Write the next real classes' numbers (people, cameras on, bridge CPU, stress, Mbit/s) under this table.
 
 ## 13. Update safely (outside class hours)
 
@@ -517,6 +615,14 @@ curl -sI "https://$MEET_HOST/" | grep -i content-security            # both orig
 ```
 
 To remove an origin, edit the same line by hand (keep `frame-ancestors` and at least one origin), then `./jitsi.sh check && ./jitsi.sh up`.
+
+## Later: the re-skin track (owner, 2026-11-28; not built)
+
+The EduLabs look for Jitsi's own screens comes after the class works well, and is not part of any change so far. Plan: keep upstream
+**pinned** (the same jitsi-meet release as the images), keep EduLabs' changes as **patch files** in this repo, build **our own web
+image** from the pinned upstream plus the patches, and run **browser tests that fail when a patch no longer applies** (or no longer
+changes what it should), so an upstream update can never silently drop the EduLabs look. Until then Jitsi is configured only through
+`infra/jitsi/web/` and the meeting options EduLabs passes.
 
 ## What was not verified
 

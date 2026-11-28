@@ -9,7 +9,7 @@
 #   ./jitsi.sh ps | pull | config
 #   ./jitsi.sh ports      every port the Compose files publish (from `docker compose config`), plus coturn's host listeners
 #   ./jitsi.sh logs [service] [--since 30m]
-#   ./jitsi.sh health     loopback checks of web, bridge, focus, TURN
+#   ./jitsi.sh health     loopback checks of web, bridge, focus, TURN: one line each, then a summary; exit 1 if any failed
 #   ./jitsi.sh stats      one snapshot of CPU / memory / network per container, plus the bridge's own numbers
 #
 # Its own project name (edulabs-jitsi): it never touches the EduLabs Compose project.
@@ -192,6 +192,46 @@ check_ports() {
   [ -z "$bad" ] || die "a port would be published publicly besides jvb 10000/udp: $bad"
 }
 
+# ./jitsi.sh health: loopback checks of web, bridge, focus and TURN. Every check prints exactly one line, a failed check never stops the
+# ones after it, and the last line counts them; the exit code is 1 if any check failed (0 if all passed).
+#   <name padded to 8> <what was checked> -> <result>        e.g.  "bridge   http://127.0.0.1:8090/about/health -> 200"
+#   health: OK, 8 of 8 checks passed       |       health: FAILED 1 of 8 checks: focus
+# A curl that cannot connect prints 000 (it never ends the script: set -e would otherwise stop at the first refused port).
+health() {
+  local total=0 failed="" code probe p ip host cert
+  result() { total=$((total + 1)); echo "$2"; [ "$1" = ok ] || failed="$failed $3"; }   # $1 ok|fail, $2 the line, $3 the check's name
+  http_code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "$@" 2>/dev/null || true; }
+  code=$(http_code http://127.0.0.1:8000/)
+  [ "$code" = 200 ] && result ok "web      http://127.0.0.1:8000/ -> $code" || result fail "web      http://127.0.0.1:8000/ -> $code (expected 200)" web
+  # The meet host's privacy settings, live: the header on a page and on an error, and a token-like query never reaches the log.
+  for p in / /libs/edulabs-missing.js; do   # a page, and a 404 in a location with its own add_header
+    if { curl -s -m 5 -o /dev/null -D - "http://127.0.0.1:8000$p" 2>/dev/null || true; } | tr -d '\r' | grep -qix 'referrer-policy: no-referrer'; then
+      result ok "web      Referrer-Policy on $p -> no-referrer"
+    else result fail "web      Referrer-Policy on $p -> MISSING" "referrer($p)"; fi
+  done
+  probe="edulabs-health-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
+  curl -s -o /dev/null "http://127.0.0.1:8000/healthroom?jwt=$probe&token=$probe" -m 5 || true; sleep 2
+  if compose logs --since 2m web 2>&1 | grep -q "$probe"; then result fail "web      a query string WAS logged" query-log; else result ok "web      query strings are not logged"; fi
+  code=$(http_code http://127.0.0.1:8090/about/health)
+  [ "$code" = 200 ] && result ok "bridge   http://127.0.0.1:8090/about/health -> $code" || result fail "bridge   http://127.0.0.1:8090/about/health -> $code (expected 200)" bridge
+  # jicofo's REST listens on 127.0.0.1 INSIDE its container (jicofo.rest.host; upstream publishes 8888, but that reaches nothing), and
+  # /about/health exists only with JICOFO_ENABLE_HEALTH_CHECKS=1 (else 404). So ask from inside the container, as its own
+  # healthcheck.sh does; nothing is opened wider. 000 = the container is not running or did not answer.
+  code=$(compose exec -T jicofo curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:8888/about/health 2>/dev/null || true)
+  code=${code:-000}
+  case "$code" in
+    200) result ok "focus    jicofo 127.0.0.1:8888/about/health (inside its container) -> $code" ;;
+    404) result fail "focus    jicofo 127.0.0.1:8888/about/health (inside its container) -> 404 (its health check is off: set JICOFO_ENABLE_HEALTH_CHECKS=1 in $ENV_FILE, then ./jitsi.sh up)" focus ;;
+    *) result fail "focus    jicofo 127.0.0.1:8888/about/health (inside its container) -> $code (expected 200)" focus ;;
+  esac
+  ip=$(envget PUBLIC_IP || true); host=$(envget TURN_HOST || true)
+  if ss -Hlunp 'sport = :3478' 2>/dev/null | grep -q turnserver; then result ok "turn     udp $ip:3478 -> listening"; else result fail "turn     udp $ip:3478 -> NOT listening" turn; fi
+  cert=$(echo | timeout 5 openssl s_client -connect "$ip:443" -servername "$host" 2>/dev/null | openssl x509 -noout -subject -enddate 2>/dev/null | tr '\n' ' ' || true)
+  if [ -n "$cert" ]; then result ok "turns    tls $ip:443 ($host) -> ${cert% }"; else result fail "turns    tls $ip:443 ($host) -> NOT answering" turns; fi
+  if [ -z "$failed" ]; then echo "health: OK, $total of $total checks passed"; return 0; fi
+  echo "health: FAILED $(wc -w <<<"$failed" | tr -d ' ') of $total checks:$failed"; return 1
+}
+
 case "${1:-}" in
   check) preflight; compose config --quiet; check_ports; image_users_ok; published_ports; echo "OK: preflight passed for $PINNED" ;;
   up) preflight; compose config --quiet; check_ports; image_users_ok strict; compose up -d --remove-orphans; compose ps; all_running 20 ;;
@@ -203,22 +243,7 @@ case "${1:-}" in
   pull) preflight; compose pull ;;
   config) shift; compose config "$@" ;;
   logs) shift; compose logs --tail 200 "$@" ;;
-  health)
-    ok=0
-    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/) ; echo "web      http://127.0.0.1:8000/            -> $code"; [ "$code" = 200 ] || ok=1
-    # The meet host's privacy settings, live: the header on a page and on an error, and a token-like query never reaches the log.
-    for p in / /libs/edulabs-missing.js; do   # a page, and a 404 in a location with its own add_header
-      if curl -s -o /dev/null -D - "http://127.0.0.1:8000$p" | tr -d '\r' | grep -qix 'referrer-policy: no-referrer'; then echo "web      Referrer-Policy on $p: no-referrer"; else echo "web      Referrer-Policy MISSING on $p"; ok=1; fi
-    done
-    probe="edulabs-health-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
-    curl -s -o /dev/null "http://127.0.0.1:8000/healthroom?jwt=$probe&token=$probe"; sleep 2
-    if compose logs --since 2m web 2>&1 | grep -q "$probe"; then echo "web      a query string WAS logged"; ok=1; else echo "web      query strings are not logged"; fi
-    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/about/health) ; echo "bridge   http://127.0.0.1:8090/about/health -> $code"; [ "$code" = 200 ] || ok=1
-    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8888/about/health) ; echo "focus    http://127.0.0.1:8888/about/health -> $code"; [ "$code" = 200 ] || ok=1
-    ip=$(envget PUBLIC_IP); host=$(envget TURN_HOST)
-    if ss -Hlunp 'sport = :3478' | grep -q turnserver; then echo "turn     udp $ip:3478 listening"; else echo "turn     udp 3478 NOT listening"; ok=1; fi
-    if echo | timeout 5 openssl s_client -connect "$ip:443" -servername "$host" 2>/dev/null | openssl x509 -noout -subject -enddate; then :; else echo "turns    tls $ip:443 NOT answering"; ok=1; fi
-    exit $ok ;;
+  health) health ;;
   stats)
     docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.NetIO}}' $(compose ps -q) $(docker ps -q --filter name=edulabs) 2>/dev/null || true
     echo; echo "bridge:"; curl -s http://127.0.0.1:8090/colibri/stats | python3 -c 'import json,sys; s=json.load(sys.stdin); [print(f"  {k}: {s.get(k)}") for k in ("conferences","participants","endpoints_sending_audio","endpoints_sending_video","bit_rate_download","bit_rate_upload","packet_rate_download","packet_rate_upload","stress_level")]' || echo "  (colibri stats unavailable)" ;;

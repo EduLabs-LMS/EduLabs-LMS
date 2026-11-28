@@ -28,7 +28,8 @@ export function liveClassConfig(env: Record<string, string | undefined> = proces
 export const liveClassConfigured = (env: Record<string, string | undefined> = process.env) => liveClassConfig(env) !== null;
 
 /** The buttons everyone has (TOOLBAR_BUTTONS in jitsi.env), and what staff add. Display only: the limits are in ONLINE_CLASS_AUDIT.md, "Known limits". */
-export const STUDENT_BUTTONS = ['microphone', 'camera', 'chat', 'raisehand', 'participants-pane', 'tileview', 'fullscreen', 'settings', 'hangup'] as const;
+export const STUDENT_BUTTONS = ['microphone', 'camera', 'chat', 'raisehand', 'participants-pane', 'fullscreen', 'settings', 'hangup'] as const;
+// No 'tileview' (owner, 2026-11-28): tile view is off on the server (custom-config.js disableTileView); its small tiles ask for 180p.
 // Never 'whiteboard' (owner, 2026-11-14): Jitsi's whiteboard backend checks no token, so it is not run; teachers share the EduLabs Board tab.
 export const STAFF_BUTTONS = [...STUDENT_BUTTONS, 'desktop', 'recording'] as const;
 export const TOKEN_MAX_SECONDS = 3 * 3600;

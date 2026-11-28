@@ -2,6 +2,7 @@
 // options), the pre-mark rule of Take attendance, the REAL middleware, the HTTP handler gates, the migration's shape and the locales.
 // No network, no database: docs/ai/TESTING.md lists the SQL suite (supabase/tests/live-class.sql) and the browser harness.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), vm = require('vm'), ts = require('typescript'), crypto = require('crypto');
+const os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const { manifest, hashes } = require('./lib/migrations.cjs');
 const read = f => fs.readFileSync(f, 'utf8');
 function load(file, deps = {}) {
@@ -122,6 +123,120 @@ test('provider: staff get screen sharing and recording buttons and start talking
  assert.match(read('infra/jitsi/jitsi.env.example'), new RegExp('^TOOLBAR_BUTTONS=' + [...provider.STUDENT_BUTTONS].join(',') + '$', 'm'));
 });
 
+test('buttons (owner, 2026-11-28): no tile view anywhere; students get exactly their eight, never share screen, recording, whiteboard or a moderator action', () => {
+ const c = provider.liveClassConfig(ENV), now = Date.now();
+ const student = provider.classJoin(c, { room: 'a'.repeat(64), name: 'S', moderator: false, title: 'T', closesAt: now + 3600000, now });
+ const staff = provider.classJoin(c, { room: 'a'.repeat(64), name: 'T', moderator: true, title: 'T', closesAt: now + 3600000, now });
+ assert.equal(JSON.stringify([...provider.STUDENT_BUTTONS]), JSON.stringify(['microphone', 'camera', 'chat', 'raisehand', 'participants-pane', 'fullscreen', 'settings', 'hangup']));
+ assert.equal(JSON.stringify([...provider.STAFF_BUTTONS]), JSON.stringify([...provider.STUDENT_BUTTONS, 'desktop', 'recording']));
+ assert.equal(JSON.stringify(student.options.configOverwrite.toolbarButtons), JSON.stringify([...provider.STUDENT_BUTTONS]));
+ // Jitsi's names for screen sharing, recording, the whiteboard and the moderator-only actions (stable-11248-3 toolbar).
+ for (const b of ['desktop', 'recording', 'livestreaming', 'whiteboard', 'sharedvideo', 'etherpad', 'security', 'mute-everyone', 'mute-video-everyone', 'invite', 'embedmeeting', 'tileview'])
+  assert.ok(!student.options.configOverwrite.toolbarButtons.includes(b), 'student: ' + b);
+ for (const list of [provider.STUDENT_BUTTONS, provider.STAFF_BUTTONS, staff.options.configOverwrite.toolbarButtons, student.options.configOverwrite.toolbarButtons]) assert.ok(!list.includes('tileview'));
+ const env = read('infra/jitsi/jitsi.env.example');
+ assert.doesNotMatch(env.match(/^TOOLBAR_BUTTONS=.*$/m)[0], /tileview|desktop|recording|whiteboard/);
+ assert.doesNotMatch(staff.openUrl + student.openUrl, /tileview/);
+ const code = t => t.split('\n').filter(l => !/^\s*(#|\/\/)/.test(l)).join('\n');
+ for (const f of ['server/services/live-class-provider.ts', 'infra/jitsi/test-token.sh', 'infra/jitsi/jitsi.env.example', 'frontend/features/live-class/class-view.tsx']) assert.doesNotMatch(code(read(f)), /tileview/, f);
+ assert.doesNotMatch(read('docs/ai/ONLINE_CLASS_RUNBOOK.md'), /TOOLBAR_BUTTONS=[^\n`]*tileview/);
+});
+
+test('the web settings applied live on the VPS on 2026-11-28 are in Git, exactly: no tile view, never crop the picture', () => {
+ const cfg = read('infra/jitsi/web/custom-config.js'), ui = read('infra/jitsi/web/custom-interface_config.js');
+ assert.ok(cfg.endsWith('// Classes: one large video (the speaker, normally the teacher), never tile view: with 3+ people its small tiles request 180p.\nconfig.disableTileView = true;\n'));
+ assert.ok(ui.endsWith('// Classes: never crop the teacher or the shared board to fill a tall phone screen; show the whole picture.\ninterfaceConfig.VIDEO_LAYOUT_FIT = "nocrop";\n'));
+ assert.equal((cfg.match(/disableTileView/g) || []).length, 1); assert.equal((ui.match(/VIDEO_LAYOUT_FIT/g) || []).length, 1);
+ assert.match(cfg, /^config\.whiteboard = \{ enabled: false \};$/m, 'the whiteboard stays off');
+ for (const t of [cfg, ui]) assert.doesNotMatch(t, /\r/);
+});
+
+test('the large video for students: a sharing staff member, else the first staff member to arrive, never themselves; the browser hint\'s test', () => {
+ const stage = (order, moderators, sharing = [], me = 'me') => JSON.parse(JSON.stringify(live.liveClassStage({ me, order, moderators: new Set(moderators), sharing })));
+ assert.deepEqual(stage(['me', 's1', 't1'], ['t1']), { id: 't1', screen: false });
+ assert.deepEqual(stage(['t1', 'a1'], ['t1', 'a1']), { id: 't1', screen: false }, 'the first to arrive');
+ assert.deepEqual(stage(['t1', 'a1'], ['t1', 'a1'], ['a1']), { id: 'a1', screen: true }, 'the one sharing');
+ assert.deepEqual(stage(['t1', 'a1'], ['t1', 'a1'], ['a1', 't1']), { id: 't1', screen: true }, 'the latest sharer');
+ assert.deepEqual(stage(['t1', 's1'], ['t1'], ['s1']), { id: 't1', screen: false }, 'a student sharing is never put on the large video');
+ assert.equal(stage(['me', 's1'], []), null, 'no staff: nobody pinned');
+ assert.equal(stage(['me'], ['me'], ['me']), null, 'never the viewer');
+ assert.equal(live.chromiumBrowser({ userAgentData: { brands: [{ brand: 'Chromium' }, { brand: 'Google Chrome' }] } }), true);
+ assert.equal(live.chromiumBrowser({ userAgentData: { brands: [{ brand: 'Chromium' }, { brand: 'Microsoft Edge' }] } }), true);
+ assert.equal(live.chromiumBrowser({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0' }), false);
+ assert.equal(live.chromiumBrowser({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15' }), false);
+ assert.equal(live.chromiumBrowser({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1' }), false, 'Chrome on iPad is WebKit');
+ assert.equal(live.chromiumBrowser({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36' }), true);
+ assert.equal(live.WEAK_UPLOAD_MS, 20000); assert.equal(live.WEAK_UPLOAD_QUALITY, 30);
+ // The class page uses only IFrame API names that exist in stable-11248-3 (jitsi-meet stable/jitsi-meet_11248, modules/API/external/external_api.js).
+ const view = read('frontend/features/live-class/class-view.tsx');
+ const events = [...view.matchAll(/addListener\('([A-Za-z]+)'/g)].map(m => m[1]).sort();
+ assert.deepEqual([...new Set(events)], ['cameraError', 'contentSharingParticipantsChanged', 'micError', 'participantJoined', 'participantLeft', 'participantRoleChanged', 'readyToClose', 'videoConferenceJoined', 'videoMuteStatusChanged']);
+ assert.deepEqual([...new Set([...view.matchAll(/executeCommand\('([A-Za-z]+)'/g)].map(m => m[1]))], ['pinParticipant']);
+ assert.ok(view.includes('stops.push(staffView ? watchUpload(api, weak => { if (!gone) setWeakUpload(weak); }) : followStaff(api));'), 'staff are never pinned to anyone; students never read upload figures');
+ assert.match(view, /\{stage !== 'failed' && staffView && !chromium && <p [^>]*data-browser-hint>/, 'the browser hint is for staff only');
+ assert.match(view, /\{stage !== 'failed' && staffView && weakUpload && <p [^>]*data-weak-upload>/);
+ assert.doesNotMatch(view.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''), /console\.|openUrl\)/, 'nothing logs the meeting address');
+});
+
+// ./jitsi.sh health against stub commands (curl, docker, ss, openssl, timeout, sleep): every check prints its line, the summary counts
+// failures, the exit code is 1 when any check failed. Needs a POSIX shell (skipped on Windows).
+test('jitsi.sh health: one line per check, a failed check never stops the next, the summary and the exit code', { skip: process.platform === 'win32' && 'needs a POSIX shell' }, () => {
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jitsi-health-')), bin = path.join(dir, 'bin');
+ fs.mkdirSync(bin);
+ const stub = (name, body) => fs.writeFileSync(path.join(bin, name), '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+ const has = name => `case ",$FAIL," in *",${name},"*) true ;; *) false ;; esac`;
+ stub('sleep', 'exit 0');
+ stub('timeout', 'shift; exec "$@"');
+ stub('curl', `url=""; head=0; for a in "$@"; do case "$a" in http*) url=$a ;; -D) head=1 ;; esac; done
+case "$url" in
+ *8000/healthroom*) exit 0 ;;
+ *8000*) if ${has('web')}; then printf 000; exit 56; fi
+         if [ $head = 1 ]; then printf 'HTTP/1.1 200 OK\r\nReferrer-Policy: no-referrer\r\n\r\n'; else printf 200; fi ;;
+ *8090*) if ${has('bridge')}; then printf 000; exit 7; fi; printf 200 ;;
+ *) printf 000; exit 7 ;;
+esac`);
+ stub('docker', `case " $* " in
+ *" exec -T jicofo curl "*) if ${has('focus404')}; then printf 404; exit 22; elif ${has('focus')}; then echo 'service "jicofo" is not running' >&2; exit 1; fi; printf 200 ;;
+ *" logs "*) exit 0 ;;
+esac`);
+ stub('ss', `if ${has('turn')}; then exit 0; fi; echo 'UNCONN 0 0 192.0.2.10:3478 0.0.0.0:* users:(("turnserver",pid=1,fd=1))'`);
+ stub('openssl', `case "$1" in s_client) cat >/dev/null; if ${has('turns')}; then exit 1; fi; echo CERT ;; x509) read l || exit 1; [ "$l" = CERT ] || exit 1; echo 'subject=CN=turn.example.test'; echo 'notAfter=Feb  1 00:00:00 2027 GMT' ;; esac`);
+ const env = path.join(dir, 'jitsi.env');
+ fs.writeFileSync(env, 'PUBLIC_IP=192.0.2.10\nTURN_HOST=turn.example.test\n');
+ const run = fail => spawnSync('bash', ['infra/jitsi/jitsi.sh', 'health'], { encoding: 'utf8', env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, JITSI_ENV_FILE: env, JITSI_UPSTREAM_DIR: dir, FAIL: fail } });
+ const names = ['web ', 'web      Referrer-Policy on / ', 'web      Referrer-Policy on /libs/edulabs-missing.js ', 'web      query strings', 'bridge ', 'focus ', 'turn ', 'turns '];
+ try {
+  const ok = run('');
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  const lines = ok.stdout.trim().split('\n');
+  assert.equal(lines.length, 9, ok.stdout);
+  for (const n of names) assert.ok(lines.some(l => l.startsWith(n)), n + '\n' + ok.stdout);
+  assert.match(ok.stdout, /^focus    jicofo 127\.0\.0\.1:8888\/about\/health \(inside its container\) -> 200$/m);
+  assert.match(ok.stdout, /^turns    tls 192\.0\.2\.10:443 \(turn\.example\.test\) -> subject=CN=turn\.example\.test notAfter=Feb  1 00:00:00 2027 GMT$/m);
+  assert.equal(lines.at(-1), 'health: OK, 8 of 8 checks passed');
+  // The VPS on 2026-11-28: jicofo answers 404 (its health check off). Every line still prints, TURN included; exit 1.
+  const focus = run('focus404');
+  assert.equal(focus.status, 1);
+  assert.equal(focus.stdout.trim().split('\n').length, 9, focus.stdout);
+  assert.match(focus.stdout, /^focus .* -> 404 \(its health check is off: set JICOFO_ENABLE_HEALTH_CHECKS=1 in .*, then \.\/jitsi\.sh up\)$/m);
+  assert.match(focus.stdout, /^turn     udp 192\.0\.2\.10:3478 -> listening$/m); assert.match(focus.stdout, /^turns    tls .* -> subject=/m);
+  assert.equal(focus.stdout.trim().split('\n').at(-1), 'health: FAILED 1 of 8 checks: focus');
+  // A refused or reset connection (curl exits 7 or 56) is a failed line, never the end of the script.
+  const many = run('web,bridge,focus,turn,turns');
+  assert.equal(many.status, 1);
+  assert.equal(many.stdout.trim().split('\n').length, 9, many.stdout);
+  assert.match(many.stdout, /^web      http:\/\/127\.0\.0\.1:8000\/ -> 000 \(expected 200\)$/m);
+  assert.match(many.stdout, /^focus .* -> 000 \(expected 200\)$/m);
+  assert.match(many.stdout, /^turns    tls 192\.0\.2\.10:443 \(turn\.example\.test\) -> NOT answering$/m);
+  assert.equal(many.stdout.trim().split('\n').at(-1), 'health: FAILED 7 of 8 checks: web referrer(/) referrer(/libs/edulabs-missing.js) bridge focus turn turns');
+ } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+ // Nothing reachable from outside the host was widened: jicofo's REST is not switched to 0.0.0.0, the ports stay loopback.
+ const envText = read('infra/jitsi/jitsi.env.example'), compose = read('infra/jitsi/compose.override.yml');
+ assert.match(envText, /^JICOFO_ENABLE_HEALTH_CHECKS=1$/m);
+ assert.doesNotMatch(envText, /^JICOFO_ENABLE_REST=/m);
+ assert.doesNotMatch(compose.split('\n').filter(l => !/^\s*#/.test(l)).join('\n'), /ports:/, 'the override publishes nothing');
+});
+
 test('no Jitsi whiteboard: not started, switched off in the web config, refused by jitsi.sh check (owner, 2026-11-14)', () => {
  const sh = read('infra/jitsi/jitsi.sh'), compose = read('infra/jitsi/compose.override.yml'), env = read('infra/jitsi/jitsi.env.example');
  const code = t => t.split('\n').filter(l => !/^\s*#/.test(l)).join('\n');
@@ -151,7 +266,7 @@ test('the meet host: no access log, Referrer-Policy on every response, through t
  assert.ok(sh.includes("for p in / /libs/edulabs-missing.js; do"));
  assert.ok(sh.includes("| tr -d '\\r' | grep -qix 'referrer-policy: no-referrer'"));
  assert.ok(sh.includes('curl -s -o /dev/null "http://127.0.0.1:8000/healthroom?jwt=$probe&token=$probe"'));
- assert.ok(sh.includes('if compose logs --since 2m web 2>&1 | grep -q "$probe"; then echo "web      a query string WAS logged"; ok=1;'));
+ assert.ok(sh.includes('if compose logs --since 2m web 2>&1 | grep -q "$probe"; then result fail "web      a query string WAS logged" query-log;'));
  const book = read('docs/ai/ONLINE_CLASS_RUNBOOK.md');
  assert.ok(book.includes('install -m 0644 /opt/jitsi/edulabs/web/nginx-custom/edulabs.conf    $CFG/web/nginx-custom/edulabs.conf'));
  assert.ok(book.includes('curl -s -o /dev/null "https://$MEET_HOST/smoketest?jwt=TEST&token=TEST"; sleep 3\n./jitsi.sh logs web --since 5m | grep -c TEST'));

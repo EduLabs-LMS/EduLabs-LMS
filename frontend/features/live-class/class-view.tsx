@@ -5,11 +5,21 @@ import { Loader2 } from 'lucide-react';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { Icon } from '@/frontend/components/design/icon';
-import type { LiveClassJoin, LiveClassReply } from '@/shared/live-class';
+import { chromiumBrowser, liveClassStage, STATS_POLL_MS, WEAK_UPLOAD_MS, WEAK_UPLOAD_QUALITY, type LiveClassJoin, type LiveClassReply } from '@/shared/live-class';
 
 type Failure = 'denied' | 'off' | 'failed' | 'busy' | 'signin';
 type Load = { kind: 'loading' } | { kind: 'error'; failure: Failure } | { kind: 'ready'; reply: LiveClassReply };
-type Meeting = { dispose(): void; addListener(event: string, fn: () => void): void };
+/** The parts of the meeting server's IFrame API this page uses (all present in the pinned release; docs/ai/ONLINE_CLASS_AUDIT.md, section 12). */
+type MeetingEvent = { id?: string; role?: string; data?: unknown; muted?: boolean; type?: string };
+type RoomsInfo = { rooms?: { isMainRoom?: boolean; participants?: ({ id?: string; role?: string } | null | undefined)[] }[] };
+type Meeting = {
+  dispose(): void;
+  addListener(event: string, fn: (e: MeetingEvent) => void): void;
+  executeCommand(name: string, ...args: unknown[]): void;
+  getRoomsInfo(): Promise<RoomsInfo>;
+  getConnectionStats(): Promise<{ connectionQuality?: number }>;
+  isVideoMuted(): Promise<boolean>;
+};
 type MeetingApi = new (domain: string, options: Record<string, unknown>) => Meeting;
 declare global { interface Window { JitsiMeetExternalAPI?: MeetingApi } }
 
@@ -42,6 +52,89 @@ function loadScript(src: string): Promise<void> {
   return p;
 }
 
+/** A camera or microphone the browser would not open: permission denied, or the device is busy (another app or tab holds it). */
+const DEVICE_BLOCKED = new Set(['gum.permission_denied', 'gum.general']);
+/** The same pin once more after a change: a shared screen reaches the meeting a moment after it reports the share. */
+export const PIN_AGAIN_MS = 1500;
+
+/**
+ * Students (owner, 2026-11-28): keep a staff member on the large video, never whoever spoke last and never themselves. A staff member
+ * sharing a screen wins (their screen), else the first staff member to arrive (the meeting cannot tell who pressed Start class). Roles come
+ * from the meeting (moderator = the Group's staff, from the token), re-read whenever someone arrives; the rule is liveClassStage.
+ */
+function followStaff(api: Meeting) {
+  let me: string | undefined, pinned = '', alive = true, again: ReturnType<typeof setTimeout> | undefined;
+  let order: string[] = [], sharing: string[] = [];
+  const moderators = new Set<string>();
+  const pin = () => {
+    const to = liveClassStage({ me, order, moderators, sharing });
+    const key = to ? to.id + (to.screen ? ' screen' : '') : '';
+    if (!alive || key === pinned) return;
+    pinned = key;
+    clearTimeout(again);
+    const send = () => {
+      if (!alive || pinned !== key) return;
+      if (to) api.executeCommand('pinParticipant', to.id, ...(to.screen ? ['desktop'] : []));
+      else api.executeCommand('pinParticipant');   // nobody from staff left: unpin
+    };
+    send();
+    if (to) again = setTimeout(send, PIN_AGAIN_MS);
+  };
+  // The meeting's own list is the truth: who is there (in arrival order, as first seen here) and who is a moderator.
+  const read = () => api.getRoomsInfo().then(info => {
+    if (!alive) return;
+    const room = info?.rooms?.find(r => r.isMainRoom) ?? info?.rooms?.[0];
+    const now = (room?.participants ?? []).filter((x): x is { id: string; role?: string } => typeof x?.id === 'string');
+    const ids = new Set(now.map(x => x.id));
+    order = [...order.filter(id => ids.has(id)), ...now.map(x => x.id).filter(id => !order.includes(id))];
+    moderators.clear();
+    for (const x of now) if (x.role === 'moderator') moderators.add(x.id);
+    pin();
+  }, () => undefined);
+  api.addListener('videoConferenceJoined', e => { me = e.id; void read(); });
+  api.addListener('participantJoined', e => { if (e.id && !order.includes(e.id)) order.push(e.id); void read(); });
+  api.addListener('participantLeft', e => {
+    order = order.filter(id => id !== e.id); sharing = sharing.filter(id => id !== e.id);
+    if (e.id) moderators.delete(e.id);
+    pin();
+  });
+  api.addListener('participantRoleChanged', e => {
+    if (!e.id) return;
+    if (e.role === 'moderator') moderators.add(e.id); else moderators.delete(e.id);
+    pin();
+  });
+  api.addListener('contentSharingParticipantsChanged', e => {
+    const ids = Array.isArray(e.data) ? e.data.filter((x): x is string => typeof x === 'string') : [];
+    sharing = [...sharing.filter(id => ids.includes(id)), ...ids.filter(id => !sharing.includes(id))];   // latest sharer last
+    pin();
+  });
+  return () => { alive = false; clearTimeout(again); };
+}
+
+/**
+ * Staff: the meeting's own send-quality figure (0-100; with the camera on it compares what this browser uploads with what a sharp
+ * picture needs). Below WEAK_UPLOAD_QUALITY for WEAK_UPLOAD_MS with the camera on: report weak; recovered or camera off: not.
+ */
+function watchUpload(api: Meeting, report: (weak: boolean) => void) {
+  let camera = true, since = 0, alive = true, timer: ReturnType<typeof setInterval> | undefined;
+  const off = () => { camera = false; since = 0; report(false); };
+  api.addListener('videoMuteStatusChanged', e => { if (e.muted === true) off(); else if (e.muted === false) camera = true; });
+  api.addListener('cameraError', off);
+  const tick = () => api.getConnectionStats().then(stats => {
+    if (!alive) return;
+    const q = stats?.connectionQuality;
+    if (camera && typeof q === 'number' && q < WEAK_UPLOAD_QUALITY) {
+      since ||= Date.now();
+      if (Date.now() - since >= WEAK_UPLOAD_MS) report(true);
+    } else { since = 0; report(false); }
+  }, () => undefined);
+  api.addListener('videoConferenceJoined', () => {
+    api.isVideoMuted().then(muted => { if (alive && muted) off(); }, () => undefined);
+    if (!timer) timer = setInterval(() => void tick(), STATS_POLL_MS);
+  });
+  return () => { alive = false; clearInterval(timer); };
+}
+
 /**
  * The class page (/class/<session>): one Session's EduLabs class, for its Group's staff and students. The database decides who may open it and
  * when (15 minutes before the start to 30 minutes after the end); this page only shows the state it returns: early, waiting for the teacher,
@@ -57,10 +150,15 @@ export function LiveClassView({ sessionId, start }: { sessionId: string; start: 
   // Join again / Open it here instead: the meeting waits for the fresh reply (a new token), never rejoining with the previous one first.
   const [renewing, setRenewing] = useState(false);
   const [stage, setStage] = useState<'idle' | 'loading' | 'shown' | 'failed'>('idle');
+  // Lines under the meeting: the camera or microphone did not open (everyone); a weak upload (staff); not a Chromium browser (staff).
+  const [deviceBlocked, setDeviceBlocked] = useState(false);
+  const [weakUpload, setWeakUpload] = useState(false);
+  const [chromium, setChromium] = useState(true);
   const [revision, setRevision] = useState(0);
   const askStart = useRef(start);
   const host = useRef<HTMLDivElement>(null);
   const meeting = useRef<Meeting | null>(null);
+  const blockedLine = useRef<HTMLParagraphElement>(null);
 
   const ask = useCallback(async (begin: boolean, signal: AbortSignal) => {
     try {
@@ -98,28 +196,42 @@ export function LiveClassView({ sessionId, start }: { sessionId: string; start: 
 
   const reply = load.kind === 'ready' ? load.reply : null;
   const join: LiveClassJoin | undefined = reply?.state === 'open' && !left && !elsewhere && !renewing ? reply.join : undefined;
+  const staffView = reply?.staff === true;
+
+  // Read once in the browser (never on the server): only a hint, it never blocks anyone.
+  useEffect(() => { setChromium(chromiumBrowser(navigator as unknown as Parameters<typeof chromiumBrowser>[0])); }, []);
 
   // The meeting itself, on this page. Disposed when leaving the page or the class.
   useEffect(() => {
     if (!join || !host.current) return;
     let gone = false;
-    setStage('loading');
+    const stops: (() => void)[] = [];
+    setStage('loading'); setDeviceBlocked(false); setWeakUpload(false);
     loadScript(join.scriptUrl).then(() => {
       if (gone || !host.current || !window.JitsiMeetExternalAPI) return;
       const api = new window.JitsiMeetExternalAPI(join.domain, { ...join.options, parentNode: host.current, lang: language });
       meeting.current = api;
       api.addListener('videoConferenceJoined', () => { if (!gone) setStage('shown'); });
       api.addListener('readyToClose', () => { if (!gone) setLeft(true); });
+      const blocked = (e: MeetingEvent) => { if (!gone && DEVICE_BLOCKED.has(e.type ?? '')) setDeviceBlocked(true); };
+      api.addListener('cameraError', blocked);
+      api.addListener('micError', blocked);
+      stops.push(staffView ? watchUpload(api, weak => { if (!gone) setWeakUpload(weak); }) : followStaff(api));
       setStage('shown');
     }).catch(() => { if (!gone) setStage('failed'); });
-    return () => { gone = true; meeting.current?.dispose(); meeting.current = null; };
-  }, [join, language]);
+    return () => { gone = true; stops.forEach(stop => stop()); meeting.current?.dispose(); meeting.current = null; };
+  }, [join, language, staffView]);
 
   // A phone: once the meeting is shown (and the "Opening" line above it is gone), bring all of it on screen: its controls are at its bottom
   // edge. The stylesheet sizes it to fit between the header and the bottom tabs.
   useEffect(() => {
     if (stage === 'shown' && host.current && window.matchMedia('(max-width: 767px)').matches) host.current.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [stage]);
+
+  // A phone: the meeting fills the screen, so the "camera didn't open" line under it is brought into view once when it appears.
+  useEffect(() => {
+    if (deviceBlocked && blockedLine.current && window.matchMedia('(max-width: 767px)').matches) blockedLine.current.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [deviceBlocked]);
 
   async function startNow() {
     setStarting(true);
@@ -176,7 +288,10 @@ export function LiveClassView({ sessionId, start }: { sessionId: string; start: 
       {stage === 'loading' && <p role="status" className="d-body d-live-class-note"><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> <L id="lc.loading" /></p>}
       {stage === 'failed' && <div role="alert" data-stage-failed className="d-card d-card--pad d-stack"><p className="d-body"><L id="lc.failed" /></p><div className="d-live-class-actions"><Button type="button" data-retry onClick={rejoin}><L id="lc.retry" /></Button>{newTab(true)}</div></div>}
       <div ref={host} data-live-class-stage className="d-live-class-stage" hidden={stage === 'failed'} />
-      {stage !== 'failed' && <p className="d-meta d-live-class-note" data-new-tab-hint><L id="lc.new_tab_hint" /> {newTab(false)}</p>}
+      {stage !== 'failed' && deviceBlocked && <p ref={blockedLine} role="alert" className="d-body" data-device-blocked><L id="lc.device_blocked" /> {newTab(false)}</p>}
+      {stage !== 'failed' && staffView && weakUpload && <p role="status" className="d-body" data-weak-upload><L id="lc.weak_upload" /></p>}
+      {stage !== 'failed' && staffView && !chromium && <p className="d-meta" data-browser-hint><L id="lc.browser_hint" /></p>}
+      {stage !== 'failed' && !deviceBlocked && <p className="d-meta d-live-class-note" data-new-tab-hint><L id="lc.new_tab_hint" /> {newTab(false)}</p>}
     </>}
     {/* Staff only (display; the Board page itself refuses anyone but the Group's staff). Jitsi's own whiteboard is off for everyone. */}
     {reply?.staff && !left && (reply.state === 'ready' || reply.state === 'open') && <p className="d-meta d-live-class-note" data-board-hint>

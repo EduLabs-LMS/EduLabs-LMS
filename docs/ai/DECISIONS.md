@@ -601,7 +601,7 @@ Draft migration `20261115120000_exams_drafts_and_demo_v7.sql`, **not applied any
 3. **The window and who.** The database decides (`private.live_class_open`): the Group's staff (`can_manage_group`: owner, instructor, the Group's assistants) and its current students (`can_view_group`) only, from 15 minutes before the start to 30 minutes after the end, never for a cancelled Session or an archived Group. Anyone else gets "Session unavailable" with no hint the Session exists. A student gets no room until staff pressed **Start class**; the page waits and asks again every 10 seconds.
 4. **Start class.** The first start creates a random 64-hex room for that Session, sends "Your class has started" once to the Group's students (new type `class_started`, its own In-app and Push switches), and writes `live_class_start` to the Group audit. Later starts and every open only return the room.
 5. **The token.** HS256 signed on the server with the shared secret: `aud` and `iss` = the app id, `sub` = the meeting host, `room` = that Session's room, `nbf` = now - 30 s, `exp` = the class's closing time but at most 3 hours ahead, `context.user` = `{ name, moderator }`. No e-mail, no account id. `moderator` only for staff. The browser gets the token inside the meeting options only for state "open"; replies are `no-store` with no referrer.
-6. **Buttons.** Students: microphone, camera, chat, raise hand, participants, tile view, full screen, settings, hang up (the server's `TOOLBAR_BUTTONS`); they start muted with the camera off. Staff add screen sharing and recording. **No whiteboard for anyone** (item 14). What Jitsi enforces and what is display only: `docs/ai/ONLINE_CLASS_AUDIT.md`, section 7.
+6. **Buttons.** Students: microphone, camera, chat, raise hand, participants, tile view, full screen, settings, hang up (the server's `TOOLBAR_BUTTONS`); they start muted with the camera off. (Tile view removed 2026-11-28: "The EduLabs class works well" below.) Staff add screen sharing and recording. **No whiteboard for anyone** (item 14). What Jitsi enforces and what is display only: `docs/ai/ONLINE_CLASS_AUDIT.md`, section 7.
 7. **Attendance (owner's answer 3).** Opening a class records a join row (who, first and last time, how often) and **never writes attendance**. The teacher's own Take attendance screen shows "Joined online" and, once per visit on a sheet that has started and is not finished or cancelled, saves the joined students who are still "not marked" as Present through the existing save queue, as the teacher. A mark (or a tap made meanwhile) is never changed; the sheet is never finished by it. A join row means "a token was issued", not proof the student stayed connected.
 8. **Notices.** EduLabs class Sessions now also get the existing "starts soon" reminder and the per-Session notices (added, moved, cancelled, restored); both link to `/class/<session>`. The Group-level "joining details" notice still needs a link (nothing to join before the class starts), so EduLabs Groups do not get it. Reminders are sent even when the server is not configured; the link then says live classes are not available.
 9. **Demo data** is seed version 9 (module `live_class`, DEMO_DATA.md): the rule "extend the demo seed in the same change" holds.
@@ -702,3 +702,40 @@ per student per homework and per exam (`private.upload_cap()`), the 41st refused
 references are listed for cleanup (`expired_homework_uploads`, new `expired_exam_uploads`), nothing is deleted yet.
 
 Full list, proofs, numbers and the dev checklist: `docs/ai/fixes/TRACK-03-full-time.md`.
+
+## The EduLabs class works well (owner, 2026-11-28; live class track 1, branch `claude/fix-live-class-01`; no database change)
+
+The owner's decisions after the first real class on staging (teacher on a PC, students on Android phones; numbers in ONLINE_CLASS_RUNBOOK.md, step 12):
+
+1. **Students may turn their cameras on** ("it's a big thing for all teachers"). They still arrive with the camera and microphone off. Earlier
+   decisions stand: students never get moderator, no Jitsi whiteboard for anyone, no lobby.
+2. **First make the class work well; the EduLabs look (re-skin) comes later.** Jitsi is not restyled in this track. The later re-skin track is
+   noted in the runbook ("Later: the re-skin track"): pinned upstream + patch files + an own image, with browser tests that fail when a patch no
+   longer applies. Nothing of it is built now.
+3. **For students, the large video is the teacher (or what the teacher shares)**, not whoever spoke last and not themselves. Built in the class
+   page with the pinned IFrame API (no Jitsi change): a student's page keeps a moderator (the Group's staff, from the token) pinned: a staff
+   member sharing a screen first (their screen; the latest sharer if several), else the first staff member to arrive. The meeting cannot tell
+   who pressed Start class, so "first to arrive" stands in for it. Re-chosen when staff arrive, leave, or start or stop sharing; with no staff
+   in the class, nobody is pinned. Staff are never pinned. Tile view is off on the server (`config.disableTileView`, applied live and now in
+   Git) and its button is gone from every list; the picture is never cropped to fill a phone (`VIDEO_LAYOUT_FIT = "nocrop"`).
+4. **Planned limits on the current VPS until a load test proves otherwise:** about **30 students per class with student cameras on**, about
+   **50 with only the teacher's camera**, **at most 2 classes at the same time**. Documented (runbook step 12), **not enforced in code** in this
+   track. (Jitsi's own `MAX_PARTICIPANTS=40` in `jitsi.env` still refuses a 41st person; raising it is a separate change.)
+
+Also built in this track (display only; nothing changes who may join, when, or as what):
+
+- **Teacher browser hint:** staff on a browser that is not Chromium-based (Firefox, Safari, Chrome on iPad) see one line under the meeting:
+  "For the sharpest video when you teach, use Chrome or Edge." Firefox and Safari send the camera as simulcast (three thin copies); Chromium
+  sends one layered stream. Detection: `navigator.userAgentData` brands (Chromium), else "Chrome/" in the user agent. Never blocks anyone.
+- **Camera blocked:** when the meeting reports the camera or microphone could not be opened (`gum.permission_denied`, or `gum.general`, which
+  is how a busy device arrives), staff and students get one line on how to allow it for the site, with "Open in a new tab". The pinned release
+  reports this only for the devices opened at join (the microphone always, the teacher's camera); a camera a student switches on later and the
+  browser refuses is not reported by the IFrame API.
+- **Weak upload (staff, camera on):** the meeting's own send-quality figure (`getConnectionStats().connectionQuality`, which with the camera on
+  compares what the browser uploads with what a sharp picture needs) below 30 for about 20 seconds shows "Your internet upload is weak; ..."
+  until it recovers or the camera is turned off. Students' pages never read it.
+- **`./jitsi.sh health`:** every check prints one line, a failure never stops the next, a summary line, exit 1 if any failed. The focus is asked
+  from inside its container (jicofo's REST listens on 127.0.0.1 there), and jicofo's health check is switched on with
+  `JICOFO_ENABLE_HEALTH_CHECKS=1` (without it `/about/health` answers 404). Nothing reachable from outside the host was widened.
+
+The IFrame API names used and where they were read: ONLINE_CLASS_AUDIT.md, section 12.

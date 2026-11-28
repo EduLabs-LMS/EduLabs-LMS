@@ -71,23 +71,45 @@ createRoot(document.getElementById('root')).render(
  </LanguageProvider>);
 `;
 
-// ---- the stub of the meeting server's IFrame API: the same constructor and the three things the page uses (addListener, dispose, the iframe
-// in parentNode). It records what it was given, and window.__hangup() is the meeting's own Leave (readyToClose).
+// ---- the stub of the meeting server's IFrame API: the same constructor and what the page uses from it in stable-11248-3 (addListener,
+// dispose, executeCommand, getRoomsInfo, getConnectionStats, isVideoMuted, the iframe in parentNode). It records what it was given and every
+// command (window.__commands). The harness plays the meeting through window.__meet: people arrive (participant-joined carries no role, as in
+// the real API; the role is only in rooms-info), leave, change role, share a screen; a camera or microphone fails; the upload figure.
+// window.__hangup() is the meeting's own Leave (readyToClose).
 const stubApi = `(function () {
- window.__meetings = window.__meetings || []; window.__disposed = window.__disposed || 0;
+ window.__meetings = window.__meetings || []; window.__disposed = window.__disposed || 0; window.__commands = window.__commands || [];
+ window.__statsReads = window.__statsReads || 0;
  window.JitsiMeetExternalAPI = function (domain, options) {
-  var listeners = {}, frame = document.createElement('iframe');
-  var emit = function (e) { (listeners[e] || []).forEach(function (fn) { fn(); }); };
+  var listeners = {}, frame = document.createElement('iframe'), alive = true;
+  var emit = function (e, data) { if (alive) (listeners[e] || []).forEach(function (fn) { fn(data || {}); }); };
   frame.src = 'https://' + domain + '/' + options.roomName; frame.title = 'Synthetic meeting';
   frame.setAttribute('allow', 'camera; microphone; display-capture; fullscreen'); frame.style.width = '100%'; frame.style.height = '100%';
   options.parentNode.appendChild(frame);
   var o = options.configOverwrite || {};
+  var claims = JSON.parse(atob(options.jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  var meId = 'local' + window.__meetings.length;
+  var people = [{ id: meId, role: claims.context.user.moderator ? 'moderator' : 'participant' }];
   window.__meetings.push({ domain: domain, roomName: options.roomName, jwt: options.jwt, lang: options.lang, name: options.userInfo && options.userInfo.displayName,
    toolbarButtons: o.toolbarButtons, startWithAudioMuted: o.startWithAudioMuted, startWithVideoMuted: o.startWithVideoMuted, disableDeepLinking: o.disableDeepLinking, inPage: !!options.parentNode });
   window.__hangup = function () { emit('readyToClose'); };
+  window.__meet = {
+   me: meId,
+   join: function (id, role) { people.push({ id: id, role: role }); emit('participantJoined', { id: id, displayName: id }); },
+   leave: function (id) { people = people.filter(function (p) { return p.id !== id; }); emit('participantLeft', { id: id }); },
+   role: function (id, role) { people.forEach(function (p) { if (p.id === id) p.role = role; }); emit('participantRoleChanged', { id: id, role: role }); },
+   share: function (ids) { emit('contentSharingParticipantsChanged', { data: ids }); },
+   emit: emit
+  };
   this.addListener = function (e, fn) { (listeners[e] = listeners[e] || []).push(fn); };
-  this.dispose = function () { frame.remove(); window.__disposed++; };
-  setTimeout(function () { emit('videoConferenceJoined'); }, 30);
+  this.dispose = function () { alive = false; frame.remove(); window.__disposed++; };
+  this.executeCommand = function () { if (alive) window.__commands.push(Array.prototype.slice.call(arguments)); };
+  this.getRoomsInfo = function () { return Promise.resolve({ rooms: [{ isMainRoom: true, participants: people.map(function (p) { return { id: p.id, role: p.role, displayName: p.id }; }) }] }); };
+  this.getConnectionStats = function () { window.__statsReads++; return Promise.resolve({ connectionQuality: window.__quality == null ? 100 : window.__quality, iceConnected: true }); };
+  this.isVideoMuted = function () { return Promise.resolve(!!o.startWithVideoMuted); };
+  setTimeout(function () {
+   emit('videoConferenceJoined', { id: meId, roomName: options.roomName });
+   (window.__seed || []).forEach(function (p) { window.__meet.join(p.id, p.role); });
+  }, 30);
  };
 })();`;
 const meetingPage = '<!doctype html><html><body style="margin:0;height:100vh;display:grid;place-items:center;background:#1d1f24;color:#f4f4f4;font:600 18px system-ui">Synthetic meeting</body></html>';
@@ -179,9 +201,12 @@ function openClass(body) {
  const browser = await chromium.launch({ headless: true, executablePath: process.env.LMS_CHROMIUM_EXECUTABLE });
  const errors = [], results = [], external = [], meetRequests = [];
  const phone = { width: 390, height: 844 }, desktop = { width: 1440, height: 900 };
- const open = async (viewport, pathAndQuery, { lang = 'en', theme = 'light', role = 'student' } = {}) => {
-  const context = await browser.newContext({ viewport, locale: lang });
+ const open = async (viewport, pathAndQuery, { lang = 'en', theme = 'light', role = 'student', userAgent, seed } = {}) => {
+  const context = await browser.newContext({ viewport, locale: lang, ...(userAgent ? { userAgent } : {}) });
   await context.addInitScript(([l, t, r]) => { try { localStorage.setItem('edulabs-lms-language', l); localStorage.setItem('edulabs-lms-appearance', t); localStorage.setItem('lms-harness-role', r); } catch {} }, [lang, theme, role]);
+  // Firefox and Safari have no navigator.userAgentData; Chromium keeps its own even with another user agent string.
+  if (userAgent) await context.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => undefined, configurable: true }); } catch {} });
+  if (seed) await context.addInitScript(people => { window.__seed = people; }, seed);
   // The meeting server is the stub: its IFrame API script and a synthetic meeting page (in the frame, or in a new tab). Nothing else leaves the machine.
   await context.route('**/*', async r => {
    const u = r.request().url();
@@ -301,7 +326,7 @@ function openClass(body) {
   const { page: p, context } = await open(desktop, page(C.open));
   await shown(p);
   const [m] = await meetings(p);
-  for (const b of ['desktop', 'whiteboard', 'recording']) assert.ok(!m.toolbarButtons.includes(b), b);
+  for (const b of ['desktop', 'whiteboard', 'recording', 'tileview', 'security', 'mute-everyone']) assert.ok(!m.toolbarButtons.includes(b), b);
   assert.equal(await p.locator('[data-open-board]').count(), 0, 'no Board for students');
   assert.doesNotMatch(await text(p), /Open board/);
   assert.equal(m.startWithAudioMuted, true); assert.equal(m.startWithVideoMuted, true); assert.equal(m.name, 'Synthetic Student');
@@ -444,6 +469,134 @@ function openClass(body) {
   assert.ok((await text(staff.page)).includes('ابدأ'), 'Start class in Arabic');
   await shot(staff.page, 'staff-ready-ar-dark-1440');
   await staff.context.close();
+ });
+
+ // ------------------------------------------------------------------ the large video, the hints under the meeting (owner, 2026-11-28)
+ const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0';
+ const FIREFOX_ANDROID = 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0';
+ const pins = p => p.evaluate(() => window.__commands.filter(c => c[0] === 'pinParticipant'));
+ const meet = (p, fn, ...args) => p.evaluate(([f, a]) => window.__meet[f](...a), [fn, args]);
+ const lastPinIs = async (p, expected, why) => {
+  const want = JSON.stringify(expected);
+  try { await p.waitForFunction(w => { const c = window.__commands.filter(x => x[0] === 'pinParticipant'); return c.length && JSON.stringify(c.at(-1)) === w; }, want, { timeout: 4000 }); }
+  catch { assert.fail(why + ': the last pin is not ' + want + ' but ' + JSON.stringify((await pins(p)).at(-1))); }
+ };
+ const settle = p => p.waitForTimeout(400);
+ const PIN_WAIT = 2000; // longer than PIN_AGAIN_MS (1.5 s), so a late second send would be seen
+
+ await step('Large video, students: the teacher is pinned (not whoever speaks, never themselves), kept when others arrive; an assistant\'s screen wins; the teacher leaving and coming back', async () => {
+  const { page: p, context } = await open(desktop, page(C.open), { seed: [{ id: 'teacher', role: 'moderator' }, { id: 'classmate', role: 'participant' }] });
+  await shown(p);
+  await lastPinIs(p, ['pinParticipant', 'teacher'], 'the teacher, already in the class');
+  await meet(p, 'join', 'assistant', 'moderator'); await meet(p, 'join', 'late-student', 'participant'); await settle(p);
+  await lastPinIs(p, ['pinParticipant', 'teacher'], 'an assistant or a student arriving changes nothing');
+  await meet(p, 'emit', 'dominantSpeakerChanged', { id: 'late-student' }); await settle(p);
+  await lastPinIs(p, ['pinParticipant', 'teacher'], 'a student speaking changes nothing');
+  await meet(p, 'share', ['late-student']); await settle(p);
+  await lastPinIs(p, ['pinParticipant', 'teacher'], 'a student\'s screen is never put on the large video');
+  await meet(p, 'share', ['late-student', 'assistant']);
+  await lastPinIs(p, ['pinParticipant', 'assistant', 'desktop'], 'the assistant shares: their screen');
+  await meet(p, 'share', []);
+  await lastPinIs(p, ['pinParticipant', 'teacher'], 'the share stops: back to the teacher');
+  await meet(p, 'leave', 'teacher');
+  await lastPinIs(p, ['pinParticipant', 'assistant'], 'the teacher leaves: the staff member still there');
+  await meet(p, 'leave', 'assistant');
+  await lastPinIs(p, ['pinParticipant'], 'no staff left: unpinned');
+  await meet(p, 'join', 'teacher-again', 'moderator');
+  await lastPinIs(p, ['pinParticipant', 'teacher-again'], 'the teacher rejoins');
+  await meet(p, 'share', ['teacher-again']);
+  await lastPinIs(p, ['pinParticipant', 'teacher-again', 'desktop'], 'the teacher shares the Board');
+  const me = await p.evaluate(() => window.__meet.me), all = await pins(p);
+  assert.ok(all.every(c => c.length === 1 || ['teacher', 'assistant', 'teacher-again'].includes(c[1])), 'only staff are ever pinned: ' + JSON.stringify(all));
+  assert.ok(!all.some(c => c[1] === me), 'never the student themselves');
+  assert.equal(await p.evaluate(() => window.__statsReads), 0, 'a student\'s page never reads upload figures');
+  assert.equal(await p.locator('[data-browser-hint], [data-weak-upload], [data-device-blocked]').count(), 0);
+  await context.close();
+ });
+
+ await step('Large video, staff: never pinned to anyone (another teacher, a student, a screen share); no browser hint in Chromium', async () => {
+  const { page: p, context } = await open(phone, page(C.staffOpen), { role: 'staff', seed: [{ id: 'assistant', role: 'moderator' }, { id: 'student', role: 'participant' }] });
+  await shown(p);
+  await meet(p, 'share', ['assistant']); await meet(p, 'leave', 'assistant'); await meet(p, 'join', 'teacher-2', 'moderator');
+  await p.waitForTimeout(PIN_WAIT);
+  assert.deepEqual(await pins(p), [], 'staff choose what they watch');
+  assert.equal(await p.locator('[data-browser-hint]').count(), 0, 'Chromium: no hint');
+  await context.close();
+ });
+
+ await step('Browser hint: staff on Firefox (desktop, English; phone, Arabic) see one line under the meeting; a student on Firefox never does; nobody is blocked', async () => {
+  const staff = await open(desktop, page(C.staffOpen), { role: 'staff', userAgent: FIREFOX });
+  await shown(staff.page);
+  const hint = staff.page.locator('[data-browser-hint]');
+  assert.equal(await hint.innerText(), 'For the sharpest video when you teach, use Chrome or Edge.');
+  assert.ok(await overflow(staff.page)); assert.deepEqual(await tinyTargets(staff.page), []);
+  await shot(staff.page, 'staff-open-firefox-1440');
+  await staff.context.close();
+  const ar = await open(phone, page(C.staffOpen), { role: 'staff', userAgent: FIREFOX_ANDROID, lang: 'ar' });
+  await shown(ar.page);
+  assert.equal(await ar.page.locator('[data-browser-hint]').innerText(), 'للحصول على أوضح صورة أثناء الشرح، استخدم Chrome أو Edge.');
+  assert.ok(await overflow(ar.page)); assert.deepEqual(await tinyTargets(ar.page), []);
+  await shot(ar.page, 'staff-open-firefox-ar-390');
+  await ar.context.close();
+  for (const viewport of [phone, desktop]) {
+   const student = await open(viewport, page(C.open), { userAgent: FIREFOX_ANDROID });
+   await shown(student.page);
+   assert.equal(await student.page.locator('[data-browser-hint]').count(), 0, 'students never see it');
+   await student.context.close();
+  }
+ });
+
+ await step('Camera blocked: a refused camera or a busy microphone shows staff and students how to allow it, with Open in a new tab (phone and desktop, English and Arabic)', async () => {
+  for (const [viewport, role, lang, event, type, words, name] of [
+   [phone, 'student', 'en', 'cameraError', 'gum.permission_denied', "Your camera or microphone didn't open. Allow them for this site in your browser", 'student-camera-blocked-390'],
+   [desktop, 'student', 'ar', 'micError', 'gum.general', 'لم تُفتح الكاميرا أو الميكروفون. اسمح بهما لهذا الموقع من المتصفح', 'student-camera-blocked-ar-1440'],
+   [desktop, 'staff', 'en', 'micError', 'gum.general', "Your camera or microphone didn't open.", 'staff-camera-blocked-1440'],
+   [phone, 'staff', 'ar', 'cameraError', 'gum.permission_denied', 'لم تُفتح الكاميرا أو الميكروفون.', 'staff-camera-blocked-ar-390']]) {
+   const { page: p, context } = await open(viewport, page(role === 'staff' ? C.staffOpen : C.open), { role, lang });
+   await shown(p);
+   assert.equal(await p.locator('[data-device-blocked]').count(), 0, 'nothing before a failure');
+   await meet(p, 'emit', event, { type: 'gum.not_found', message: 'no camera' });
+   await p.waitForTimeout(200);
+   assert.equal(await p.locator('[data-device-blocked]').count(), 0, 'no camera at all is not "blocked"');
+   await meet(p, 'emit', event, { type, message: 'synthetic' });
+   const line = p.locator('[data-device-blocked]');
+   await line.waitFor();
+   assert.ok((await line.innerText()).includes(words), await line.innerText());
+   assert.equal(await line.getAttribute('role'), 'alert');
+   assert.match(await line.locator('[data-new-tab]').getAttribute('href'), /^https:\/\/meet\.example\.test\/[0-9a-f]{64}#jwt=%22eyJ/);
+   assert.equal(await p.locator('[data-new-tab]').count(), 1, 'one Open in a new tab (the usual hint line gives way)');
+   if (viewport === phone) {   // below the full-screen meeting: brought into view, clear of the sticky header and the bottom tabs
+    const r = await line.evaluate(el => { const b = el.getBoundingClientRect(), tabs = document.querySelector('.d-bottom-tabs'), head = document.querySelector('.d-phone-header, [data-lms-shell] > .sticky');
+     return { top: b.top, bottom: b.bottom, min: head ? head.getBoundingClientRect().bottom : 0, max: tabs && getComputedStyle(tabs).display !== 'none' ? tabs.getBoundingClientRect().top : innerHeight }; });
+    assert.ok(r.top >= r.min - 1 && r.bottom <= r.max + 1, 'the line is on screen: ' + JSON.stringify(r));
+    await p.screenshot({ path: path.join(shots, name + '-screen.png') });
+   }
+   assert.ok(await overflow(p)); assert.deepEqual(await tinyTargets(p), []);
+   await shot(p, name);
+   await context.close();
+  }
+ });
+
+ await step('Weak upload (staff, camera on): poor for ~20 s shows one line; the camera off hides it; students never get it', async () => {
+  const { page: p, context } = await open(desktop, page(C.staffOpen), { role: 'staff' });
+  await shown(p);
+  await p.evaluate(() => { window.__quality = 12; });
+  const started = Date.now();
+  await p.locator('[data-weak-upload]').waitFor({ timeout: 40000 });
+  assert.ok(Date.now() - started >= 15000, 'not before the figure stayed poor for a while');
+  assert.equal(await p.locator('[data-weak-upload]').innerText(), 'Your internet upload is weak; your video will look blurry to students. Turning your camera off and sharing your screen (slides or the Board) stays sharp.');
+  assert.ok(await overflow(p)); assert.deepEqual(await tinyTargets(p), []);
+  await shot(p, 'staff-weak-upload-1440');
+  await meet(p, 'emit', 'videoMuteStatusChanged', { muted: true });
+  await p.locator('[data-weak-upload]').waitFor({ state: 'detached' });
+  await context.close();
+  const student = await open(phone, page(C.open));
+  await shown(student.page);
+  await student.page.evaluate(() => { window.__quality = 5; });
+  await student.page.waitForTimeout(6000);
+  assert.equal(await student.page.evaluate(() => window.__statsReads), 0);
+  assert.equal(await student.page.locator('[data-weak-upload]').count(), 0);
+  await student.context.close();
  });
 
  if (process.env.LMS_MATRIX) await step('Screen matrix: staff screens in both looks, students\' in Classic; both themes, both languages, both widths, measured', async () => {
