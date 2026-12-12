@@ -13,6 +13,8 @@ import { StatusPill } from '@/frontend/components/design/status-pill';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { actionToast } from '@/frontend/lib/action-toast';
+import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
+import { lessonEditorPath } from '@/shared/lesson-editor';
 import type { MessageKey } from '@/frontend/locales/messages';
 import { SectionError } from '@/frontend/features/teacher-home/parts';
 import type { ContentEdit } from '@/shared/contracts/course-content';
@@ -38,6 +40,7 @@ const failureWords: Partial<Record<ContentFailure['kind'], MessageKey>> = {
 export function CourseContent({ courseId }: { courseId: string }) {
   const { t } = useLanguage();
   const phone = usePhone();
+  const router = useLoadingRouter();
   const url = `/api/teacher/courses/${courseId}/content`;
   const [structure, setStructure] = useState<CourseStructure | null>(null);
   const [readFailure, setReadFailure] = useState<{ status: number | null } | null>(null);
@@ -251,6 +254,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
   const lessonActions = (chapter: TreeChapter, lesson: TreeLesson, index: number): RowAction[] => {
     const others = tree.filter(c => c.id !== chapter.id);
     return [
+      { key: 'edit', label: t('tc.editor.edit_lesson'), onSelect: () => router.push(lessonEditorPath(courseId, lesson.id)) },
       { key: 'rename', label: t('tc.content.rename'), onSelect: () => openForm({ type: 'rename', kind: 'lesson', id: lesson.id }, lesson.title) },
       lesson.status === 'draft'
         ? { key: 'publish', label: t('tc.content.publish'), onSelect: () => void setLessonStatus(lesson, 'publish_lesson') }
@@ -288,7 +292,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
           {canEdit && !phone && <button type="button" className="d-content-grip d-focus" aria-label={t('tc.content.drag_lesson', { n: lesson.label })} data-focus-id={lesson.id} data-focus-part="handle" data-drag-handle="" onPointerDown={e => beginDrag(e, chapter.id, lesson.id)} onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (!sending.current) void moveLesson(chapter, index, index + (e.key === 'ArrowUp' ? -1 : 1), 'handle'); } }}><Icon name="grip" /></button>}
           <span data-lesson-number className="d-content-number"><bdi dir="ltr">{lesson.label}</bdi></span>
           <span className="d-content-lesson-body">
-            <span data-lesson-title className="d-content-lesson-title"><bdi dir="auto">{lesson.title}</bdi></span>
+            <Link href={lessonEditorPath(courseId, lesson.id)} data-lesson-title data-lesson-edit="" className="d-content-lesson-title d-focus hover:underline"><bdi dir="auto">{lesson.title}</bdi></Link>
             <span className="d-content-pills">
               {lesson.status === 'draft' && <StatusPill tone="neutral" data-lesson-draft=""><L id="tc.content.draft" /></StatusPill>}
               <HomeworkPill lesson={lesson} />

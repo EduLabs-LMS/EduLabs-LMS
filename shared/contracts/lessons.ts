@@ -18,7 +18,7 @@ export function validLessonFile(bytes:Uint8Array,mime:string) {
  return mime==='application/pdf'?ascii(0,5)==='%PDF-':mime==='video/mp4'?ascii(4,8)==='ftyp':mime==='image/png'?[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n):mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP';
 }
 export const learningEdit = z.object({
- action: z.enum(['create_module','edit_module','reorder_modules','set_lesson_cover','edit_module_details','create_lesson','edit_lesson','reorder_lessons','create_segment','edit_segment','reorder_segments','attach_resource','remove_resource','edit_block']),
+ action: z.enum(['create_module','edit_module','reorder_modules','set_lesson_cover','edit_module_details','create_lesson','edit_lesson','reorder_lessons','create_segment','edit_segment','reorder_segments','attach_resource','remove_resource','delete_segment','edit_block']),
  id: lessonId.nullable(), parentId: lessonId.nullable(), updatedAt: z.string().datetime({offset:true}).nullable(),
  data: z.object({ title: title.optional(), description: z.string().max(100000).optional(),text:z.string().max(100000).optional(), status: z.enum(['draft','published']).optional(),
   cover_asset_id: lessonId.nullable().optional(), video_url: lessonVideo.optional(), video_asset_id: lessonId.nullable().optional(), thumbnail_asset_id: lessonId.nullable().optional(), chapter_number:z.number().int().min(1).max(99).optional(), summary:z.string().max(200).optional(), group_type:z.string().trim().min(1).max(24).regex(/^[^\x00-\x1f\x7f]+$/).optional(), name: title.optional(), asset_id: lessonId.optional(), resource_id: lessonId.optional(),

@@ -14,6 +14,18 @@ export function joinWords(t: T, words: string[]) {
   return words.slice(0, -1).join(t('tc.content.comma')) + t('tc.content.and') + words[words.length - 1];
 }
 
+/** Why a part stays (the lesson editor's delete_segment refusal): student progress, homework handed in, homework on it. */
+export function partRefusalSentences(t: T, refusal: Refusal): string[] {
+  const has = (reason: string) => refusal.reasons.includes(reason);
+  const sentences: string[] = [];
+  if (has('student_progress')) sentences.push(t('tc.editor.reason.student_progress'));
+  if (has('student_work')) sentences.push(t('tc.editor.reason.student_work'));
+  if (has('homework')) sentences.push(t('tc.editor.reason.homework', { homework: refusal.homework ? countWord(t, 'homework', refusal.homework) : t('tc.content.some_homework') }));
+  if (has('in_use') || !sentences.length) sentences.push(t('tc.editor.reason.in_use'));
+  sentences.push(t('tc.editor.reason.keep'));
+  return sentences;
+}
+
 /** The sentences that say why something stays, from the reasons and the counts. The same words before the teacher tries and after a refusal. */
 export function refusalSentences(t: T, refusal: Refusal, scope: 'lesson' | 'chapter'): string[] {
   const has = (reason: string) => refusal.reasons.includes(reason);
