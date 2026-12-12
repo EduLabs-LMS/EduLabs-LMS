@@ -93,6 +93,7 @@ node infra/jitsi/web-build/build.cjs --zero-patches   # the same build without p
   - `jitsi.sh` refuses a wrong image, including a patched one whose pages lack the stamped `?v=`.
   - `version-urls.sh` versions every app and style URL in every page, leaves other pages alone, runs twice harmlessly, and refuses a bad
     stamp or an upstream `index.html` that no longer loads the app with `?v=<number>`.
+  - The refusals are checked under every POSIX shell found (`sh`, `dash`, `bash`), because the build container's `sh` is `dash`.
 - Fast, in `scripts/live-class.test.cjs`: the class quality settings, and the health line.
 - Slow, run by hand: `npm run test:jitsi-web-build` (`LMS_BROWSER_RUNTIME` as for `scripts/live-class-browser.cjs`). It serves the
   release the way the image would (upstream's installed files, the tarball over them, the repo's custom config on a stub of the generated
