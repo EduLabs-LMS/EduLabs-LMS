@@ -13,7 +13,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const zod = require('zod');
 const contracts = load('shared/contracts/lessons.ts', { zod });
 const course = load('shared/course-content.ts');
-const editor = load('shared/lesson-editor.ts', { '@/shared/contracts/lessons': contracts, '@/shared/course-content': course, '@/shared/teacher-course-page': load('shared/teacher-course-page.ts') });
+const editor = load('shared/lesson-editor.ts', { zod, '@/shared/contracts/lessons': contracts, '@/shared/course-content': course, '@/shared/teacher-course-page': load('shared/teacher-course-page.ts') });
 const { messages } = require('./localization-test-loader.cjs').load('frontend/locales/messages.ts');
 
 const NAME = '20261212120000_lesson_editor.sql';
@@ -127,7 +127,7 @@ test('requests: the editor sends only the listed learningEdit actions, and Publi
     editor.reorderPartsEdit(LESSON, [p, part(2, 4)], 0, 1), editor.attachEdit(p, 'Notes.pdf', uuid(7)), editor.removeFileEdit(p, uuid(6)), editor.deletePartEdit(p)];
   for (const edit of sent) {
     assert.ok(editor.isEditorAction(edit.action), edit.action);
-    assert.equal(contracts.learningEdit.safeParse(edit).success, true, edit.action + ' passes the contract');
+    assert.equal((edit.action === 'delete_segment' ? editor.deleteSegment : contracts.learningEdit).safeParse(edit).success, true, edit.action + ' passes the contract');
     assert.ok(editor.editorEdit(edit, LESSON), edit.action + ' passes the route');
   }
   assert.deepEqual([...new Set(sent.map(e => e.action))].sort(), [...editor.EDITOR_ACTIONS].sort(), 'every action has its builder');
@@ -142,7 +142,9 @@ test('requests: the route takes only those actions, aimed at this lesson', () =>
   assert.equal(editor.editorEdit(editor.createPartEdit(OTHER, 'x'), LESSON), null, 'a part for another lesson');
   assert.equal(editor.editorEdit({ ...editor.deletePartEdit(p), id: LESSON }, LESSON), null, 'the lesson is not a part');
   assert.equal(editor.editorEdit({ ...editor.deletePartEdit(p), parentId: OTHER }, LESSON), null);
-  assert.equal(editor.editorEdit({ ...editor.deletePartEdit(p), data: { title: 'x' } }, LESSON) !== null, true, 'the database refuses options on delete_segment (SQL suite)');
+  assert.equal(editor.editorEdit({ ...editor.deletePartEdit(p), data: { title: 'x' } }, LESSON), null, 'no options on delete_segment (the database refuses them too)');
+  assert.equal(editor.editorEdit({ ...editor.deletePartEdit(p), updatedAt: null }, LESSON), null, 'a delete carries the version read');
+  assert.equal(contracts.learningEdit.safeParse(editor.deletePartEdit(p)).success, false, 'the pinned learningEdit contract is unchanged: the old learning edit route cannot delete a part');
   assert.equal(editor.editorEdit({ ...editor.deletePartEdit(p), user_id: uuid(5) }, LESSON), null, 'strict: no extra field');
   assert.equal(editor.editorEdit('nonsense', LESSON), null);
 });
@@ -300,7 +302,7 @@ test('Content section: the lesson title and an "Edit lesson" item in the row men
 
 test('the editor belongs to Courses: no Settings sub-navigation around it, and the Courses menu item stays active', () => {
   const shell = read('frontend/features/teacher-settings/shell.tsx');
-  assert.match(shell, /if \(coursePagePattern\.test\(pathname\) \|\| lessonEditorPattern\.test\(pathname\)\) return <>\{children\}<\/>;/);
+  assert.match(shell, /if \(lessonEditorPattern\.test\(pathname\)\) return <>\{children\}<\/>;/);
   assert.match(read('shared/teacher-home.ts'), /export const teacherCoursesActive = \(p: string\) => [^\n]*p\.startsWith\('\/teacher\/settings\/courses\/'\)/, 'Courses stays active');
   assert.ok(editor.lessonEditorPath(COURSE, LESSON).startsWith('/teacher/settings/courses/'));
 });

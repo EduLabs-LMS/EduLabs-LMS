@@ -801,9 +801,10 @@ stays `ready` and unreferenced; a later sweep for ready, unreferenced lesson med
 **Our calls.**
 - **One route for the editor,** `/api/teacher/courses/<course>/lessons/<lesson>` (GET read, POST one change then a fresh read), for the same
   reason as the Content route: `POST /api/learning/<course>/edit` drops the database's detail (an archived course, a stale version and the
-  delete refusal's reasons would all read "unavailable"). It accepts only the editor's `learningEdit` actions (`edit_lesson`,
-  `set_lesson_cover`, `create_segment`, `edit_segment`, `reorder_segments`, `attach_resource`, `remove_resource`, `delete_segment`), each
-  aimed at this lesson (a part named must be one of its parts), after the same `editableTeacherCourse` check; the database authorizes again.
+  delete refusal's reasons would all read "unavailable"). It accepts only the editor's actions (`edit_lesson`, `set_lesson_cover`,
+  `create_segment`, `edit_segment`, `reorder_segments`, `attach_resource`, `remove_resource` through the existing `learningEdit` contract, and
+  `delete_segment` through its own strict shape in `shared/lesson-editor.ts`, because `shared/contracts/lessons.ts` is a pinned backend file and
+  stays unchanged, so the old learning edit route cannot delete a part), each aimed at this lesson (a part named must be one of its parts), after the same `editableTeacherCourse` check; the database authorizes again.
   Its exact path is in `middleware.ts` beside the page's. Publishing a lesson stays on the Content route.
 - **The read** is `course_structure` (who may see the course, `canEdit`, `archived`, the lesson's label) and then the lesson, its parts and
   their files under row-level security, so an assistant reads it and anyone else gets 404.

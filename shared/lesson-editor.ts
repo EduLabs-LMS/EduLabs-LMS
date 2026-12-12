@@ -1,4 +1,5 @@
-import { learningEdit, lessonFileFormats, lessonPlayback, type LearningEdit } from '@/shared/contracts/lessons';
+import { z } from 'zod';
+import { learningEdit, lessonFileFormats, lessonId as uuid, lessonPlayback, type LearningEdit } from '@/shared/contracts/lessons';
 import { contentFailure, type ContentFailure } from '@/shared/course-content';
 
 /** The lesson editor (claude/lesson-editor-01): pure helpers shared by the route, the screen and the tests. The database decides everything. */
@@ -15,14 +16,21 @@ export type EditorLesson = {
 /** archived and canEdit come from public.course_structure, the read the Content section uses to decide. */
 export type LessonEditorData = { courseId: string; archived: boolean; canEdit: boolean; lesson: EditorLesson; parts: EditorPart[] };
 
-/** The only learningEdit actions the editor sends. Publish / Unpublish lesson go through the Content route (edit_course_structure). */
+/**
+ * The only edit_learning_content actions the editor sends. Publish / Unpublish lesson go through the Content route (edit_course_structure).
+ * delete_segment (draft migration 20261212120000) has its own strict shape here: the learningEdit contract (shared/contracts/lessons.ts) is a
+ * pinned backend file (teacher-foundation.test.cjs) and stays as it is, so the old learning edit route does not gain the action.
+ */
 export const EDITOR_ACTIONS = ['edit_lesson', 'set_lesson_cover', 'create_segment', 'edit_segment', 'reorder_segments', 'attach_resource', 'remove_resource', 'delete_segment'] as const;
 export type EditorAction = typeof EDITOR_ACTIONS[number];
-export type EditorEdit = LearningEdit & { action: EditorAction };
+export type EditorEdit = Omit<LearningEdit, 'action'> & { action: EditorAction };
+export const deleteSegment = z.object({ action: z.literal('delete_segment'), id: uuid, parentId: z.null(), updatedAt: z.string().datetime({ offset: true }), data: z.object({}).strict() }).strict();
 export const isEditorAction = (action: string): action is EditorAction => (EDITOR_ACTIONS as readonly string[]).includes(action);
 
 /** Only the editor's actions, and each one aimed at this lesson: the lesson itself, or a new or reordered part of it. */
 export function editorEdit(body: unknown, lessonId: string): EditorEdit | null {
+  const removal = deleteSegment.safeParse(body);
+  if (removal.success) return removal.data.id === lessonId ? null : removal.data as EditorEdit;
   const parsed = learningEdit.safeParse(body);
   if (!parsed.success || !isEditorAction(parsed.data.action)) return null;
   const edit = parsed.data as EditorEdit;

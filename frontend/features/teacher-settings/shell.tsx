@@ -16,7 +16,8 @@ const sectionIcons: Record<TeacherSettingsSection['key'], IconName | 'globe'> = 
 export function TeacherSettingsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
   const { t } = useLanguage();
-  if (coursePagePattern.test(pathname) || lessonEditorPattern.test(pathname)) return <>{children}</>;
+  if (coursePagePattern.test(pathname)) return <>{children}</>;
+  if (lessonEditorPattern.test(pathname)) return <>{children}</>;
   const section = settingsSectionFor(pathname);
   return <div data-teacher-settings className="d-settings">
     <header className="d-settings-head d-settings-head--wide"><h1 className="d-title"><L id="ts.title" /></h1></header>
