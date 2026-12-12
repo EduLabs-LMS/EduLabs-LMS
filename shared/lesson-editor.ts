@@ -35,8 +35,7 @@ export function editorEdit(body: unknown, lessonId: string): EditorEdit | null {
 export const LESSON_TITLE_MAX = 200, NOTES_MAX = 100000;
 export const lessonEditorPath = (courseId: string, lessonId: string) => `/teacher/settings/courses/${courseId}/lessons/${lessonId}`;
 export const lessonEditorApi = (courseId: string, lessonId: string) => `/api/teacher/courses/${courseId}/lessons/${lessonId}`;
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-export const lessonEditorPattern = new RegExp(`^/teacher/settings/courses/${UUID}/lessons/${UUID}$`, 'i');
+export { lessonEditorPattern } from '@/shared/teacher-course-page';
 
 /** Parts in their order. Positions may have gaps after a delete; the screen numbers parts by their order. */
 export const inOrder = (parts: readonly EditorPart[]) => [...parts].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));

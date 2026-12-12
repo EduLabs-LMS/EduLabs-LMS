@@ -394,7 +394,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
                 <h4 className="d-label"><L id="tc.editor.files" /></h4>
                 {part.files.length ? <ul className="d-list d-stack-xs">
                   {part.files.map(file => <li key={file.id} data-file={file.id} className="d-content-row">
-                    <a href={`/api/learning/${courseId}/resources/${file.id}`} target="_blank" rel="noopener noreferrer" data-file-open className="d-row-body d-focus d-wrap underline"><bdi dir="auto">{file.name}</bdi></a>
+                    <a href={`/api/learning/${courseId}/resources/${file.id}`} target="_blank" rel="noopener noreferrer" data-file-open className="d-focus d-wrap flex min-h-[44px] min-w-0 flex-1 items-center underline"><bdi dir="auto">{file.name}</bdi></a>
                     {canEdit && <Button data-file-remove aria-label={t('tc.editor.file_remove', { name: file.name })} disabled={Boolean(busy)} onClick={() => void removeFile(part, file.id)}><Icon name="close" size={16} /></Button>}
                   </li>)}
                 </ul> : <p className="d-meta"><L id="tc.editor.files_none" /></p>}

@@ -471,3 +471,34 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   `FTR_ONLY=build,apply,equiv,a6a10,a6a01,time`, `FTR_KEEP=1` keeps the databases; run `build,apply` first, then each step (each under 10
   minutes). If the migration's functions change, regenerate the before file from a database migrated through `20261128130000`.
 - `scripts/homework-rules-concurrency.cjs` steps 5 and 6 wait past the end of the 30-minute grace (the rule changed in track 3).
+
+## Lesson editor (`claude/lesson-editor-01`, draft migration `20261212120000_lesson_editor.sql`)
+
+- `supabase/tests/lesson-editor.sql` (43 checks, rolled back, every identity a Firebase identity), registered as `lesson-editor`: exactly
+  three foreign keys reference a part; refused for an assistant, a space teacher who does not teach the course, another school's teacher (also
+  naming their own course), a student and anonymous; a stale or missing version, options, a part of another course or one already gone; an
+  archived course (with its reason, before a stale version); each blocker with its reasons and counts (`student_progress`; `homework`, a draft
+  counting; `student_work` and `homework` with the homework counted once across two versions; two blockers together) and nothing changed by a
+  refusal; a course editor deletes an empty part and the instructor a published part with a video and a file (the files go with it); the
+  uploads are left for `archive_unused_lesson_upload`, which refuses while they are referenced or for anyone but the uploader and archives
+  them after; and `create_segment`, `edit_segment` (the part publishing rule), `attach_resource`, `remove_resource`, `reorder_segments`,
+  `edit_lesson`, an unknown action and an assistant's create all behave as before.
+- Run: `LMS_SQL_ONLY=lesson-editor,lesson-publish,lessons,course-content-tree node scripts/exam-sql-local.cjs --postgres`, then once, at the
+  end, the full `node scripts/exam-sql-local.cjs --postgres`. The template replays every migration, this one included, so a passing run also
+  proves it applies on top of `20261128140000_full_time_rule.sql`.
+- `node --test scripts/lesson-editor.test.cjs` (part of `npm test`): the migration's shape and registry line, that removing the
+  `delete_segment` block gives back the `20261110120000` function exactly, every foreign key handled; the page route and API through the REAL
+  `middleware.ts` (exactly those paths, no referrer, no caching); the editor's requests (only the listed actions, each builder's payload
+  against the real contract and route filter, Publish / Unpublish through the Content route); video link reasons; file limits; the read and
+  the read-only states through the real service on a fake client; the reply mapping; every string in English and Arabic; the Content section's
+  link and menu item; the editor outside the Settings sub-navigation.
+- The migration registry gained one line (`scripts/migrations.sha256`) and `.gitattributes` one `-text` line. No other test lists migrations
+  any more (see "Resource limits and the migration registry").
+- `scripts/teacher-lesson-editor-browser.cjs` (Chromium, run by hand; `source .local/pa-env.sh`, a Firebase-mode build for the fonts): the real
+  editor, Content section and student part view behind the real middleware, a fictional loopback server answering with the database's codes,
+  the real contract, route filter and reply mapper, the real `uploadLessonFile` with the real byte check, and the real `studentLessonPage` and
+  `LessonTabs` for the student. It adds parts, refuses bad links with their reasons, sets a YouTube and a Vimeo link, uploads an MP4, a PDF and
+  covers, publishes parts (an empty one is refused at the part) and the lesson, reorders, deletes an empty part, sees the refusal for a part a
+  student started, checks the cleanup of every upload a change leaves unused, a stale save with Reload and the typing kept, a failed upload and
+  a wrong file, the read-only and archived states, the lesson list opening the first published part, and the student part page showing the
+  video, the notes and the file. Desktop and phone, English and Arabic, Classic and New. Screenshots: `docs/design/screenshots/lesson-editor/`.

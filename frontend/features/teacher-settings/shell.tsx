@@ -4,19 +4,19 @@ import { usePathname } from 'next/navigation';
 import { Globe } from 'lucide-react';
 import { Icon, Tabs, type IconName } from '@/frontend/components/design';
 import { L, useLanguage } from '@/frontend/components/language-provider';
-import { coursePagePattern } from '@/shared/teacher-course-page';
+import { coursePagePattern, lessonEditorPattern } from '@/shared/teacher-course-page';
 import { settingsSectionFor, teacherSettingsRoot, teacherSettingsSections, type TeacherSettingsSection } from '@/shared/teacher-settings';
 
 const sectionIcons: Record<TeacherSettingsSection['key'], IconName | 'globe'> = { account: 'students', language: 'globe', notifications: 'bell' };
 
 /**
  * Settings inside the main teacher frame, with its own sub-navigation inside the content area. Desktop: the title and underline tabs. Phone: a back arrow
- * and the title; the root is the list of sections, each section its own page. A course's page keeps its address under Settings but belongs to Courses, so it is shown without this sub-navigation.
+ * and the title; the root is the list of sections, each section its own page. A course's page keeps its address under Settings but belongs to Courses, so it is shown without this sub-navigation, and so is a lesson's editor under it.
  */
 export function TeacherSettingsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
   const { t } = useLanguage();
-  if (coursePagePattern.test(pathname)) return <>{children}</>;
+  if (coursePagePattern.test(pathname) || lessonEditorPattern.test(pathname)) return <>{children}</>;
   const section = settingsSectionFor(pathname);
   return <div data-teacher-settings className="d-settings">
     <header className="d-settings-head d-settings-head--wide"><h1 className="d-title"><L id="ts.title" /></h1></header>

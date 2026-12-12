@@ -234,7 +234,7 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
   assert.equal(await page.locator(`[data-lesson="${L.velocity}"] [data-lesson-homework="draft"]`).innerText(), 'Draft homework');
   assert.equal(await page.locator(`[data-lesson="${L.acceleration}"] [data-lesson-homework="none"]`).innerText(), 'No homework');
   assert.equal(await page.locator(`[data-lesson="${L.velocity}"] [data-lesson-draft]`).count(), 1); assert.equal(await page.locator(`[data-lesson="${L.speed}"] [data-lesson-draft]`).count(), 0, 'a published lesson has no Draft pill');
-  assert.match(await page.locator('[data-content-note]').innerText(), /Videos and files inside a lesson come with the lesson editor/);
+  assert.match(await page.locator('[data-content-note]').innerText(), /Open a lesson to add its parts, videos and files/);
   assert.equal(await page.locator(`[data-add-lesson="${CH.empty}"]`).innerText(), 'Add the first lesson'); assert.equal(await page.locator(`[data-add-lesson="${CH.motion}"]`).innerText(), 'Add lesson');
   assert.equal(await page.locator('[data-tour="course-lessons"]').count(), 1);
   await clean(page, 'desktop'); await shot(page, 'desktop-list'); await context.close();
@@ -297,10 +297,10 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
   assert.match(await page.locator('[data-content-live]').textContent(), /Speed is now Lesson 1\.2/, 'said out loud');
   await page.keyboard.press('ArrowDown'); await page.waitForFunction(id => document.querySelectorAll('[data-chapter] [data-lesson]')[2]?.getAttribute('data-lesson') === id, L.speed); await waitFocus(page, L.speed, 'handle');
   assert.deepEqual((await state()).invalid, []);
-  // The menu, by keyboard alone: Enter opens, the first enabled item is focused, Move up skips nothing here; Move down is off on the last row.
+  // The menu, by keyboard alone: Enter opens, the first enabled item (Edit lesson, claude/lesson-editor-01) is focused, Move up skips nothing here; Move down is off on the last row.
   await menuOf(page, L.speed).focus(); await page.keyboard.press('Enter'); await page.locator('[role="menu"]').waitFor();
   { const down = page.locator('[role="menu"] [data-action="down"]'); assert.equal(await down.getAttribute('aria-disabled'), 'true', 'Move down is off on the last row'); assert.equal(await down.getAttribute('data-disabled'), null, 'reachable, not disabled'); assert.equal((await down.innerText()).replace(/\s+/g, ' ').trim(), 'Move down (already last)', 'the reason is inside the item'); }
-  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'menuitem'); await page.keyboard.press('ArrowDown'); await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'unpublish', null, { timeout: 5000 }); await page.keyboard.press('ArrowDown'); await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'up'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'edit'); await page.keyboard.press('ArrowDown'); await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'rename'); await page.keyboard.press('ArrowDown'); await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'unpublish', null, { timeout: 5000 }); await page.keyboard.press('ArrowDown'); await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'up'); await page.keyboard.press('Enter');
   await page.waitForFunction(id => document.querySelectorAll('[data-chapter] [data-lesson]')[1]?.getAttribute('data-lesson') === id, L.speed);
   await waitFocus(page, L.speed, 'menu');
   assert.deepEqual(await lessons(page, CH.motion), ['1.1 Velocity', '1.2 Speed', '1.3 Acceleration']);
@@ -497,7 +497,7 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
   await page.locator(`[data-chapter="${CH.energy}"] [data-chapter-toggle]`).click(); assert.equal(await page.locator(`[data-chapter="${CH.energy}"] [data-lesson]`).count(), 2);
   // The sheet for a lesson with room to move.
   await menuOf(page, L.acceleration).click(); const sheet = page.locator('[data-content-sheet]'); await sheet.waitFor();
-  assert.deepEqual((await sheet.locator('.d-sheet-item').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()), ['Rename', 'Unpublish lesson', 'Move up', 'Move down (already last)', 'Move to another chapter', 'Delete lesson']);
+  assert.deepEqual((await sheet.locator('.d-sheet-item').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()), ['Edit lesson', 'Rename', 'Unpublish lesson', 'Move up', 'Move down (already last)', 'Move to another chapter', 'Delete lesson']);
   const headText = await sheet.innerText(); assert.match(headText, /LESSON 1\.3|Lesson 1\.3/i); assert.match(headText, /Acceleration/); assert.match(headText, /Delete asks first\. A lesson whose homework students answered cannot be deleted\./);
   const down = sheet.locator('[data-action="down"]');
   assert.equal(await down.getAttribute('aria-disabled'), 'true', 'the last row has no Move down'); assert.equal(await down.getAttribute('disabled'), null, 'reachable, not the disabled attribute');
@@ -527,7 +527,7 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
   assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
   const text = await section(page).innerText();
   for (const part of ['المحتوى', 'إضافة فصل', 'إضافة درس', 'إضافة أول درس', 'الفصل 1', 'واجب واحد', 'واجب مسودة', 'لا يوجد واجب', 'مسودة', 'لا توجد دروس بعد', '4 فصول', '6 دروس']) assert.ok(text.includes(part), part);
-  assert.ok((await page.locator('[data-content-note]').innerText()).includes('ستأتي مقاطع الفيديو والملفات داخل الدرس مع محرر الدروس'));
+  assert.ok((await page.locator('[data-content-note]').innerText()).includes('افتح درسًا لإضافة أجزائه ومقاطع الفيديو والملفات'));
   assert.doesNotMatch(text, /Chapter|Lesson|homework/, 'no English left');
   const [grip, title] = await Promise.all([handle(page, L.speed).boundingBox(), page.locator(`[data-lesson="${L.speed}"] [data-lesson-title]`).boundingBox()]); assert.ok(grip.x > title.x, 'the handle sits at the start, on the right');
   assert.equal(await page.locator(`[data-lesson="${L.speed}"] [data-lesson-number] bdi`).getAttribute('dir'), 'ltr'); assert.equal((await lessons(page, CH.motion))[0].split(' ')[0], '1.1');

@@ -186,6 +186,6 @@ test('locales: every tc.content text in both languages, same holes, Arabic, no t
   assert.doesNotMatch(messages.en[k] + messages.ar[k], /organi[sz]ation|tenant|\bslug\b|program(me)?s?\b|\bstages?\b|\bmodules?\b|\boffering|منظمة|مؤسسة|وحدة|برنامج|مرحلة/i, k);
  }
  assert.equal(messages.en['tc.content.changed'], 'This changed somewhere else.');
- assert.match(messages.en['tc.content.note'], /Videos and files inside a lesson come with the lesson editor/);
+ assert.match(messages.en['tc.content.note'], /Open a lesson to add its parts, videos and files/);
  assert.equal(messages.en['tc.lessons_soon'], undefined, 'the old note is gone');
 });

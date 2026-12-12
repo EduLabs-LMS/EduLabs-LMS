@@ -166,7 +166,7 @@ const bump = () => { tick++; S.updatedAt = `2026-11-05T09:00:${String(tick).padS
   assert.match(text, /Education system\s+American Diploma/); assert.match(text, /Grade\s+Grade 9/); assert.match(text, /A synthetic course about motion and energy\./);
   assert.equal(await page.locator('[data-status="draft"]').count(), 1); assert.match(await page.locator('[data-status-note]').innerText(), /Students cannot see this course yet/);
   assert.equal(await page.locator('[data-course-publish]').innerText(), 'Publish');
-  assert.match(await page.locator('[data-content-note]').innerText(), /come with the lesson editor/i);
+  assert.match(await page.locator('[data-content-note]').innerText(), /open a lesson to add its parts, videos and files/i);
   assert.equal(await page.locator('[data-lesson]').count(), 1, 'the real read, not a fake list'); assert.equal(await page.locator('[data-lessons-soon], [data-section="lessons"]').count(), 0, 'the old note is gone');
   assert.equal(await page.locator('[data-course-space]').count(), 0, 'one space: the space is not named');
   assert.equal(await page.locator('[data-settings-section]').count(), 0, 'a course page has no Settings sub-navigation: it belongs to Courses');

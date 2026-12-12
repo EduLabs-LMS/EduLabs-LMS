@@ -1497,7 +1497,7 @@ export const en = {
   "tc.content.invalid": "That was not accepted. Check the name and try again.",
   "tc.content.failed": "That could not be saved. Nothing changed. Try again.",
   "tc.content.too_large": "This course has too much content to change here.",
-  "tc.content.note": "Students see chapters and lessons in this order. Videos and files inside a lesson come with the lesson editor.",
+  "tc.content.note": "Students see chapters and lessons in this order. Open a lesson to add its parts, videos and files.",
   "tc.content.reason.student_work.lesson": "Students have started its homework, so it stays.",
   "tc.content.reason.student_work.chapter": "Students have started homework in this chapter, so it stays.",
   "tc.content.reason.student_progress.lesson": "Students have started this lesson, so it stays.",

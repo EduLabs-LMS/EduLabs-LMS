@@ -228,3 +228,42 @@ Only when the meeting server is configured; otherwise nothing below shows and Ow
 - **Course page:** a Course settings card (Course name, Description, Save changes) for whoever may edit the course, before Visibility. Visibility has Publish or Unpublish and Archive (course owner, instructor, space owner or admin), Restore on an archived course (space owner or admin; it comes back as a draft). Archive and Restore ask first. Tour target: `course-settings`.
 - **Group page, Add a student:** a refused Add is said on that student's row, with the database's reason.
 Pictures: `docs/design/screenshots/ui-quick-fixes/` (README there).
+
+## Lesson editor (built on `claude/lesson-editor-01`)
+
+Route `/teacher/settings/courses/<course>/lessons/<lesson>` (exact path in `middleware.ts`, no referrer, private no-store; nothing beside or
+under it). It belongs to Courses: the Courses menu item stays active and the Settings sub-navigation is not shown, as for the Course page.
+Built plainly on the design components in both looks, English and Arabic, phone first. No new visual language. Screenshots:
+`docs/design/screenshots/lesson-editor/`.
+
+- **Opening it:** the lesson title in the Content section is a link to it, and every lesson row's menu (and phone sheet) starts with "Edit
+  lesson". Assistants can open it too (the title link), read-only.
+- **Header:** "Back to the course", the lesson title, its Draft / Published pill and "Lesson N.M".
+- **About this lesson:** Title and Description (Save sends `edit_lesson` with the status read, unchanged); Cover image (Upload / Replace /
+  Remove, "A PNG, JPEG or WebP picture, up to 5 MB."); Who can see it ("Draft: students cannot see this lesson yet. It can be published
+  without any parts." / "Published: …") with Publish lesson, or Unpublish lesson, which asks first with the Content section's words. Publish and
+  Unpublish go through the Content route (`publish_lesson` / `unpublish_lesson`). A lesson with old content items says how many and that
+  students see them as before; they are not editable here.
+- **Parts:** "N parts · Students go through the published parts in this order." (or "No parts yet. A lesson works without parts too."),
+  Add part (inline title, Add / Cancel, Escape cancels; the new part opens with its title field focused). Each part is a row: Part N, its
+  title, a Draft or Published pill, and a toggle that opens it. Open, a part has:
+  - Part title and Notes (plain text, "Students read it under the video."), Save part.
+  - Video: a "YouTube or Vimeo link" field with Use link (a refused link says why under the field: not a web link, not https, not YouTube
+    or Vimeo, too long), or Upload MP4 ("An MP4 file, up to 50 MB."). A link shows its embedded player, an upload plays through the signed
+    media address. Remove video.
+  - Files: each by name (opens in a new tab through the resource route), a remove (×) button, and Add a file ("A PDF up to 20 MB, or a
+    picture (PNG, JPEG or WebP) up to 5 MB.").
+  - Publish part / Unpublish part; a part with nothing in it is refused at the part: "Add a video, notes or a file before publishing this
+    part." Move up / Move down (off at the ends, `aria-disabled`, still reachable). Delete part asks first ("Its video, notes and files are
+    removed. This cannot be undone."); a refusal says why at the part ("Students have started this part, so it cannot be deleted. You can
+    unpublish it instead.", "Students have handed in homework on this part.", "This part has N homework.").
+- **Behaviour, as the Content section:** one write at a time; each reply carries a fresh read. A stale write says "This changed somewhere
+  else." with Reload and keeps what was typed. A refusal or failure is said where it happened. Uploads go straight to private Storage
+  (`uploadLessonFile`), show "Uploading…" on the button, and a failed one says "The upload did not finish, so nothing was added. Try again."
+  and is cleaned up; nothing is left stuck. An upload a change leaves unused (a removed video or file, a replaced or removed cover, a deleted
+  part's media) goes to the existing cleanup at once. Focus stays on the control that acted; after a delete it goes to the next part.
+- **Read only:** course staff with `canEdit: false` see the same page with "You can see this content, but you cannot change it."; an
+  archived course says "This course is archived, so its content cannot be changed."; no edit control is shown. Anyone else gets the
+  unavailable page (404).
+- **Not in it (V1):** content items, part thumbnails, rich text, drag-and-drop, bulk upload, transcoding, larger videos, moving a part to
+  another lesson, duplicating, templates.

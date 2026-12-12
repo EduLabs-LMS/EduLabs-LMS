@@ -13,7 +13,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const zod = require('zod');
 const contracts = load('shared/contracts/lessons.ts', { zod });
 const course = load('shared/course-content.ts');
-const editor = load('shared/lesson-editor.ts', { '@/shared/contracts/lessons': contracts, '@/shared/course-content': course });
+const editor = load('shared/lesson-editor.ts', { '@/shared/contracts/lessons': contracts, '@/shared/course-content': course, '@/shared/teacher-course-page': load('shared/teacher-course-page.ts') });
 const { messages } = require('./localization-test-loader.cjs').load('frontend/locales/messages.ts');
 
 const NAME = '20261212120000_lesson_editor.sql';
@@ -296,4 +296,11 @@ test('Content section: the lesson title and an "Edit lesson" item in the row men
   assert.match(section, /\{ key: 'edit', label: t\('tc\.editor\.edit_lesson'\), onSelect: \(\) => router\.push\(lessonEditorPath\(courseId, lesson\.id\)\) \}/);
   assert.match(section, /const lessonActions = [\s\S]*?return \[\n\s*\{ key: 'edit'/, 'first in the lesson\'s menu and sheet');
   assert.equal(messages.en['tc.editor.edit_lesson'], 'Edit lesson');
+});
+
+test('the editor belongs to Courses: no Settings sub-navigation around it, and the Courses menu item stays active', () => {
+  const shell = read('frontend/features/teacher-settings/shell.tsx');
+  assert.match(shell, /if \(coursePagePattern\.test\(pathname\) \|\| lessonEditorPattern\.test\(pathname\)\) return <>\{children\}<\/>;/);
+  assert.match(read('shared/teacher-home.ts'), /export const teacherCoursesActive = \(p: string\) => [^\n]*p\.startsWith\('\/teacher\/settings\/courses\/'\)/, 'Courses stays active');
+  assert.ok(editor.lessonEditorPath(COURSE, LESSON).startsWith('/teacher/settings/courses/'));
 });

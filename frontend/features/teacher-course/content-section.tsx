@@ -292,7 +292,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
           {canEdit && !phone && <button type="button" className="d-content-grip d-focus" aria-label={t('tc.content.drag_lesson', { n: lesson.label })} data-focus-id={lesson.id} data-focus-part="handle" data-drag-handle="" onPointerDown={e => beginDrag(e, chapter.id, lesson.id)} onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (!sending.current) void moveLesson(chapter, index, index + (e.key === 'ArrowUp' ? -1 : 1), 'handle'); } }}><Icon name="grip" /></button>}
           <span data-lesson-number className="d-content-number"><bdi dir="ltr">{lesson.label}</bdi></span>
           <span className="d-content-lesson-body">
-            <Link href={lessonEditorPath(courseId, lesson.id)} data-lesson-title data-lesson-edit="" className="d-content-lesson-title d-focus hover:underline"><bdi dir="auto">{lesson.title}</bdi></Link>
+            <Link href={lessonEditorPath(courseId, lesson.id)} data-lesson-title data-lesson-edit="" className="d-content-lesson-title d-focus flex min-h-[44px] items-center hover:underline"><bdi dir="auto">{lesson.title}</bdi></Link>
             <span className="d-content-pills">
               {lesson.status === 'draft' && <StatusPill tone="neutral" data-lesson-draft=""><L id="tc.content.draft" /></StatusPill>}
               <HomeworkPill lesson={lesson} />

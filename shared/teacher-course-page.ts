@@ -58,3 +58,5 @@ export function courseFailure(status: number | null): CourseFailureKind {
 
 export const coursePagePath = (id: string) => `/teacher/settings/courses/${id}`;
 export const coursePagePattern = /^\/teacher\/settings\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** One lesson's editor, under its course page (claude/lesson-editor-01). Like the course page it belongs to Courses, not Settings. */
+export const lessonEditorPattern = /^\/teacher\/settings\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

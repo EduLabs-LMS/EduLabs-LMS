@@ -767,3 +767,47 @@ The IFrame API names used and where they were read: ONLINE_CLASS_AUDIT.md, secti
    jitsi-meet-web 1.0.9442-1; lib-jitsi-meet 7d14f385; base image by digest) moves together with the docker-jitsi-meet tag. The build runs
    on a development PC, never on the VPS. The VPS only builds the thin image. `JITSI_WEB_IMAGE` unset = upstream's web image exactly; that
    is also the rollback.
+
+## Lesson editor (owner, 2026-12-12; branch `claude/lesson-editor-01`; draft migration `20261212120000_lesson_editor.sql`, applied on dev by the owner's chat after review)
+
+**The owner's decisions (2026-12-12), as given for this track:**
+- V1 means every promised feature working; don't over-polish one area. Jitsi tuning and the re-skin come after V1. The editor is built
+  plainly on the existing design components: no new visual language, no animations beyond the components' own, nothing beyond the listed
+  features.
+- A lesson publishes with no parts, videos, files, cover or homework (the 2026-11-10 rule, "A lesson is never tethered to one of its
+  components"). Kept: the editor publishes an empty lesson.
+- The owner does not run SQL or paste anything into Supabase. A migration of this track is reviewed and applied on dev by the owner's chat;
+  this track makes it correct and proves it locally only.
+- Teachers call them "parts"; the database keeps `lesson_segments`.
+
+**Deleting a part.** The database had no way to do it (`edit_learning_content` creates, edits, reorders, attaches and removes files; the
+client has no delete grant). The draft migration adds one action, `delete_segment`, to `edit_learning_content`, in one block before every
+other action; the rest of the function is the `20261110120000` version byte for byte (`scripts/lesson-editor.test.cjs` removes the block
+and compares). It follows `delete_lesson`: `can_edit_course` and the course-root lock (already at the top of the function), the
+`updated_at` the teacher read (stale or missing: PT409), an archived course refused (PT409, `{"reasons":["archived"]}`), no options.
+Every foreign key to `lesson_segments` was looked up (three): `lesson_resources` is deleted with the part in the same transaction;
+`lesson_segment_progress` (reason `student_progress`) and `homework_assignments` (reason `homework`, and `student_work` when any submission
+exists on it) refuse with SQLSTATE 23503 and `{"reasons":[...],"segmentIds":[...],"homework":n}` (a homework counted once across its
+versions). Nothing is hidden and nothing can be forced. Positions keep their gap; the next reorder renumbers from 0.
+
+**Unused uploads (audit).** `edit_segment` (a video replaced or removed) and `remove_resource` already left orphans: the reference goes,
+but the `media_assets` row stays `ready` and its Storage object stays. Nothing archived them: `archive_unused_lesson_upload` was called only
+after a failed upload, and `scripts/lms-storage-maintenance.cjs` sweeps only expired pending uploads and archived assets. The editor now
+sends every upload a change leaves unused (a removed video or file, a replaced or removed cover, a deleted part's video and files) to the
+existing cleanup at once (`POST /api/learning/<course>/cleanup`: `archive_unused_lesson_upload`, which re-checks every reference under a
+lock, then the Storage object is removed). That function allows only the person who uploaded the file, so an upload made by another teacher
+stays `ready` and unreferenced; a later sweep for ready, unreferenced lesson media would be a separate, owner-approved task.
+
+**Our calls.**
+- **One route for the editor,** `/api/teacher/courses/<course>/lessons/<lesson>` (GET read, POST one change then a fresh read), for the same
+  reason as the Content route: `POST /api/learning/<course>/edit` drops the database's detail (an archived course, a stale version and the
+  delete refusal's reasons would all read "unavailable"). It accepts only the editor's `learningEdit` actions (`edit_lesson`,
+  `set_lesson_cover`, `create_segment`, `edit_segment`, `reorder_segments`, `attach_resource`, `remove_resource`, `delete_segment`), each
+  aimed at this lesson (a part named must be one of its parts), after the same `editableTeacherCourse` check; the database authorizes again.
+  Its exact path is in `middleware.ts` beside the page's. Publishing a lesson stays on the Content route.
+- **The read** is `course_structure` (who may see the course, `canEdit`, `archived`, the lesson's label) and then the lesson, its parts and
+  their files under row-level security, so an assistant reads it and anyone else gets 404.
+- **Video links in the editor are YouTube or Vimeo only** (`lessonPlayback` kind `embed`); an MP4 is uploaded. The server contract still
+  accepts what it accepted before.
+- **The Content section's note** said videos and files "come with the lesson editor"; it now says "Open a lesson to add its parts, videos
+  and files." (both languages).

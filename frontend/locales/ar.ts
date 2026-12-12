@@ -1497,7 +1497,7 @@ export const ar: Record<keyof typeof en, string> = {
   "tc.content.invalid": "لم يُقبل هذا. راجع الاسم وحاول مرة أخرى.",
   "tc.content.failed": "تعذّر الحفظ ولم يتغير شيء. حاول مرة أخرى.",
   "tc.content.too_large": "محتوى هذه الدورة أكبر من أن يُغيَّر هنا.",
-  "tc.content.note": "يرى الطلاب الفصول والدروس بهذا الترتيب. ستأتي مقاطع الفيديو والملفات داخل الدرس مع محرر الدروس.",
+  "tc.content.note": "يرى الطلاب الفصول والدروس بهذا الترتيب. افتح درسًا لإضافة أجزائه ومقاطع الفيديو والملفات.",
   "tc.content.reason.student_work.lesson": "بدأ الطلاب في واجبه، لذا يبقى.",
   "tc.content.reason.student_work.chapter": "بدأ الطلاب في واجبات هذا الفصل، لذا يبقى.",
   "tc.content.reason.student_progress.lesson": "بدأ الطلاب هذا الدرس، لذا يبقى.",
