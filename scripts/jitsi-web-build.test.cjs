@@ -108,7 +108,9 @@ test('the pin: jitsi-meet and lib-jitsi-meet by tag AND full commit, the base im
   assert.deepEqual(docker.match(/^FROM .*$/gm), [`FROM ${pin.BASE_IMAGE}`], 'FROM the pinned digest, and only that');
   assert.ok(docker.includes(`org.edulabs.jitsi-web.base="${pin.BASE_IMAGE}"`));
   assert.match(docker, /^LABEL org\.edulabs\.jitsi-web\.stamp="\$\{EDULABS_WEB_STAMP\}"/m);
-  assert.doesNotMatch(docker, /^(USER|ENTRYPOINT|CMD|RUN|VOLUME)\b/m, "upstream's user, entrypoint and volumes are inherited untouched; nothing runs");
+  assert.doesNotMatch(docker, /^(ENTRYPOINT|CMD|VOLUME)\b/m, "upstream's entrypoint and volumes are inherited untouched");
+  // The one step that runs is the ?v= rewrite (version-urls.sh, JITSI-PATCHES-FIX-2), as root; the image then runs as upstream's s6.
+  assert.deepEqual(docker.match(/^(USER|RUN)\b.*$/gm), ["USER root", "RUN set -eu; stamp=$(cut -c1-12 /usr/share/edulabs/STAMP.sha256); \\", "USER s6"]);
   // A malformed pin is refused.
   const bad = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-')), 'pin.env');
   fs.writeFileSync(bad, read('infra/jitsi/web-build/pin.env').replace(/^JITSI_MEET_COMMIT=.*$/m, 'JITSI_MEET_COMMIT=f765042'));
@@ -169,6 +171,8 @@ test('jitsi.sh check refuses a web image that is not built here, has another nam
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh
 # image inspect [--format F] IMG: present only if IMG is $HAVE; the label is $LABEL
+# run --rm --entrypoint grep IMG -Eq PATTERN index.html: the image's page has the stamped ?v= only when $URLS is 1
+if [ "$1" = run ]; then [ "$5" = "$HAVE" ] && [ "$URLS" = 1 ] && case "$7" in *"-$(printf %s "$LABEL" | cut -c1-12)"*) true ;; *) false ;; esac; exit $?; fi
 img=""; for a in "$@"; do img=$a; done
 [ "$1 $2" = "image inspect" ] || exit 9
 [ "$img" = "$HAVE" ] || { echo "Error: No such image: $img" >&2; exit 1; }
@@ -178,14 +182,18 @@ case " $* " in *" --format "*) printf '%s\\n' "$LABEL" ;; *) echo '[{}]' ;; esac
   fs.writeFileSync(script, ['set -euo pipefail', `HERE=${JSON.stringify(path.resolve('infra/jitsi'))}`, `ENV_FILE=${JSON.stringify(path.join(dir, 'jitsi.env'))}`,
     fn('die'), fn('envget'), fn('web_stamp_text'), fn('web_stamp'), fn('web_image_ok'), 'web_image_ok'].join('\n'));
   const stamp = crypto.createHash('sha256').update(wb.stampText()).digest('hex'), name = `localhost/edulabs-jitsi-web:${stamp.slice(0, 12)}`;
-  const run = (envText, have = '', label = '') => { fs.writeFileSync(path.join(dir, 'jitsi.env'), envText);
-    return spawnSync('bash', [script], { encoding: 'utf8', env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, HAVE: have, LABEL: label } }); };
+  const run = (envText, have = '', label = '', urls = '1') => { fs.writeFileSync(path.join(dir, 'jitsi.env'), envText);
+    return spawnSync('bash', [script], { encoding: 'utf8', env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, HAVE: have, LABEL: label, URLS: urls } }); };
   try {
     const up = run('JITSI_IMAGE_VERSION=stable-11248-3\n');
     assert.equal(up.status, 0, up.stderr); assert.equal(up.stdout, 'web image: upstream (JITSI_WEB_IMAGE unset)\n');
     assert.equal(run('JITSI_WEB_IMAGE=\n').status, 0, 'empty = unset');
     const good = run(`JITSI_WEB_IMAGE=${name}\n`, name, stamp);
     assert.equal(good.status, 0, good.stderr); assert.equal(good.stdout, `web image: ${name} (EduLabs web build ${stamp})\n`);
+    // The right stamp, but the image's page still loads the app under upstream's ?v= (built by the Dockerfile before version-urls.sh):
+    // browsers would keep their year-cached copy, so check refuses it.
+    const oldUrls = run(`JITSI_WEB_IMAGE=${name}\n`, name, stamp, '0');
+    assert.equal(oldUrls.status, 1); assert.match(oldUrls.stderr, new RegExp(`index\\.html does not load app\\.bundle\\.min\\.js\\?v=<n>-${stamp.slice(0, 12)} .*rebuild it`));
     const missing = run(`JITSI_WEB_IMAGE=${name}\n`);
     assert.equal(missing.status, 1); assert.match(missing.stderr, new RegExp(`^jitsi\\.sh: ${name} is not built on this host \\(web-build/README\\.md; it is never pulled\\)\\. Unset JITSI_WEB_IMAGE to serve upstream\\n$`));
     const stale = run(`JITSI_WEB_IMAGE=${name}\n`, name, 'b'.repeat(64));
@@ -210,8 +218,8 @@ test('the build never runs on the VPS and never commits upstream: cache and outp
   assert.match(ignore, /^\/\.local\/$/m, 'the default cache (.local/jitsi-web-build: checkout, node_modules, out/) is ignored');
   assert.match(ignore, /^\/infra\/jitsi\/web-build\/\*\.tar\.gz$/m);
   const tracked = spawnSync('git', ['ls-files', 'infra/jitsi/web-build'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
-  for (const f of tracked) assert.match(f, /^infra\/jitsi\/web-build\/(README\.md|build\.cjs|pin\.env|Dockerfile|\.dockerignore|patches\/(jitsi-meet|lib-jitsi-meet)\/\d{4}-[^/]+\.patch)$/, f);
-  assert.deepEqual(read('infra/jitsi/web-build/.dockerignore').split('\n').filter(l => l && !l.startsWith('#')), ['*', '!Dockerfile', '!edulabs-jitsi-web-*.tar.gz']);
+  for (const f of tracked) assert.match(f, /^infra\/jitsi\/web-build\/(README\.md|build\.cjs|pin\.env|Dockerfile|\.dockerignore|version-urls\.sh|patches\/(jitsi-meet|lib-jitsi-meet)\/\d{4}-[^/]+\.patch)$/, f);
+  assert.deepEqual(read('infra/jitsi/web-build/.dockerignore').split('\n').filter(l => l && !l.startsWith('#')), ['*', '!Dockerfile', '!version-urls.sh', '!edulabs-jitsi-web-*.tar.gz']);
   const src = read(BUILD);
   assert.ok(src.includes("tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@${when} -cf - jitsi-meet edulabs | gzip -9n"), 'root-owned, sorted, fixed time');
   assert.ok(src.includes('find . -type d -exec chmod 0755 {} + && find . -type f -exec chmod 0644 {} +'), 'readable by s6, writable only by root');
@@ -221,4 +229,54 @@ test('the build never runs on the VPS and never commits upstream: cache and outp
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.scripts['test:jitsi-web-build'], /build\.cjs && node scripts\/jitsi-web-build-browser\.cjs$/);
   assert.doesNotMatch(pkg.scripts.check, /jitsi-web-build/); assert.doesNotMatch(pkg.scripts['test:files'], /jitsi-web-build-browser/);
+});
+
+// JITSI-PATCHES-FIX-2 (2026-12-12): the image's nginx caches every /libs/ and /css/ URL with ?v= for a year, and the pages load the app
+// under upstream's ?v=, so a browser that opened a class before would never fetch a patched build. version-urls.sh (run by the
+// Dockerfile only when the release carries a patch) puts the stamp into those versions.
+test('version-urls.sh: every page loads the app and its styles under a version that carries the stamp; zero patches keep upstream', { skip: posix }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jitsi-urls-')), app = path.join(root, 'jitsi-meet');
+  const sh = path.resolve('infra/jitsi/web-build/version-urls.sh');
+  // The versioned lines of the pinned image's own pages (stable-11248-3: index.html ?v=9442, static/*.html ?v=139), plus pages that
+  // must not change: title.html's images (not built by us) and a page with no versioned URL.
+  const index = ['<link rel="stylesheet" href="css/all.css?v=9442">', '        var criticalFiles = [', '            "lib-jitsi-meet.min.js",',
+    '            "app.bundle.min.js",', '            "all.css?v=9442"', '        ];', '    <script src="libs/lib-jitsi-meet.min.js?v=9442"></script>',
+    '    <script src="libs/app.bundle.min.js?v=9442"></script>', ''].join('\n');
+  const prejoin = '<script src="libs/lib-jitsi-meet.min.js?v=139"></script>\n<script src="libs/app.bundle.min.js?v=139"></script>\n';
+  const title = '<link rel="icon" href="images/favicon.svg?v=1">\n', close = '<p>closed</p>\n';
+  const write = () => { fs.rmSync(app, { recursive: true, force: true }); fs.mkdirSync(path.join(app, 'static'), { recursive: true });
+    fs.writeFileSync(path.join(app, 'index.html'), index); fs.writeFileSync(path.join(app, 'static/prejoin.html'), prejoin);
+    fs.writeFileSync(path.join(app, 'title.html'), title); fs.writeFileSync(path.join(app, 'static/close.html'), close); };
+  const run = (stamp, dir = app) => spawnSync('sh', [sh, dir, stamp], { encoding: 'utf8' });
+  try {
+    write();
+    const a = run('401539655f3a');
+    assert.equal(a.status, 0, a.stderr);
+    assert.equal(a.stdout, 'versioned: index.html\nversioned: static/prejoin.html\n');
+    const idx = read(path.join(app, 'index.html'));
+    assert.equal(idx, index.replaceAll('?v=9442"', '?v=9442-401539655f3a"'), 'all four index.html versions, criticalFiles included, nothing else');
+    assert.equal(read(path.join(app, 'static/prejoin.html')), prejoin.replaceAll('?v=139"', '?v=139-401539655f3a"'));
+    assert.equal(read(path.join(app, 'title.html')), title, 'images are not ours: untouched'); assert.equal(read(path.join(app, 'static/close.html')), close);
+    // Twice changes nothing; another patch set gets other URLs (from upstream's pages, as every image build starts from them).
+    const again = run('401539655f3a');
+    assert.equal(again.status, 0, again.stderr); assert.equal(again.stdout, ''); assert.equal(read(path.join(app, 'index.html')), idx);
+    write();
+    assert.equal(run('0123456789ab').status, 0);
+    assert.match(read(path.join(app, 'index.html')), /app\.bundle\.min\.js\?v=9442-0123456789ab"/);
+    assert.notEqual(read(path.join(app, 'index.html')), idx, 'a new stamp is a new URL');
+    // Refusals: a bad stamp, and an upstream index.html that no longer loads the app with ?v=<number>.
+    write();
+    for (const bad of ['', 'XYZ', '401539655f3', '401539655f3ab']) assert.equal(run(bad).status, 1, `stamp '${bad}'`);
+    assert.equal(read(path.join(app, 'index.html')), index, 'a refused run writes nothing');
+    fs.writeFileSync(path.join(app, 'index.html'), '<script src="libs/app.bundle.min.js"></script>\n');
+    const changed = run('401539655f3a');
+    assert.equal(changed.status, 1); assert.match(changed.stderr, /loads none of .* upstream changed it/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  // The Dockerfile runs it only when the release lists a patch, with the stamp from the release, as root, then runs as upstream's user.
+  const docker = read('infra/jitsi/web-build/Dockerfile');
+  assert.match(docker, /^COPY version-urls\.sh \/usr\/local\/sbin\/edulabs-version-urls$/m);
+  assert.match(docker, /stamp=\$\(cut -c1-12 \/usr\/share\/edulabs\/STAMP\.sha256\)/);
+  assert.match(docker, /if grep -q '\^patch ' \/usr\/share\/edulabs\/STAMP; then sh \/usr\/local\/sbin\/edulabs-version-urls \/usr\/share\/jitsi-meet "\$stamp";/);
+  assert.ok(docker.indexOf('ADD ${RELEASE}') < docker.indexOf('RUN '), 'after the release is in place');
+  assert.deepEqual(docker.match(/^USER .*$/gm), ['USER root', 'USER s6'], 'the image runs as s6 (upstream) again');
 });

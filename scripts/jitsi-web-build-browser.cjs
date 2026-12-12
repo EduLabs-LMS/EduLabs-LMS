@@ -10,6 +10,10 @@
 // conference screen rendered; and the app's own merged config (redux features/base/config) has disableTileView true, single stream off
 // and the class audio/video quality settings. The build stamp (patch 0001) is window.EDULABS_WEB_BUILD and <meta name="edulabs-web-build">
 // and must equal edulabs/STAMP.sha256 of the tarball; an unpatched (--zero-patches) tarball must carry no stamp.
+// The pages are versioned as the Dockerfile does it (web-build/version-urls.sh when the release carries a patch), and the server caches
+// /libs/, /css/ ... with ?v= for a year like the image's nginx. "A new build reaches a returning browser" (JITSI-PATCHES-FIX-2): in ONE
+// browser context (its HTTP cache kept), a first visit runs build A, the server then switches to build B (same files, another stamp),
+// and the second visit must run B. The same switch without the versioning must keep A (proof that the cache is really in play).
 //
 //   node scripts/jitsi-web-build-browser.cjs [release.tar.gz]     default: the newest .tar.gz in .local/jitsi-web-build/out
 // Needs LMS_BROWSER_RUNTIME (Playwright) like scripts/live-class-browser.cjs; LMS_CHROMIUM_EXECUTABLE optional.
@@ -39,6 +43,19 @@ const x = spawnSync('tar', ['-xzf', tgz, '-C', root], { encoding: 'utf8' });
 assert.equal(x.status, 0, x.stderr);
 const stampHash = fs.readFileSync(path.join(root, 'edulabs/STAMP.sha256'), 'utf8').trim();
 const patched = /^patch /m.test(fs.readFileSync(path.join(root, 'edulabs/STAMP'), 'utf8'));
+// The Dockerfile's versioning step, from upstream's pages each time (as every image build starts from the base image's pages).
+const pristine = new Map();
+(function keep(dir) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name);
+  if (e.isDirectory()) keep(p); else if (e.name.endsWith('.html')) pristine.set(p, fs.readFileSync(p)); } })(www);
+const versionPages = stamp12 => {
+  for (const [p, b] of pristine) fs.writeFileSync(p, b);
+  if (!stamp12) return;
+  const v = spawnSync('sh', [path.join(REPO, 'infra/jitsi/web-build/version-urls.sh'), www, stamp12], { encoding: 'utf8' });
+  assert.equal(v.status, 0, v.stderr);
+};
+const bundleFile = path.join(www, 'libs/app.bundle.min.js');
+const servedStamp = hash => fs.writeFileSync(bundleFile, fs.readFileSync(bundleFile, 'utf8').replace(/edulabs-web-build:[0-9a-f]{64}/g, 'edulabs-web-build:' + hash));
+versionPages(patched ? stampHash.slice(0, 12) : null);
 for (const line of fs.readFileSync(path.join(root, 'edulabs/MANIFEST'), 'utf8').trim().split('\n')) {
   const [sha, size, f] = line.split(/ {2}/);
   const b = fs.readFileSync(path.join(www, f));
@@ -90,8 +107,10 @@ const ssi = (html, depth = 0) => html
   })
   .replace(/<!--#\s*echo var="[^"]*" default="([^"]*)"\s*-->/g, '$1');
 const server = http.createServer((req, res) => {
-  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const send = (status, body, type) => { res.writeHead(status, { 'content-type': type || 'text/plain', 'cache-control': 'no-store' }); res.end(body); };
+  const u0 = new URL(req.url, 'http://x'), p = decodeURIComponent(u0.pathname);
+  // meet.conf: "location ~ ^/(libs|css|static|images|fonts|lang|sounds|...)/ { if ($arg_v) { expires 1y; } }"
+  const yearly = /^\/(libs|css|static|images|fonts|lang|sounds)\//.test(p) && u0.searchParams.get('v');
+  const send = (status, body, type) => { res.writeHead(status, { 'content-type': type || 'text/plain', 'cache-control': status === 200 && yearly ? 'max-age=31536000' : 'no-store' }); res.end(body); };
   if (p === '/config.js') return send(200, baseConfig(host) + customConfig, types['.js']);
   if (p === '/interface_config.js') return send(200, interfaceConfig, types['.js']);
   if (p.startsWith('/http-bind') || p.startsWith('/xmpp-websocket')) return send(503, 'no XMPP server in this test');
@@ -145,10 +164,50 @@ const server = http.createServer((req, res) => {
       assert.deepEqual(qualityProblems(got.config), [], `${name}: class audio/video quality in the app's config`);
       assert.equal(got.config.audioQuality.opusMaxAverageBitrate, OPUS_MAX_AVERAGE_BITRATE); assert.equal(got.config.audioQuality.stereo, false);
       for (const c of Object.keys(EXPECTED)) assert.deepEqual(got.config.videoQuality[c].maxBitratesVideo, EXPECTED[c], `${name}: ${c}`);
+      const src = await page.evaluate(() => document.querySelector('script[src*="app.bundle.min.js"]')?.getAttribute('src'));
+      assert.match(src, patched ? new RegExp(`\\?v=\\d+-${stampHash.slice(0, 12)}$`) : /\?v=\d+$/, `${name}: the page loads the bundle as ${src}`);
       if (patched) { assert.equal(got.stamp, prefix, `${name}: window.EDULABS_WEB_BUILD`); assert.equal(got.meta, prefix, `${name}: <meta name="edulabs-web-build">`); }
       else { assert.equal(got.stamp, null, `${name}: an unpatched build has no stamp`); assert.equal(got.meta, null); }
       results.push(`${name}: booted (lib-jitsi-meet ${got.lib}); stamp ${got.stamp ?? 'none (upstream)'}; disableTileView true; disableSimulcast ${got.config.disableSimulcast}; enableOpusRed ${got.config.enableOpusRed}; opus ${got.config.audioQuality.opusMaxAverageBitrate}; high vp8/vp9/av1 ${['vp8', 'vp9', 'av1'].map(c => got.config.videoQuality[c].maxBitratesVideo.high).join('/')}${outside.length ? `; blocked ${new Set(outside).size} outside request(s)` : ''}`);
       await context.close();
+    }
+    if (patched) {
+      // A returning browser (JITSI-PATCHES-FIX-2): build A, then the server switches to build B; one context, its cache kept.
+      const B = require('crypto').createHash('sha256').update('another patch set ' + stampHash).digest('hex');
+      const visit = async (context, label) => {
+        const page = await context.newPage();
+        const uncaught = []; page.on('pageerror', e => uncaught.push(String(e && e.stack || e)));
+        await page.goto(`http://${host}/edulabsbuildtest`, { waitUntil: 'load' });
+        await page.waitForFunction(() => window.APP?.store, null, { timeout: 60000 });
+        const r = await page.evaluate(() => ({ stamp: window.EDULABS_WEB_BUILD ?? null,
+          src: document.querySelector('script[src*="app.bundle.min.js"]')?.getAttribute('src'),
+          cached: performance.getEntriesByType('resource').filter(e => e.name.includes('app.bundle.min.js')).map(e => e.transferSize) }));
+        assert.deepEqual(uncaught, [], `${label}: uncaught errors`);
+        await page.close();
+        return r;
+      };
+      // Playwright's request interception turns the HTTP cache off, so this browser blocks every other host by name resolution instead.
+      const cachedBrowser = await chromium.launch({ headless: true, executablePath: process.env.LMS_CHROMIUM_EXECUTABLE || undefined,
+        args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
+      const twice = async versioned => {
+        const context = await cachedBrowser.newContext({ permissions: ['camera', 'microphone'] });
+        try {
+          servedStamp(stampHash); versionPages(versioned ? stampHash.slice(0, 12) : null);
+          const a = await visit(context, 'first visit');
+          servedStamp(B); versionPages(versioned ? B.slice(0, 12) : null);
+          const b = await visit(context, 'second visit');
+          return { a, b };
+        } finally { await context.close(); servedStamp(stampHash); versionPages(stampHash.slice(0, 12)); }
+      };
+      let plain, fixed;
+      try { plain = await twice(false); fixed = await twice(true); } finally { await cachedBrowser.close(); }
+      assert.equal(plain.a.stamp, 'edulabs-web-build:' + stampHash);
+      assert.equal(plain.b.stamp, 'edulabs-web-build:' + stampHash, 'control: with upstream\'s ?v= the returning browser keeps build A from its cache');
+      assert.deepEqual(plain.b.cached, [0], 'control: the second visit read the bundle from the cache');
+      assert.equal(fixed.a.stamp, 'edulabs-web-build:' + stampHash);
+      assert.equal(fixed.b.stamp, 'edulabs-web-build:' + B, 'with the stamped ?v= the returning browser runs build B at once');
+      assert.match(fixed.b.src, new RegExp(`\\?v=\\d+-${B.slice(0, 12)}$`));
+      results.push(`returning browser: upstream ?v= kept build A (cached, the old problem); stamped ?v= ran build B at once (${fixed.a.src} -> ${fixed.b.src})`);
     }
   } finally { await browser.close(); server.close(); fs.rmSync(root, { recursive: true, force: true }); }
   console.log(`jitsi web build in Chromium: ${path.basename(tgz)} (stamp ${patched ? stampHash : 'none'})\n${results.join('\n')}\nscreenshots: ${shots}\nOK`);

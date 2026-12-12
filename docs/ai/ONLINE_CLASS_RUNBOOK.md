@@ -652,11 +652,15 @@ docker image inspect --format '{{.RepoDigests}}' ghcr.io/jitsi/web:stable-11248-
 docker build --pull=false --build-arg RELEASE=edulabs-jitsi-web-${S:0:12}.tar.gz --build-arg EDULABS_WEB_STAMP=$S \
   -t localhost/edulabs-jitsi-web:${S:0:12} web-build
 echo "JITSI_WEB_IMAGE=localhost/edulabs-jitsi-web:${S:0:12}" >> /etc/edulabs/jitsi.env
-./jitsi.sh check && ./jitsi.sh up && ./jitsi.sh health                 # "web      build served -> EduLabs <S>"
+./jitsi.sh check && ./jitsi.sh up && ./jitsi.sh health                 # "web      build served -> EduLabs <S> (?v=9442-<S:0:12>)"
 ./test-token.sh moderator                                              # repeat the step 9 smoke test
 ```
 
-`./jitsi.sh check` refuses an image that is not built on this host, has another name, or whose label stamp differs from this folder's.
+`./jitsi.sh check` refuses an image that is not built on this host, has another name, or whose label stamp differs from this folder's,
+and a patched image whose `index.html` does not load the app under the stamped version (`?v=<n>-<stamp12>`). A new build reaches every
+browser at once, including those that opened a class before: the Dockerfile versions the app's URLs with the stamp (`web-build/version-urls.sh`;
+JITSI-PATCHES-FIX-2, 2026-12-12), so nothing cached for a year under an older version is used. After a Dockerfile change, rebuild the image
+with the same command even when the stamp is unchanged (the tag is the same; `docker build` replaces it).
 The `localhost/` name means Docker can never pull it from a registry. `./jitsi.sh pull` skips it.
 
 **Roll back to upstream's web image:** delete (or comment out) the `JITSI_WEB_IMAGE=` line in `/etc/edulabs/jitsi.env`, then

@@ -215,6 +215,8 @@ case "$url" in
  *8000/healthroom*) exit 0 ;;
  *8000/libs/app.bundle.min.js) if ${has('web')}; then printf 000; exit 56; fi
          { printf 'var a=1;'; [ -n "$SERVED_STAMP" ] && printf 'window.EDULABS_WEB_BUILD="edulabs-web-build:%s";' "$SERVED_STAMP"; printf 'var b=2;'; } > "$out"; printf 200 ;;
+ *8000/) if ${has('web')}; then printf 000; exit 56; fi
+         if [ $head = 1 ]; then printf 'HTTP/1.1 200 OK\r\nReferrer-Policy: no-referrer\r\n\r\n'; else [ -n "$out" ] && printf '<script src="libs/app.bundle.min.js?v=%s"></script>' "\${SERVED_VER:-9442}" > "$out"; printf 200; fi ;;
  *8000*) if ${has('web')}; then printf 000; exit 56; fi
          if [ $head = 1 ]; then printf 'HTTP/1.1 200 OK\r\nReferrer-Policy: no-referrer\r\n\r\n'; else printf 200; fi ;;
  *8090*) if ${has('bridge')}; then printf 000; exit 7; fi; printf 200 ;;
@@ -228,7 +230,7 @@ esac`);
  stub('openssl', `case "$1" in s_client) cat >/dev/null; if ${has('turns')}; then exit 1; fi; echo CERT ;; x509) read l || exit 1; [ "$l" = CERT ] || exit 1; echo 'subject=CN=turn.example.test'; echo 'notAfter=Feb  1 00:00:00 2027 GMT' ;; esac`);
  const env = path.join(dir, 'jitsi.env');
  fs.writeFileSync(env, 'PUBLIC_IP=192.0.2.10\nTURN_HOST=turn.example.test\n');
- const run = (fail, served = '') => spawnSync('bash', ['infra/jitsi/jitsi.sh', 'health'], { encoding: 'utf8', env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, JITSI_ENV_FILE: env, JITSI_UPSTREAM_DIR: dir, FAIL: fail, SERVED_STAMP: served } });
+ const run = (fail, served = '', ver = '') => spawnSync('bash', ['infra/jitsi/jitsi.sh', 'health'], { encoding: 'utf8', env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, JITSI_ENV_FILE: env, JITSI_UPSTREAM_DIR: dir, FAIL: fail, SERVED_STAMP: served, SERVED_VER: ver } });
  const names = ['web ', 'web      Referrer-Policy on / ', 'web      Referrer-Policy on /libs/edulabs-missing.js ', 'web      query strings', 'web      build served ', 'bridge ', 'focus ', 'turn ', 'turns '];
  const stamp = spawnSync('bash', ['infra/jitsi/jitsi.sh', 'web-stamp'], { encoding: 'utf8' }).stdout.trim();
  assert.match(stamp, /^[0-9a-f]{64}$/);
@@ -242,16 +244,26 @@ esac`);
   assert.match(ok.stdout, /^turns    tls 192\.0\.2\.10:443 \(turn\.example\.test\) -> subject=CN=turn\.example\.test notAfter=Feb  1 00:00:00 2027 GMT$/m);
   assert.equal(lines.at(-1), 'health: OK, 9 of 9 checks passed');
   // Which web build is served, read from /libs/app.bundle.min.js: JITSI_WEB_IMAGE unset = upstream (no stamp) ...
-  assert.match(ok.stdout, /^web      build served -> upstream \(no EduLabs stamp\)$/m);
+  assert.match(ok.stdout, /^web      build served -> upstream \(no EduLabs stamp\) \(\?v=9442\)$/m);
+  // Upstream must load the bundle under its own bare version; a stamped one with JITSI_WEB_IMAGE unset is a failed line.
+  const strayVer = run('', '', '9442-' + stamp.slice(0, 12));
+  assert.equal(strayVer.status, 1);
+  assert.match(strayVer.stdout, new RegExp(`^web      build served -> upstream \\(no EduLabs stamp\\), but / loads app\\.bundle\\.min\\.js\\?v=9442-${stamp.slice(0, 12)} \\(page 200; expected \\[0-9\\]\\+\\)$`, 'm'));
   const strayStamp = run('', stamp);
   assert.equal(strayStamp.status, 1);
   assert.match(strayStamp.stdout, new RegExp(`^web      build served -> EduLabs ${stamp}, expected upstream \\(JITSI_WEB_IMAGE unset\\)$`, 'm'));
   assert.equal(strayStamp.stdout.trim().split('\n').at(-1), 'health: FAILED 1 of 9 checks: web-build');
   // ... set = EduLabs with this folder's stamp; an upstream or other EduLabs bundle served instead is a failed line.
   fs.writeFileSync(env, `PUBLIC_IP=192.0.2.10\nTURN_HOST=turn.example.test\nJITSI_WEB_IMAGE=localhost/edulabs-jitsi-web:${stamp.slice(0, 12)}\n`);
-  const ours = run('', stamp);
+  const ours = run('', stamp, '9442-' + stamp.slice(0, 12));
   assert.equal(ours.status, 0, ours.stdout);
-  assert.match(ours.stdout, new RegExp(`^web      build served -> EduLabs ${stamp}$`, 'm'));
+  assert.match(ours.stdout, new RegExp(`^web      build served -> EduLabs ${stamp} \\(\\?v=9442-${stamp.slice(0, 12)}\\)$`, 'm'));
+  // Our bundle, but the page still loads it under upstream's version (an image from the older Dockerfile): browsers that cached
+  // ?v=9442 for a year would keep the old app, so the line fails.
+  const oldUrls = run('', stamp);
+  assert.equal(oldUrls.status, 1, oldUrls.stdout);
+  assert.match(oldUrls.stdout, new RegExp(`^web      build served -> EduLabs ${stamp}, but / loads app\\.bundle\\.min\\.js\\?v=9442 \\(page 200; expected \\[0-9\\]\\+-${stamp.slice(0, 12)}\\)$`, 'm'));
+  assert.equal(oldUrls.stdout.trim().split('\n').at(-1), 'health: FAILED 1 of 9 checks: web-build');
   assert.equal(ours.stdout.trim().split('\n').at(-1), 'health: OK, 9 of 9 checks passed');
   const notOurs = run('');
   assert.equal(notOurs.status, 1);

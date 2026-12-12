@@ -4,7 +4,8 @@ EduLabs' changes to Jitsi's web app are **patch files on a pinned upstream**, bu
 laid over the pinned web image on the VPS (`Dockerfile`). A Jitsi update can never silently drop a patch:
 - a patch that no longer applies stops the build (named, with the rejected hunk);
 - a patched app that does not boot fails the slow browser test;
-- an image whose stamp is not this folder's is refused by `./jitsi.sh check`.
+- an image whose stamp is not this folder's is refused by `./jitsi.sh check`;
+- a browser that opened a class before gets a new build at once (below, "Browsers get a new build at once").
 
 The owner's decision is in `docs/ai/DECISIONS.md`, "Jitsi web build and class quality". VPS steps are in
 `docs/ai/ONLINE_CLASS_RUNBOOK.md`, section 17.
@@ -15,7 +16,8 @@ The owner's decision is in `docs/ai/DECISIONS.md`, "Jitsi web build and class qu
 | `patches/jitsi-meet/NNNN-*.patch` | `git format-patch` files against the pinned jitsi-meet, applied in name order. |
 | `patches/lib-jitsi-meet/NNNN-*.patch` | the same against the pinned lib-jitsi-meet (none yet; see below). |
 | `build.cjs` | fetch, check, apply, `npm ci`, upstream's `make all`, pack the release with a manifest and a stamp. |
-| `Dockerfile`, `.dockerignore` | `FROM` the pinned digest, `ADD` the release over `/usr/share/`, labels with the stamp. Nothing else. |
+| `Dockerfile`, `.dockerignore` | `FROM` the pinned digest, `ADD` the release over `/usr/share/`, run `version-urls.sh` when the release has a patch, labels with the stamp. |
+| `version-urls.sh` | puts the stamp into the `?v=` of the app's own pages (see below). |
 
 ## The pin and the stamp
 
@@ -32,6 +34,21 @@ patch. Its sha256 is the **stamp hash**, which three places carry:
 - the image label `org.edulabs.jitsi-web.stamp`.
 
 `node build.cjs stamp` prints the text, and `../jitsi.sh web-stamp` computes the same hash from this folder.
+
+## Browsers get a new build at once
+
+The image's nginx (`meet.conf`) caches every `/libs/` and `/css/` URL that has `?v=` for a year, and upstream's pages load the app as
+`libs/lib-jitsi-meet.min.js?v=9442`, `libs/app.bundle.min.js?v=9442` and `css/all.css?v=9442` (`?v=139` in `static/*.html`). Without a
+change of version, a browser that opened a class before would keep upstream's (or an older EduLabs) app for a year. So when the release
+lists a patch, the Dockerfile runs `version-urls.sh`, which turns every such `?v=<n>` in the image's `.html` files into
+`?v=<n>-<first 12 of the stamp hash>`: each patch set gets its own URLs, and one-year caching stays right for each of them. A zero-patch
+image keeps upstream's pages byte for byte. `./jitsi.sh check` refuses a patched image whose `index.html` lacks the stamped version (one
+built by the older Dockerfile), and `./jitsi.sh health` fails when `/` does not load the bundle under the expected version.
+
+Known limit: webpack's lazy chunks (`libs/chunks/<id>.min.js`) are loaded by the bundle without `?v=`; nginx sends them without a cache
+lifetime, so browsers revalidate them, but their `Last-Modified` is the pinned commit's time for every build. Today no patch changes a
+chunk (0001 changes `custom.js`, which is in the main bundle). A patch that changes a chunk (the re-skin may) must also version the chunk
+URLs (webpack `chunkFilename`) in the same change.
 
 ## Build (development PC: Node ≥ 24, npm ≥ 11, git, GNU make and tar; no Docker)
 
@@ -73,13 +90,18 @@ node infra/jitsi/web-build/build.cjs --zero-patches   # the same build without p
   - The stamp lists every patch.
   - The pin is exact.
   - The Compose fallback is upstream's image.
-  - `jitsi.sh` refuses a wrong image.
+  - `jitsi.sh` refuses a wrong image, including a patched one whose pages lack the stamped `?v=`.
+  - `version-urls.sh` versions every app and style URL in every page, leaves other pages alone, runs twice harmlessly, and refuses a bad
+    stamp or an upstream `index.html` that no longer loads the app with `?v=<number>`.
 - Fast, in `scripts/live-class.test.cjs`: the class quality settings, and the health line.
 - Slow, run by hand: `npm run test:jitsi-web-build` (`LMS_BROWSER_RUNTIME` as for `scripts/live-class-browser.cjs`). It serves the
   release the way the image would (upstream's installed files, the tarball over them, the repo's custom config on a stub of the generated
   `config.js`, nginx's SSI includes and room rewrite, no XMPP, no outside network). Chromium must then boot it on a desktop and a phone
   viewport: no uncaught error; lib-jitsi-meet loaded; the app mounted with the pre-join or conference screen; the app's own merged config
-  has `disableTileView`, no single stream and the class audio/video settings; and the stamp equals the release's.
+  has `disableTileView`, no single stream and the class audio/video settings; and the stamp equals the release's. The server caches
+  versioned `/libs/` and `/css/` for a year like nginx, and the pages are versioned as the Dockerfile does it. A returning browser (one
+  context, cache kept) is then shown build A and, on its second visit, build B: with upstream's `?v=` it keeps A (the problem, as a
+  control); with the stamped `?v=` it runs B at once.
 
 ## Add a patch
 

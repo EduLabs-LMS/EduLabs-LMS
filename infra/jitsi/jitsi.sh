@@ -61,6 +61,12 @@ web_image_ok() {
   docker image inspect "$img" >/dev/null 2>&1 || die "$img is not built on this host (web-build/README.md; it is never pulled). Unset JITSI_WEB_IMAGE to serve upstream"
   label=$(docker image inspect --format '{{ index .Config.Labels "org.edulabs.jitsi-web.stamp" }}' "$img" 2>/dev/null || true)
   [ "$label" = "$want" ] || die "$img carries the web build stamp '${label:-none}', not this folder's $want; build it from the matching release, or unset JITSI_WEB_IMAGE"
+  # A patched image must load its app with the stamp in ?v= (web-build/version-urls.sh); one built by an older Dockerfile would keep
+  # the year-cached upstream URLs and browsers would never fetch it.
+  if web_stamp_text | grep -q '^patch '; then
+    docker run --rm --entrypoint grep "$img" -Eq "app\.bundle\.min\.js\?v=[0-9]+-${want:0:12}\"" /usr/share/jitsi-meet/index.html \
+      || die "$img's index.html does not load app.bundle.min.js?v=<n>-${want:0:12} (built by an older web-build/Dockerfile?); rebuild it (web-build/README.md)"
+  fi
   echo "web image: $img (EduLabs web build $want)"
 }
 
@@ -245,16 +251,21 @@ health() {
   curl -s -o /dev/null "http://127.0.0.1:8000/healthroom?jwt=$probe&token=$probe" -m 5 || true; sleep 2
   if compose logs --since 2m web 2>&1 | grep -q "$probe"; then result fail "web      a query string WAS logged" query-log; else result ok "web      query strings are not logged"; fi
   # Which web build is SERVED, read from the app bundle itself (patch 0001's stamp), not from the image label: upstream when
-  # JITSI_WEB_IMAGE is unset, else EduLabs with this folder's stamp.
-  local tmp got want
+  # JITSI_WEB_IMAGE is unset, else EduLabs with this folder's stamp. The page (/) must also load the bundle under a version that
+  # carries the stamp (?v=<n>-<stamp12>, web-build/version-urls.sh), or browsers keep a year-cached older build; upstream: ?v=<n>.
+  local tmp got want page ver vwant
   tmp=$(mktemp); code=$(curl -s -m 10 -o "$tmp" -w '%{http_code}' http://127.0.0.1:8000/libs/app.bundle.min.js 2>/dev/null || true)
-  got=$(grep -o 'edulabs-web-build:[0-9a-f]\{64\}' "$tmp" 2>/dev/null | head -n 1 || true); got=${got#edulabs-web-build:}; rm -f "$tmp"
+  got=$(grep -o 'edulabs-web-build:[0-9a-f]\{64\}' "$tmp" 2>/dev/null | head -n 1 || true); got=${got#edulabs-web-build:}
+  page=$(curl -s -m 10 -o "$tmp" -w '%{http_code}' http://127.0.0.1:8000/ 2>/dev/null || true)
+  ver=$(grep -o 'app\.bundle\.min\.js?v=[^"]*' "$tmp" 2>/dev/null | head -n 1 || true); ver=${ver#app.bundle.min.js?v=}; rm -f "$tmp"
   want=""; if [ -n "$(envget JITSI_WEB_IMAGE || true)" ]; then want=$(web_stamp); fi
   local served="upstream (no EduLabs stamp)" expected="upstream (JITSI_WEB_IMAGE unset)"
   [ -z "$got" ] || served="EduLabs $got"; [ -z "$want" ] || expected="EduLabs $want"
+  vwant='^[0-9]+$'; if [ -n "$want" ] && web_stamp_text | grep -q '^patch '; then vwant="^[0-9]+-${want:0:12}\$"; fi
   if [ "$code" != 200 ]; then result fail "web      build served (/libs/app.bundle.min.js) -> $code (expected 200)" web-build
-  elif [ "$got" = "$want" ]; then result ok "web      build served -> $served"
-  else result fail "web      build served -> $served, expected $expected" web-build; fi
+  elif [ "$got" != "$want" ]; then result fail "web      build served -> $served, expected $expected" web-build
+  elif [ "$page" != 200 ] || ! printf '%s' "$ver" | grep -Eq "$vwant"; then result fail "web      build served -> $served, but / loads app.bundle.min.js?v=${ver:-none} (page $page; expected ${vwant//[\^\$\\]/})" web-build
+  else result ok "web      build served -> $served (?v=$ver)"; fi
   code=$(http_code http://127.0.0.1:8090/about/health)
   [ "$code" = 200 ] && result ok "bridge   http://127.0.0.1:8090/about/health -> $code" || result fail "bridge   http://127.0.0.1:8090/about/health -> $code (expected 200)" bridge
   # jicofo's REST listens on 127.0.0.1 INSIDE its container (jicofo.rest.host; upstream publishes 8888, but that reaches nothing), and

@@ -1,4 +1,5 @@
-# Only the Dockerfile and release tarballs go into the image build context.
+# Only the Dockerfile, version-urls.sh and release tarballs go into the image build context.
 *
 !Dockerfile
+!version-urls.sh
 !edulabs-jitsi-web-*.tar.gz
