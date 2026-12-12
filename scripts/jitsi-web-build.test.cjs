@@ -7,6 +7,9 @@ const wb = require('../infra/jitsi/web-build/build.cjs');
 const read = f => fs.readFileSync(f, 'utf8');
 const BUILD = 'infra/jitsi/web-build/build.cjs';
 const posix = process.platform === 'win32' && 'needs a POSIX shell and git';
+// The staging server runs the tests in a container built from the repository's files, with no git binary and no .git directory.
+const hasGit = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { encoding: 'utf8' }).stdout?.trim() === 'true';
+const NO_GIT = 'requires git (not in the staging test container)';
 
 function gitRepo(dir, files) {
   const git = (...a) => { const r = spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
@@ -17,7 +20,7 @@ function gitRepo(dir, files) {
   return { git, commit };
 }
 
-test('the patch step: every patch is checked first; the first that does not fit stops everything, named, with the rejected hunk, exit non-zero', { skip: posix }, () => {
+test('the patch step: every patch is checked first; the first that does not fit stops everything, named, with the rejected hunk, exit non-zero', { skip: posix || (!hasGit && NO_GIT) }, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jitsi-patches-'));
   try {
     const lines = n => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
@@ -217,7 +220,9 @@ test('the build never runs on the VPS and never commits upstream: cache and outp
   const ignore = read('.gitignore');
   assert.match(ignore, /^\/\.local\/$/m, 'the default cache (.local/jitsi-web-build: checkout, node_modules, out/) is ignored');
   assert.match(ignore, /^\/infra\/jitsi\/web-build\/\*\.tar\.gz$/m);
-  const tracked = spawnSync('git', ['ls-files', 'infra/jitsi/web-build'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  // Only this part needs git (the tracked files); without it (the staging test container) the rest still runs.
+  const tracked = hasGit ? spawnSync('git', ['ls-files', 'infra/jitsi/web-build'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
+  if (hasGit) assert.ok(tracked.length > 0, 'git lists the folder');
   for (const f of tracked) assert.match(f, /^infra\/jitsi\/web-build\/(README\.md|build\.cjs|pin\.env|Dockerfile|\.dockerignore|version-urls\.sh|patches\/(jitsi-meet|lib-jitsi-meet)\/\d{4}-[^/]+\.patch)$/, f);
   assert.deepEqual(read('infra/jitsi/web-build/.dockerignore').split('\n').filter(l => l && !l.startsWith('#')), ['*', '!Dockerfile', '!version-urls.sh', '!edulabs-jitsi-web-*.tar.gz']);
   const src = read(BUILD);
