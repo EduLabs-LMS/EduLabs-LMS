@@ -13,8 +13,10 @@
 # fails (exit 1) when index.html has none of the three URLs (upstream changed its pages: look before you deploy), and when any
 # unrewritten version of them is left in any .html file. Running it twice changes nothing.
 set -eu
-root=${1:?usage: version-urls.sh <app root> <stamp12>}
-stamp=${2:?usage: version-urls.sh <app root> <stamp12>}
+# Arguments are read with ${N-}, never ${N:?}: a failed ${N:?} exits 1 in bash but 2 in dash (the build container's sh), and every refusal exits 1.
+root=${1-}
+stamp=${2-}
+[ -n "$root" ] || { echo "usage: version-urls.sh <app root> <stamp12>" >&2; exit 1; }
 case "$stamp" in *[!0-9a-f]*|'') echo "version-urls.sh: the stamp must be lowercase hex, got '$stamp'" >&2; exit 1 ;; esac
 [ ${#stamp} = 12 ] || { echo "version-urls.sh: the stamp must be 12 characters (the first 12 of the stamp hash), got ${#stamp}" >&2; exit 1; }
 [ -f "$root/index.html" ] || { echo "version-urls.sh: $root/index.html is missing" >&2; exit 1; }

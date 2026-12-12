@@ -247,7 +247,10 @@ test('version-urls.sh: every page loads the app and its styles under a version t
   const write = () => { fs.rmSync(app, { recursive: true, force: true }); fs.mkdirSync(path.join(app, 'static'), { recursive: true });
     fs.writeFileSync(path.join(app, 'index.html'), index); fs.writeFileSync(path.join(app, 'static/prejoin.html'), prejoin);
     fs.writeFileSync(path.join(app, 'title.html'), title); fs.writeFileSync(path.join(app, 'static/close.html'), close); };
-  const run = (stamp, dir = app) => spawnSync('sh', [sh, dir, stamp], { encoding: 'utf8' });
+  const run = (stamp, dir = app, shell = 'sh') => spawnSync(shell, [sh, dir, stamp], { encoding: 'utf8' });
+  // The refusals must exit 1 under every POSIX shell: the build container's sh is dash, where a failed ${N:?} exits 2 (bash: 1). Every
+  // shell found runs them; dash and bash are run when they are on PATH, and their absence never skips the test.
+  const shells = ['sh', ...['dash', 'bash'].filter(s => spawnSync('sh', ['-c', 'command -v "$1"', 'sh', s]).status === 0)];
   try {
     write();
     const a = run('401539655f3a');
@@ -264,13 +267,18 @@ test('version-urls.sh: every page loads the app and its styles under a version t
     assert.equal(run('0123456789ab').status, 0);
     assert.match(read(path.join(app, 'index.html')), /app\.bundle\.min\.js\?v=9442-0123456789ab"/);
     assert.notEqual(read(path.join(app, 'index.html')), idx, 'a new stamp is a new URL');
-    // Refusals: a bad stamp, and an upstream index.html that no longer loads the app with ?v=<number>.
-    write();
-    for (const bad of ['', 'XYZ', '401539655f3', '401539655f3ab']) assert.equal(run(bad).status, 1, `stamp '${bad}'`);
-    assert.equal(read(path.join(app, 'index.html')), index, 'a refused run writes nothing');
-    fs.writeFileSync(path.join(app, 'index.html'), '<script src="libs/app.bundle.min.js"></script>\n');
-    const changed = run('401539655f3a');
-    assert.equal(changed.status, 1); assert.match(changed.stderr, /loads none of .* upstream changed it/);
+    // Refusals, under every shell: a bad or missing stamp, a missing or empty root, and an upstream index.html that no longer loads the
+    // app with ?v=<number>.
+    for (const shell of shells) {
+      write();
+      for (const bad of ['', 'XYZ', '401539655f3', '401539655f3ab']) assert.equal(run(bad, app, shell).status, 1, `${shell}: stamp '${bad}'`);
+      assert.equal(spawnSync(shell, [sh, app], { encoding: 'utf8' }).status, 1, `${shell}: no stamp`);
+      for (const args of [[], ['']]) { const r = spawnSync(shell, [sh, ...args], { encoding: 'utf8' }); assert.equal(r.status, 1, `${shell}: root ${JSON.stringify(args)}`); assert.match(r.stderr, /^usage: version-urls\.sh <app root> <stamp12>$/m, `${shell}: usage`); }
+      assert.equal(read(path.join(app, 'index.html')), index, `${shell}: a refused run writes nothing`);
+      fs.writeFileSync(path.join(app, 'index.html'), '<script src="libs/app.bundle.min.js"></script>\n');
+      const changed = run('401539655f3a', app, shell);
+      assert.equal(changed.status, 1, `${shell}: upstream changed`); assert.match(changed.stderr, /loads none of .* upstream changed it/, shell);
+    }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
   // The Dockerfile runs it only when the release lists a patch, with the stamp from the release, as root, then runs as upstream's user.
   const docker = read('infra/jitsi/web-build/Dockerfile');
