@@ -42,7 +42,7 @@ import { TeacherFrame } from '@/frontend/features/teacher-frame/teacher-frame';
 import { TeacherStudentsView } from '@/frontend/features/teacher-students/students-view';
 import { InvitePage } from '@/frontend/features/teacher-students/invite';
 import { StudentDetailView } from '@/frontend/features/teacher-students/student-view';
-import { StudentAccess } from '@/frontend/features/admin/users/student-access';
+import { StudentAccess } from '@/frontend/features/student-access/student-access';
 import { TeacherGroupsList } from '@/frontend/features/teacher-groups/list-view';
 import { TeacherGroupView } from '@/frontend/features/teacher-groups/group-view';
 import { TeacherCourseView } from '@/frontend/features/teacher-course/course-view';

@@ -218,7 +218,7 @@ test('join page: refusals for a link that cannot be used show one sentence that 
  assert.equal(messages.en['join.link_failed'], "This link isn't working. It may have expired or been turned off, or the course isn't open yet. Ask your teacher for a new link.");
  assert.match(messages.ar['join.link_failed'], /^هذا الرابط لا يعمل/);
  assert.doesNotMatch(messages.en['join.link_failed'] + messages.ar['join.link_failed'], /permission|denied|draft|publish/i);
- const page = read('frontend/features/admin/users/student-access.tsx');
+ const page = read('frontend/features/student-access/student-access.tsx');
  assert.match(page, /linkIsUnusable\(e\)\?text\.current\('join\.link_failed'\)/); assert.equal((page.match(/join\.link_failed/g) ?? []).length, 2, 'inspect and submit');
  assert.doesNotMatch(page, /\},\[token,page,refresh,t\]\)/, 'the language function must not retrigger the load');
 });

@@ -41,7 +41,7 @@ import { TeacherFrame } from '@/frontend/features/teacher-frame/teacher-frame';
 import { TeacherStudentsView } from '@/frontend/features/teacher-students/students-view';
 import { InvitePage } from '@/frontend/features/teacher-students/invite';
 import { StudentDetailView } from '@/frontend/features/teacher-students/student-view';
-import { StudentAccess } from '@/frontend/features/admin/users/student-access';
+import { StudentAccess } from '@/frontend/features/student-access/student-access';
 const pathname = location.pathname, query = new URLSearchParams(location.search);
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 let lang = 'en'; try { lang = localStorage.getItem('edulabs-lms-language') === 'ar' ? 'ar' : 'en'; } catch {}
