@@ -18,7 +18,7 @@ const buildEnv = {
   NEXT_PUBLIC_FIREBASE_API_KEY: 'ui-harness-not-a-key', NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'ui-harness.firebaseapp.com',
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'ui-harness', NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: 'ui-harness.appspot.com',
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '000000000000', NEXT_PUBLIC_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000',
-  NEXT_PUBLIC_SUPABASE_URL: 'https://ui-harness.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ui-harness-not-a-key',
+  NEXT_PUBLIC_SUPABASE_URL: 'https://ui-harness.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'ui-harness-not-a-key',
 };
 const run = (cmd, args, env = {}) => {
   const r = cp.spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' });
