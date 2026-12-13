@@ -4,6 +4,8 @@ For a front-end developer who is new to this repository. Start here, then read [
 follows). Questions: ask MT.
 
 Your branch starts from `ui-base`. It is exactly what staging runs, with every finished backend track inside it.
+You run the screens with [path 1](#path-1-the-real-screens-with-fictional-data-no-secrets-no-backend): real screens, fictional data, no
+secrets. Path 2 (the full app with sign-in) stays closed for now.
 
 ## What EduLabs is
 
@@ -256,15 +258,16 @@ What path 1 cannot do:
   - `continue-learning`, `language` and `appearance` need extra local builds (their first lines say which).
   - `public-website` belongs to the website feature, which is off for V1.
   - The others work with the steps above.
-- **Known harness issues on `ui-base` (2026-12-13):**
-  - `teacher-settings-groups`, step "Group buttons…", fails every time. Its selector `.d-page-header-actions .d-btn--icon` now also
-    matches the Helper's "?" button. It is a test fix for us, not a problem with your setup.
-  - On the first run after a build, a step that presses Escape right after opening a menu or sheet can fail once (the Arabic step or the
-    Keyboard step of `teacher-home`). Run the harness again. Tell MT if it repeats.
+- **First run after a build:** a step that presses Escape right after opening a menu or sheet can fail once (the Arabic step or the
+  Keyboard step of `teacher-home`). Run the harness again. Tell MT if it repeats.
 
-### Path 2: the full app with sign-in
+### Path 2: the full app with sign-in (not for you yet)
 
-This runs the real app against the **dev** project. You need two things from MT:
+**You work on path 1 for now.** Path 2 needs the server's Firebase Admin key (`FIREBASE_PRIVATE_KEY` below). Today dev, staging and every
+other environment share one Firebase project, so that key controls every account on all of them. It is **never shared** until dev has its
+own Firebase project. MT will tell you when path 2 opens. This section is here so you know what it will need.
+
+Once it opens, it runs the real app against the **dev** project, and you need two things from MT:
 
 1. The values for a `.env.local` file in the repository root (git-ignored; never commit it). These are the variable names. MT gives you
    the values:
