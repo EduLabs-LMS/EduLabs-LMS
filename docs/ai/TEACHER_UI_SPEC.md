@@ -35,7 +35,7 @@ as a functioning teacher pilot. Student pages retain the approved pre-redesign V
   **Edit Group** (Details tab, instructor of an active Group): same fields, sends the version it read; a change elsewhere says so and offers Reload.
   Removing a weekly time warns that its upcoming Sessions are cancelled; unchanged times are not sent. A changed place moves upcoming weekly Sessions.
   **Students tab**: add from students who already have access to the course (search, 25 a page, several in a row), remove asks first and keeps
-  attendance and course access. Only staff of an active Group see these. Not built: reschedule/restore and moving a student between Groups (transfer).
+  attendance and course access. Only staff of an active Group see these. Not built: reschedule/restore, and the move screen (its backend is ready: see "Moving a student" below).
   Giving a student access still comes from enrollment and access links. Teacher words only: Course, Chapter, Lesson, Group, Session, Students.
 - **Students** (`/teacher/students`, `/teacher/students/<student id>?course=<run id>`, branch `claude/students-screen`, awaiting owner approval). Rows, not boxed
   cards: name, course, Group(s) and a status pill (Active, Suspended, Expired, Completed, Cancelled, Invited). Search by name, filter by course and status
@@ -137,6 +137,28 @@ Preserve neutral editor routes until separately assigned. Do not import the frie
 redesign, revive deleted screens, expand permissions or begin Jitsi/email work.
 
 ## Update 2026-11-06: the component system
+
+### Moving a student (Group page, Students tab; backend on `claude/student-move-01`, screen not built)
+
+What the later screen offers, on top of the backend that exists now (draft migration `20261214120000_student_move.sql`):
+
+- **Row action** "Move to another Group" on each student of an active Group, for staff who manage the Group. It opens a dialog.
+- **Target list** (view section `move-targets` with the student's `userId`): the other Groups of the same course run that the teacher
+  manages, active ones first, by name. Each shows its name, where it meets (online, or the centre and room), the next Session's day and time
+  in Cairo (or "No upcoming Session"), and how full it is ("12 of 20", or "12 students" with no limit). A full or archived Group is shown
+  disabled with its reason ("Full", "Archived"). Groups the teacher does not manage are not listed (the same rule as the Groups list);
+  when none is left the dialog says so. If the student has lost access, the dialog says so before anything is tried.
+- **Reason** (optional, up to 1000 characters), kept in both Groups' history like the reason of an add or a remove.
+- **Confirm** sends the move with the version the list gave. A double tap, or a second teacher moving the same student to the same Group,
+  answers "already moved" (`{moved:true, already:true}`), shown as success ("{name} is already in that Group.").
+- **Refusal sentences** (each database refusal has its own words, English and Arabic): the target Group cannot be used by this teacher,
+  the target is archived or in another course run, the target is full, the student's Groups changed meanwhile (reload), the student has no
+  access any more.
+- **What moves and what stays** (say it in the dialog in one or two lines): past attendance stays with the old Group's Sessions and in the
+  student's history; upcoming Sessions, Take attendance, the live class and each exam's per-Group window follow the new Group from now on;
+  an exam try already in progress keeps its own deadline; homework is per course and does not change; reports keep the old Group's history
+  and count the student in the new Group from now on. No notice is sent to the student, except the joining details a Group with its own
+  meeting link sends to anyone who joins it (as for an add).
 
 Every teacher screen is built on `frontend/components/design` in both looks. Targets are 44 px and the minimum text is 12 px; where this file says 48 px or 16 px, this replaces it. Invite students is its own page at `/teacher/students/invite`, reached from the Students header and an empty Group's Students tab. See "Every teacher screen on the component system" in DECISIONS.md.
 

@@ -554,6 +554,26 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   target on screen, focus in the box, the page inert, Arabic button order, 48 px buttons, and that the box never covers the target (a
   target taller than the screen keeps its top in view). 73 steps. Screenshots: `docs/design/screenshots/helper/`.
 
+## Moving a student (`claude/student-move-01`, draft migration `20261214120000_student_move.sql`)
+
+- `supabase/tests/group-move.sql` (71 checks, rolled back, every identity a Firebase identity), registered as `group-move` before
+  `live-class`: the read's privileges and settings; what it lists (the run's other Groups the caller manages, counts, the next Session,
+  canMove and its reason) and whom it refuses; every refusal of a move (SQLSTATE and message); the move (both versions, both history rows,
+  the reason); a repeated move; past attendance, upcoming Sessions, a Session in progress, Take attendance, the live class, a per-Group exam
+  window and a try in progress, homework, reports, notices and capacity after a move; demo seed 11 Fill and Clear.
+- The demo suites' seed-version pins moved 10 → 11; Clear removes one more recorded row (the moved student's new membership); the
+  demo Groups' past Sessions list 13 and 15 students.
+- Run: `LMS_SQL_ONLY=group-move,groups-attendance,helper,live-class,reports-demo,demo-students,demo-homework node scripts/exam-sql-local.cjs --postgres`
+  while working, then once, at the end, the full run.
+- `node --test scripts/student-move.test.cjs` (part of `npm test`; static, no git): the migration's registry line, LF, one transaction,
+  only the read and the two demo functions change (`group_command` untouched), the read's privileges; `demo_fill_core` and
+  `platform_demo_status` equal the `20261213120000` bodies once the move block is removed and 11 set back to 10; the groups route and
+  service on a fake database: the `move-targets` view, the move, the repeated move's "already moved" answer, each refusal's status and
+  reason; every reason's words in English and Arabic with the same placeholders.
+- The in-memory runner (no `--postgres`) is PGlite 0.5.8, PostgreSQL 18: there, `private.report_reasons` (20261118120000) raises
+  "division by zero" for a student with no marked exam, so `reports` and the reports parts of `group-move` fail on that runtime only.
+  Use `--postgres`. Reported to the owner with track M (no fix on this branch).
+
 ## Reports never divide by zero (`claude/fix-report-reasons-div0`, draft migration `20261215120000_report_reasons_div0.sql`)
 
 - PostgreSQL 18 (the in-memory runner, PGlite 0.5.8) plans a SQL function's body with its argument values as constants, so
