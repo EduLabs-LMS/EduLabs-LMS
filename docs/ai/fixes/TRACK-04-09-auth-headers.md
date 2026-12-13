@@ -142,7 +142,8 @@ The real route modules run in a sandbox with Firebase Admin and Supabase stubbed
 ### Results
 
 - `npm run check`: 965 tests, 965 pass, 0 fail; boundaries, typecheck; lint 0 errors (3 old warnings).
-- The no-git run (`git archive` to a temporary folder, `node_modules` linked, `npm test` with a PATH without git): see the counts at the end.
+- The no-git run (`git archive` of `5521953` to a temporary folder, no `.git`, `node_modules` linked, `npm test` with a PATH without git):
+  965 tests, 962 pass, 0 fail, 3 skipped (each needs git and says so: the Jitsi patch step, the foundation byte check, the settings baseline).
 - **The production build:** `EDULABS_STANDALONE=1 NEXT_PUBLIC_AUTH_BACKEND=firebase-staging LMS_DATA_BACKEND=supabase-staging npm run build`
   with synthetic public settings (`https://syntheticref.supabase.co`, `synthetic-project.firebaseapp.com`) and `LIVE_CLASS_PROVIDER=jitsi`,
   `LIVE_CLASS_URL=https://meet.example.test`: succeeded. The standalone server on loopback (`127.0.0.1:3917`), response headers:
