@@ -1,5 +1,8 @@
 # Learning Management System
 
+> **Working on the UI?** Start with [the UI guide](docs/ui/README.md) and [the rules for UI changes](docs/ui/RULES.md).
+> Branch from `ui-base` and open pull requests into it.
+
 A new multi-tenant Learning Management System built with Next.js, Firebase Authentication and Supabase PostgreSQL, reusing the original website's adapted frontend design.
 
 **Active direction:** no legacy data migration or Clerk identity linking. See [the new LMS Phase 2 plan](docs/new-lms-phase2.md) for completed functionality, verification and the next teacher-editor slices. Historical feature/setup notes below may describe dormant Clerk/Prisma code retained for a later reviewed cleanup.
