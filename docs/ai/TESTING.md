@@ -553,3 +553,14 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   motion (glide and rise), and no "?" on a page without a tour. Each step checks the words, Step N of M, the spotlight on the target, the
   target on screen, focus in the box, the page inert, Arabic button order, 48 px buttons, and that the box never covers the target (a
   target taller than the screen keeps its top in view). 73 steps. Screenshots: `docs/design/screenshots/helper/`.
+
+## Reports never divide by zero (`claude/fix-report-reasons-div0`, draft migration `20261215120000_report_reasons_div0.sql`)
+
+- PostgreSQL 18 (the in-memory runner, PGlite 0.5.8) plans a SQL function's body with its argument values as constants, so
+  `private.report_reasons` folded `round(100.0*ex_score/ex_max)` before its `where ex_max>0`: every student with no marked exam raised
+  "division by zero", and `reports` failed on that runner. PostgreSQL 17 (`--postgres`, 17.10 locally) was not affected.
+- `supabase/tests/report-reasons-div0.sql` (8 checks), registered before `live-class`: ex_max 0 by constants and per row, the low-exam
+  percentage as before, the function's settings and privileges. Before the migration it fails on PostgreSQL 18 ("division by zero") and on
+  PostgreSQL 17 (the divisor check). `node --test scripts/report-reasons-div0.test.cjs` (in `npm test`): the body equals the
+  `20261118120000` body except the divisor; the latest `report_reasons` divides by no bare column.
+- Run: `LMS_SQL_ONLY=report-reasons-div0,reports,reports-demo,reports-scope` on both runners (with and without `--postgres`).
