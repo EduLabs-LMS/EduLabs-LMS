@@ -48,6 +48,7 @@ highest version in this table is the **latest seed version**.
 | Times in Cairo | `groups`, `homework` | 8 | Nothing new is created. The seed's Cairo wall times are right whatever time zone the database session is on (migration `20261116120000_demo_seed_8_and_notice_links.sql`): Group 1's Sessions at 18:00, Group 2's at 20:00 and every homework deadline at 20:00. On the hosted database (UTC) Group 2's Sessions had landed at midnight, Group 1's at 22:00. |
 | Live classes | `live_class` | 9 | Demo Group 2 (online, no link) is an EduLabs class (migration `20261119120000_live_class.sql`). Its draft earlier Session was held as one: started by the teacher, opened by students 17 to 26. A one-off Group 2 Session, "Demo live class", starts 5 minutes after the fill and lasts an hour, not started (see "Demo live classes") |
 | Helper (first-run walkthrough) | `helper` | 10 | Nothing is created. Fill deletes the first-run walkthrough row (`public.user_walkthroughs`) of every active owner of the space, so its teacher sees the walkthrough on the next sign-in (migration `20261213120000_helper.sql`, see "The Helper and demo spaces") |
+| Moving a student between Groups | `student_move` | 11 | Demo Student 14 moved from Demo Group 1 to Demo Group 2 fourteen days before the Fill, with a reason: the Group 1 membership ends, a Group 2 membership starts (recorded), both Groups' history shows it (migration `20261214120000_student_move.sql`, see "Demo student move") |
 
 Tables the seed may write (the `table_name` check of `private.demo_seed_rows`): `courses`, `course_modules`, `lessons`,
 `course_offerings`, `study_groups`, `group_staff`, `group_sessions`, and from seed version 2 (migration
@@ -154,6 +155,19 @@ The same migration also lets a DRAFT exam keep unfinished questions (see DECISIO
 - `demo_fill_core` is the seed 9 body (`20261119120000`) with that one statement, and stores, reports and audits version 10;
   `platform_demo_status` reports 10 as the latest. The counts are the same as version 9.
 - A space filled at an earlier seed version is not upgraded in place. To reset the walkthrough with the demo: Clear, then Fill again.
+
+## Demo student move (seed version 11, draft migration `20261214120000_student_move.sql`, not applied anywhere)
+
+- **Fill** (seed version 11) records one move the way a real one is recorded (`group_command`'s `transfer`): Demo Student 14 left Demo
+  Group 1 fourteen days before the Fill and joined Demo Group 2 at the same moment, with the reason "Moved to the online Group for the
+  evening timetable". The Group 1 membership ends (it stays, as history); the new Group 2 membership is recorded in `private.demo_seed_rows`
+  (module `student_move`); both Groups' version goes up; Group 1's history has a `transfer` row and Group 2's a `transfer_in` row.
+- The dated history agrees with the move: the student's two marks on Group 1's past Sessions (one finalized, one draft) are on Group 2's
+  instead, and their Magnetism unit test try counts for Group 2 (both Groups' windows were the same hours). Student 14 is the one Group 1
+  student with no other try after that day. Group 1 now has 13 students and Group 2 has 15; the totals are unchanged (28 students).
+- **Clear** is not replaced. It removes every membership and history row of the demo Groups, so it removes the move too.
+- `demo_fill_core` is the seed 10 body (`20261213120000`) with that one block before the version is stored, and stores, reports and audits
+  version 11; `platform_demo_status` reports 11 as the latest. Fill reports the same counts as version 10.
 
 ## Demo notifications (seed version 3)
 

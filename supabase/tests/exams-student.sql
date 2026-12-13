@@ -39,8 +39,8 @@ select pg_temp.put('org',gen_random_uuid());
 insert into public.organizations(id,name,slug) values(pg_temp.key('org'),'Synthetic demo exams student','xs-'||current_setting('xs.run'));
 insert into public.organization_memberships(organization_id,user_id,role,status,joined_at) values(pg_temp.key('org'),pg_temp.uid('teacher'),'owner','active',now());
 insert into private.demo_spaces(organization_id,marked_by) values(pg_temp.key('org'),pg_temp.uid('admin'));
-select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',10,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'Fill reports seed version 10 with five exams');
-select pg_temp.ok((select seed_version=10 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 10');
+select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',11,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'Fill reports seed version 11 with five exams');
+select pg_temp.ok((select seed_version=11 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 11');
 select pg_temp.put('course',(select id from public.courses where organization_id=pg_temp.key('org') and status='published' order by title limit 1));
 select pg_temp.put('off',(select o.id from public.course_offerings o where o.course_id=pg_temp.key('course') order by o.id limit 1));
 select pg_temp.put('g1',(select g.id from public.study_groups g where g.offering_id=pg_temp.key('off') and g.name='Demo Group 1'));
@@ -70,7 +70,7 @@ select pg_temp.ok(not exists(select 1 from private.exam_uploads where exam_id in
 -- A plain Clear (nothing added by the teacher) removes exactly the recorded rows plus the exam rows.
 savepoint plain_clear;
 create temp table xs_probe as select private.demo_clear_core(pg_temp.key('org'),pg_temp.uid('admin')) r;
-select pg_temp.ok((select (r->>'removedRows')::int=1568 from xs_probe),'a plain Clear removes exactly 1568 rows (800 before the exams, plus 767 exam rows)');
+select pg_temp.ok((select (r->>'removedRows')::int=1569 from xs_probe),'a plain Clear removes exactly 1568 rows (800 before the exams, plus 767 exam rows) (seed version 11 adds one recorded membership: the student move)');
 rollback to plain_clear;
 
 -- The release notice of a new exam result links to the exam page (the link is generated and checked again when read; it needs the student's own sign-in,
@@ -122,7 +122,7 @@ select pg_temp.ok(private.demo_clear_core(pg_temp.key('org'),pg_temp.uid('admin'
 select pg_temp.ok(not exists(select 1 from private.exams where course_id=pg_temp.key('course')) and not exists(select 1 from private.exam_attempts a where a.exam_id in(pg_temp.key('open'),pg_temp.key('closed'),pg_temp.key('released')))
  and not exists(select 1 from private.exam_results where exam_id in(pg_temp.key('open'),pg_temp.key('closed'),pg_temp.key('released'),pg_temp.key('paper'))),'every exam, try and result is gone');
 select pg_temp.ok((select seed_version is null and filled_at is null from private.demo_spaces where organization_id=pg_temp.key('org')),'the space is demo again and empty');
-select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'seedVersion'='10','it fills again');
+select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'seedVersion'='11','it fills again');
 
 select count(*) as exams_student_checks from xs_results;
 rollback;

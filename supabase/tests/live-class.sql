@@ -229,8 +229,8 @@ insert into public.organizations(id,name,slug) values(pg_temp.key('dorg'),'Synth
 insert into public.organization_memberships(organization_id,user_id,role,status,joined_at) values(pg_temp.key('dorg'),pg_temp.uid('teacher'),'owner','active',now());
 insert into private.demo_spaces(organization_id,marked_by) values(pg_temp.key('dorg'),pg_temp.uid('admin'));
 select set_config('lc.fill',private.demo_fill_core(pg_temp.key('dorg'),pg_temp.uid('admin'))::text,true);
-select pg_temp.ok(current_setting('lc.fill')::jsonb=jsonb_build_object('seedVersion',10,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'fill reports seed version 10 and one more Session');
-select pg_temp.ok((select seed_version=10 from private.demo_spaces where organization_id=pg_temp.key('dorg')),'the space stores seed version 10');
+select pg_temp.ok(current_setting('lc.fill')::jsonb=jsonb_build_object('seedVersion',11,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'fill reports seed version 11 and one more Session');
+select pg_temp.ok((select seed_version=11 from private.demo_spaces where organization_id=pg_temp.key('dorg')),'the space stores seed version 11');
 select pg_temp.put('dg2',(select g.id from public.study_groups g join private.demo_seed_rows d on d.row_id=g.id and d.table_name='study_groups' where d.organization_id=pg_temp.key('dorg') and g.name='Demo Group 2'));
 select pg_temp.ok((select mode='online' and join_url='' from public.study_groups where id=pg_temp.key('dg2')),'Demo Group 2 is an EduLabs class (online, no link)');
 select pg_temp.put('dlive',(select s.id from public.group_sessions s where s.group_id=pg_temp.key('dg2') and s.title='Demo live class'));
@@ -248,11 +248,11 @@ select pg_temp.ok((select count(*)=4 from public.session_attendance a where a.se
 select pg_temp.ok((select count(*)=12 from private.demo_seed_rows where organization_id=pg_temp.key('dorg') and module='live_class' and table_name in ('live_class_rooms','live_class_joins'))
  and (select count(*)=1 from private.demo_seed_rows where organization_id=pg_temp.key('dorg') and module='live_class' and table_name='group_sessions'),'the seed records its rows under module live_class');
 select set_config('lc.dsessions',(select jsonb_agg(s.id)::text from public.group_sessions s where s.group_id=pg_temp.key('dg2')),true);
-select pg_temp.ok((private.demo_clear_core(pg_temp.key('dorg'),pg_temp.uid('admin'))->>'removedRows')::int=1568,'Clear removes the 1567 rows of seed version 8 plus the new Session');
+select pg_temp.ok((private.demo_clear_core(pg_temp.key('dorg'),pg_temp.uid('admin'))->>'removedRows')::int=1569,'Clear removes the 1567 rows of seed version 8 plus the new Session (seed version 11 adds one recorded membership: the student move)');
 select pg_temp.ok((select count(*)=0 from private.live_class_rooms where session_id in (select (x#>>'{}')::uuid from jsonb_array_elements(current_setting('lc.dsessions')::jsonb) x))
  and (select count(*)=0 from private.live_class_joins where session_id in (select (x#>>'{}')::uuid from jsonb_array_elements(current_setting('lc.dsessions')::jsonb) x)),'the rooms and joins go with their Sessions');
 select pg_temp.ok((select count(*)=0 from private.notification_events where event_type='class_started' and session_id in (select (x#>>'{}')::uuid from jsonb_array_elements(current_setting('lc.dsessions')::jsonb) x)),'and so does "class started"');
-select pg_temp.ok((private.demo_fill_core(pg_temp.key('dorg'),pg_temp.uid('admin'))->>'seedVersion')::int=10,'the space fills again');
+select pg_temp.ok((private.demo_fill_core(pg_temp.key('dorg'),pg_temp.uid('admin'))->>'seedVersion')::int=11,'the space fills again');
 
 select count(*)::integer live_class_tests from lc_results;
 rollback;
