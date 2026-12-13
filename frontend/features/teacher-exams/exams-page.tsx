@@ -124,7 +124,7 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
 
   return <div data-exams-page className="d-stack-lg">
     <PageHeader data-exams-header title={<L id="ex.title" />}
-      primary={editable.length ? { key: 'new', label: <><Icon name="plus" size={18} /><L id="ex.new" /></>, href: newHref, data: { 'data-new-exam': '' } } : undefined} />
+      primary={editable.length ? { key: 'new', label: <><Icon name="plus" size={18} /><L id="ex.new" /></>, href: newHref, data: { 'data-new-exam': '', 'data-tour': 'new-exam' } } : undefined} />
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
     {!portal && !failure && <Loading />}
 
@@ -150,7 +150,7 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
 
     {portal && !phone && filter}
 
-    {portal && <section aria-labelledby="ex-correct" data-to-correct className="d-card d-card--pad d-stack-sm">
+    {portal && <section aria-labelledby="ex-correct" data-to-correct data-tour="exams-to-correct" className="d-card d-card--pad d-stack-sm">
       <h2 id="ex-correct" className="d-section"><L id="ex.to_correct" /></h2>
       {correctCards.length === 0 ? <p data-state="empty" className="d-body"><L id="ex.to_correct_empty" /></p>
         : <ul className="d-list">{correctCards.map(c => <li key={c.examId} data-correct-row={c.examId} data-kind={c.kind} className="d-row d-row--action">
@@ -170,7 +170,7 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
       <p className="d-body"><L id={editable.length ? 'ex.empty.body' : 'ex.empty.read_only'} /></p>
     </div>}
 
-    {portal && !nothing && <section aria-labelledby="ex-list" data-exams-list className="d-card d-card--pad d-stack-sm">
+    {portal && !nothing && <section aria-labelledby="ex-list" data-exams-list data-tour="exams-list" className="d-card d-card--pad d-stack-sm">
       <h2 id="ex-list" className="d-section"><L id="ex.all" /></h2>
       {phone && filter}
       <Tabs label={t('ex.all')} active={tab} onSelect={key => { setTab(key as ExamTab); setPage(0); }} items={EXAM_PORTAL_TABS.map(key => ({ key, label: t(`ex.tab.${key}` as MessageKey, { n: number(portal.counts[key]) }), 'data-tab': key }))} />

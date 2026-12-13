@@ -9,7 +9,7 @@ export function LanguageSettings() {
  const [mounted, setMounted] = useState(false);
  const teacher = useTeacherSurface();
  useEffect(() => setMounted(true), []);
- return <section aria-labelledby="language-title" className={teacher ? 'd-card d-card--pad d-stack' : 'rounded-3xl border-2 border-black bg-card p-5 shadow-hard-sm sm:p-6'}>
+ return <section aria-labelledby="language-title" data-tour="settings-language" className={teacher ? 'd-card d-card--pad d-stack' : 'rounded-3xl border-2 border-black bg-card p-5 shadow-hard-sm sm:p-6'}>
   <h2 id="language-title" className={teacher ? 'd-section' : 'font-display text-2xl'}><L id="language.title"/></h2>
   <p className={teacher ? 'd-meta' : 'mt-3 text-sm text-muted-foreground'}><L id="language.description"/></p>
   <div className={teacher ? undefined : 'mt-5'}><ChoiceGroup label={t('language.mode')} describedBy="language-scope" disabled={!mounted} columns={2} value={mounted ? language : null} onChange={setLanguage} options={languages.map(value => ({ value, name: value === 'ar' ? 'العربية' : 'English', lang: value, dir: value === 'ar' ? 'rtl' as const : 'ltr' as const, label: value === 'ar' ? 'العربية' : 'English', description: <L id={value === 'ar' ? 'language.arabicDescription' : 'language.englishDescription'}/> }))} /></div>

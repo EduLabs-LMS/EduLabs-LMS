@@ -42,7 +42,7 @@ export const sessionTime: Intl.DateTimeFormatOptions = { timeZone: 'Africa/Cairo
 
 /** The teacher's courses: cards on a desktop, rows on a phone. */
 export function CourseCards({ items }: { items: { id: string; title: string; status: CourseStatus }[] }) {
-  return <ul className="d-group-list">{items.map(c => <li key={c.id}>
+  return <ul className="d-group-list" data-tour="course-cards">{items.map(c => <li key={c.id}>
     <Link href={coursePagePath(c.id)} data-course={c.id} className="d-course-card d-focus">
       <span className="d-label d-wrap"><bdi dir="auto">{c.title}</bdi></span>
       <StatusBadge status={c.status} />

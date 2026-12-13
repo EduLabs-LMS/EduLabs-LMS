@@ -50,6 +50,8 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   // One lesson's editor: exactly /teacher/settings/courses/<uuid>/lessons/<uuid>, nothing beside or under it. Its titles, notes and files stay out of caches and referrers.
   if (/^\/teacher\/settings\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
   if (/^\/api\/teacher\/(website|academics|organizations|space|courses(?:\/[0-9a-f-]{36}(?:\/content)?)?)$/.test(path)) return NextResponse.next();
+  // The Helper: the caller's own first-run walkthrough outcome (done, skipped, or cleared to see it again). Exact path only.
+  if (path === '/api/teacher/walkthrough') return NextResponse.next();
   // The lesson editor's read and write (one lesson). Exact path only.
   if (/^\/api\/teacher\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) return NextResponse.next();
   // Teacher Homework: the page read, one homework, save (a new one only at new/save), lifecycle, Delete images, and correcting (the queue,

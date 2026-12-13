@@ -280,7 +280,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
     {data.archived && <p data-editor-readonly="archived" className="d-content-line"><Icon name="info" /><L id="tc.content.archived" /></p>}
     {!data.archived && !data.canEdit && <p data-editor-readonly="staff" className="d-content-line"><Icon name="info" /><L id="tc.content.read_only" /></p>}
 
-    <section aria-labelledby="le-d" data-section="lesson" className="d-card d-card--pad d-stack">
+    <section aria-labelledby="le-d" data-section="lesson" data-tour="lesson-details" className="d-card d-card--pad d-stack">
       <h2 id="le-d" className="d-section"><L id="tc.editor.details" /></h2>
       {canEdit ? <form data-lesson-form className="d-stack-form d-stretch" noValidate onSubmit={e => void saveLesson(e)}>
         <Field label={<L id="tc.editor.title" />} data-lesson-title-input dir="auto" value={text.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
@@ -323,13 +323,13 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
       {lesson.contentItems > 0 && <p data-editor-items className="d-content-line"><Icon name="info" /><span><L id="tc.editor.content_items" values={{ items: countWord(t, 'item', lesson.contentItems) }} /></span></p>}
     </section>
 
-    <section aria-labelledby="le-p" data-section="parts" className="d-card d-card--pad d-stack-sm">
+    <section aria-labelledby="le-p" data-section="parts" data-tour="lesson-parts" className="d-card d-card--pad d-stack-sm">
       <div className="d-content-head">
         <div className="d-stack-xs">
           <h2 id="le-p" className="d-section"><L id="tc.editor.parts" /></h2>
           <span data-parts-summary className="d-meta">{parts.length ? `${countWord(t, 'part', parts.length)} · ${t('tc.editor.parts_hint')}` : t('tc.editor.no_parts')}</span>
         </div>
-        {canEdit && !adding && <Button variant="primary" data-add-part data-focus="add-part" disabled={Boolean(busy)} onClick={() => { setAdding(true); setNewTitle(''); setNewTitleError(false); setShown(null); focusOn('new-part'); }}><Icon name="plus" size={18} /><L id="tc.editor.add_part" /></Button>}
+        {canEdit && !adding && <Button variant="primary" data-add-part data-tour="add-part" data-focus="add-part" disabled={Boolean(busy)} onClick={() => { setAdding(true); setNewTitle(''); setNewTitleError(false); setShown(null); focusOn('new-part'); }}><Icon name="plus" size={18} /><L id="tc.editor.add_part" /></Button>}
       </div>
       {parts.length > 0 && <ol data-parts className="d-content-list">
         {parts.map((part, index) => {

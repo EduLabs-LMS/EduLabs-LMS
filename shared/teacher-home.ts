@@ -66,7 +66,8 @@ export type TeacherHomeData = {
   firstVisit: boolean;
 };
 
-export type TeacherHomeLoad = TeacherHomeData & { createTargets: CreateTarget[]; demo: boolean; homework: Section<HomeHomework>; exams?: Section<HomeExams> };
+/** `firstRun`: the database has no outcome of the first-run walkthrough for this teacher (the Helper offers it). Unknown or failed reads count as seen. */
+export type TeacherHomeLoad = TeacherHomeData & { createTargets: CreateTarget[]; demo: boolean; homework: Section<HomeHomework>; exams?: Section<HomeExams>; firstRun?: boolean };
 
 /** Homework to correct on Home: the homework with essays waiting (homework_portal's To correct list), at most HOMEWORK_HOME_LIMIT of them. */
 export type HomeHomeworkRow = { id: string; title: string; courseTitle: string; waiting: number };

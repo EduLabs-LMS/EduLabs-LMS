@@ -3,6 +3,7 @@ import { courseCapability, type WebsiteContext } from '@/server/services/website
 import { groupService } from '@/server/services/groups';
 import { communicationService } from '@/server/services/communications';
 import { spaceIsDemo } from '@/server/services/demo-space';
+import { firstRunPending } from '@/server/services/walkthrough';
 import { studentAdministration } from '@/server/services/student-administration';
 import { readPortal } from '@/server/services/teacher-homework';
 import { readExamPortal } from '@/server/services/teacher-exams';
@@ -60,8 +61,10 @@ export async function loadTeacherHome(context: WebsiteContext, now = Date.now())
     if (read.status !== 200) throw Object.assign(new Error('Exams read failed'), { status: read.status });
     return read.body as { rows?: unknown };
   }).then(mapExams) : Promise.resolve({ state: 'unavailable' as const });
-  const [g, u, n, a, m, facts, demoShown, hw, ex] = await Promise.all([groups, upcoming, notifications, unsaved, metrics, nextFacts, demo, homework, exams]);
-  return { ...buildTeacherHome({ courses: ownCourses, groups: g, upcoming: u, notifications: n, unsaved: a, metrics: m, nextFacts: facts, now }), createTargets: targets, demo: demoShown, homework: hw, exams: ex };
+  // The Helper's first-run walkthrough: the caller's own row (the policy lets a teacher read only that), read with the rest of Home.
+  const firstRun = isFirebaseStaging() ? getSupabaseServerClient().then(firstRunPending, () => false) : Promise.resolve(false);
+  const [g, u, n, a, m, facts, demoShown, hw, ex, walkthrough] = await Promise.all([groups, upcoming, notifications, unsaved, metrics, nextFacts, demo, homework, exams, firstRun]);
+  return { ...buildTeacherHome({ courses: ownCourses, groups: g, upcoming: u, notifications: n, unsaved: a, metrics: m, nextFacts: facts, now }), createTargets: targets, demo: demoShown, homework: hw, exams: ex, firstRun: walkthrough };
 }
 
 /**

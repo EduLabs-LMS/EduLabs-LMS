@@ -18,7 +18,7 @@ export function DesignSettings({ initial = defaultDesign }: { initial?: Design }
     document.documentElement.dataset.design = next;
     setDesign(next);
   }
-  return <section aria-labelledby="design-title" data-design-switch className="d-card d-card--pad d-stack">
+  return <section aria-labelledby="design-title" data-design-switch data-tour="settings-look" className="d-card d-card--pad d-stack">
     <h2 id="design-title" className="d-section"><L id="ds.design.title" /></h2>
     <p className="d-meta"><L id="ds.design.help" /></p>
     <div>

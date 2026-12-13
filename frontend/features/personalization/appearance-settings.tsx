@@ -35,7 +35,7 @@ export function AppearanceSettings() {
   catch { setStorageError(true); }
  }
 
- return <section aria-labelledby="appearance-title" className={teacher ? 'd-card d-card--pad d-stack' : 'rounded-3xl border-2 border-black bg-card p-5 shadow-hard-sm sm:p-6'}>
+ return <section aria-labelledby="appearance-title" data-tour="settings-appearance" className={teacher ? 'd-card d-card--pad d-stack' : 'rounded-3xl border-2 border-black bg-card p-5 shadow-hard-sm sm:p-6'}>
   <h2 id="appearance-title" className={teacher ? 'd-section' : 'font-display text-2xl'}><L id="settings.appearance"/></h2>
   <p id="appearance-help" className={teacher ? 'd-meta' : 'mt-3 text-sm text-muted-foreground'}><L id="settings.choose_how_edulabs_looks_on"/></p>
   <div className={teacher ? undefined : 'mt-5'}><ChoiceGroup label={t('settings.appearance_mode')} describedBy="appearance-help" disabled={!mounted} columns={3} value={mounted ? (theme as AppearanceMode) : null} onChange={choose} options={appearanceModes.map(mode => {

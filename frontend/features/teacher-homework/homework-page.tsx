@@ -99,7 +99,7 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
 
   const header = <PageHeader data-homework-header title={listOpen && phone ? <L id="hw.all" /> : <L id="hw.title" />}
     meta={week ? t('hw.week', { from: week.from, to: week.to }) : undefined}
-    primary={editable.length ? { key: 'new', label: <><Icon name="plus" size={18} /><L id="hw.new" /></>, href: newHref, data: { 'data-new-homework': '' } } : undefined} />;
+    primary={editable.length ? { key: 'new', label: <><Icon name="plus" size={18} /><L id="hw.new" /></>, href: newHref, data: { 'data-new-homework': '', 'data-tour': 'new-homework' } } : undefined} />;
 
   const filter = courses.length > 1 && <label className="d-field" data-course-filter>
     <span className="d-field-label"><L id="hw.filter" /></span>
@@ -134,7 +134,7 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
       <Icon name="chevron" size={18} />
     </button>}
 
-    {portal && showList && !(nothing && !listOpen) && <section aria-labelledby="hw-list" data-homework-list className="d-card d-card--pad d-stack-sm">
+    {portal && showList && !(nothing && !listOpen) && <section aria-labelledby="hw-list" data-homework-list data-tour="homework-list" className="d-card d-card--pad d-stack-sm">
       <h2 id="hw-list" className="sr-only"><L id="hw.all" /></h2>
       {phone && filter}
       <Tabs label={t('hw.all')} active={tab} onSelect={key => { setTab(key as PortalTab); setPage(0); }} items={PORTAL_TABS.map(key => ({ key, label: t(`hw.tab.${key}`, { n: portal.counts[key] }), 'data-tab': key }))} />
@@ -154,7 +154,7 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
   </div>;
 
   function toCorrect(rows: PortalRow[], small: boolean) {
-    return <section aria-labelledby="hw-correct" data-to-correct className="d-card d-card--pad d-stack-sm">
+    return <section aria-labelledby="hw-correct" data-to-correct data-tour="homework-to-correct" className="d-card d-card--pad d-stack-sm">
       <div className="d-stack-xs">
         <h2 id="hw-correct" className="d-section"><L id="hw.to_correct" /></h2>
         <p className="d-meta"><L id="hw.to_correct_note" /></p>

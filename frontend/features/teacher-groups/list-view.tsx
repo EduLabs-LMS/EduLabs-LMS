@@ -56,7 +56,7 @@ export function TeacherGroupsList() {
     {overview.state === 'error' && <GroupError kind={overview.error.kind} onRetry={retry} />}
     {overview.state === 'ready' && <>
       <div className="d-toolbar">
-        <div role="group" aria-label={t('tg.filter.label')} className="d-filters">
+        <div role="group" aria-label={t('tg.filter.label')} data-tour="group-filters" className="d-filters">
           {(['active', 'archived'] as const).map(key => <button key={key} type="button" aria-pressed={filter === key} data-filter={key} onClick={() => setFilter(key)} className="d-filter"><L id={key === 'active' ? 'tg.filter.active' : 'tg.filter.archived'} values={{ count: counts[key] }} /></button>)}
         </div>
         <div className="d-toolbar-search"><SearchField label={t('tg.search')} value={query} onChange={e => setQuery(e.target.value)} maxLength={160} placeholder={t('tg.search_ph')} data-groups-search /></div>
@@ -65,7 +65,7 @@ export function TeacherGroupsList() {
       {shown.length === 0
         ? <div data-state="empty" className="d-card d-card--pad d-stack"><p className="d-body"><L id={query.trim() ? 'tg.empty.search' : filter === 'active' ? 'tg.empty.active' : 'tg.empty.archived'} /></p>
           {!query.trim() && filter === 'active' && <Link href="/teacher/groups/new" data-create-group-empty className={buttonClass('primary')}><L id="tg.create.button" /></Link>}</div>
-        : <ul className="d-group-list" data-group-list>{shown.map(g => <li key={g.id}><GroupCard group={g} course={titleOf(g)} numbers={numbers.stateOf(g.id)} onRetryNumbers={numbers.retry} onNear={numbers.want} /></li>)}</ul>}
+        : <ul className="d-group-list" data-group-list data-tour="group-list">{shown.map(g => <li key={g.id}><GroupCard group={g} course={titleOf(g)} numbers={numbers.stateOf(g.id)} onRetryNumbers={numbers.retry} onNear={numbers.want} /></li>)}</ul>}
     </>}
   </div>;
 }

@@ -12,7 +12,7 @@ export function TeacherCoursesView({ courses, targets }: { courses: TeacherHomeD
   const retry = useRetry();
   const [creating, setCreating] = useState(false);
   return <div data-teacher-courses className="d-page">
-    <PageHeader title={<L id="th.courses.page_title" />} meta={<L id="ts.courses.intro" />} primary={targets.length ? { key: 'create', label: <L id="th.courses.create" />, onClick: () => setCreating(true), data: { 'data-create-course': '' } } : undefined} />
+    <PageHeader title={<L id="th.courses.page_title" />} meta={<L id="ts.courses.intro" />} primary={targets.length ? { key: 'create', label: <L id="th.courses.create" />, onClick: () => setCreating(true), data: { 'data-create-course': '', 'data-tour': 'create-course' } } : undefined} />
     {!targets.length && <CreateUnavailable />}
     {targets.length > 0 && <CreateCourseDialog targets={targets} open={creating} onOpenChange={setCreating} />}
     {courses.state === 'error' ? <SectionError status={courses.status} onRetry={retry.retry} pending={retry.pending} />

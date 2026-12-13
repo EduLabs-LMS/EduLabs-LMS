@@ -86,11 +86,11 @@ export function TeacherGroupView({ groupId }: { groupId: string }) {
       pill={<StatusPill tone={active ? 'success' : 'neutral'} data-status={group.status}><L id={active ? 'tg.status.active' : 'tg.status.archived'} /></StatusPill>}
       meta={<>{meta.map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>)}</>}
       secondary={secondary} menu={menu} stickySecondary
-      primary={active && group.staff ? { key: 'add', onClick: () => setAdding(true), label: <L id="tg.add.button" />, data: { 'data-add-session': '' } } : undefined} />
+      primary={active && group.staff ? { key: 'add', onClick: () => setAdding(true), label: <L id="tg.add.button" />, data: { 'data-add-session': '', 'data-tour': 'add-session' } } : undefined} />
     <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.add.button" />}><AddSession group={group} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} /></Dialog>
     <ArchiveGroup group={group} open={archiving} onOpenChange={setArchiving} onDone={() => { setArchiving(false); reload(); }} />
-    <Tabs label={t('tg.tabs.label')} active={tab} onSelect={key => select(key as Tab)} items={tabs.map(key => ({ key, 'data-tab': key, ...(key === 'report' ? { 'data-tour': 'group-report-tab' } : {}), label: key === 'students' && count !== null && !more ? <L id="tg.tab.students_count" values={{ count }} /> : <L id={`tg.tab.${key}`} /> }))} />
-    {tabs.map(key => opened.includes(key) && <div key={key} role="tabpanel" aria-label={t(`tg.tab.${key}`)} hidden={tab !== key} data-panel={key} className="d-stack-lg">
+    <Tabs label={t('tg.tabs.label')} active={tab} onSelect={key => select(key as Tab)} data-tour="group-tabs" items={tabs.map(key => ({ key, 'data-tab': key, ...(key === 'report' ? { 'data-tour': 'group-report-tab' } : {}), label: key === 'students' && count !== null && !more ? <L id="tg.tab.students_count" values={{ count }} /> : <L id={`tg.tab.${key}`} /> }))} />
+    {tabs.map(key => opened.includes(key) && <div key={key} role="tabpanel" aria-label={t(`tg.tab.${key}`)} hidden={tab !== key} data-panel={key} data-tour={key === 'sessions' ? 'group-sessions' : undefined} className="d-stack-lg">
       {key === 'sessions' && <SessionsPanel group={group} now={now} revision={revision} onChanged={reload} />}
       {key === 'students' && <StudentsPanel group={group} members={members} revision={revision} onVersion={version => mutate({ ...detail, group: { ...detail.group, version } })} onStale={reload} />}
       {key === 'report' && <GroupReportPanel groupId={groupId} offeringId={group.offering_id} />}

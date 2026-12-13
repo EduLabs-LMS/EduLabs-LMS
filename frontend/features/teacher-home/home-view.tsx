@@ -14,6 +14,7 @@ import { useCountUp } from '@/frontend/lib/page-entry';
 import { useServerNow } from './use-server-now';
 import { CreateCourse } from './create-course';
 import { SectionError, sessionTime, useRetry } from './parts';
+import { FirstRunWalkthrough } from '@/frontend/features/teacher-helper/helper';
 
 type HomeData = TeacherHomeLoad;
 type Retry = ReturnType<typeof useRetry>;
@@ -54,7 +55,7 @@ function Tile({ name, value, label, tone }: { name: 'groups' | 'students'; value
 function Summary({ data }: { data: HomeData['summary'] }) {
   const count = (data.activeGroups !== null ? 1 : 0) + (data.students !== null ? 1 : 0);
   if (!count) return null;
-  return <div data-home-summary className="d-tiles" style={{ '--d-tile-count': count } as React.CSSProperties}>
+  return <div data-home-summary data-tour="home-summary" className="d-tiles" style={{ '--d-tile-count': count } as React.CSSProperties}>
     {data.activeGroups !== null && <Tile name="groups" tone="success" value={data.activeGroups} label="th.summary.groups" />}
     {data.students !== null && <Tile name="students" tone="info" value={data.students} label="th.summary.students" />}
   </div>;
@@ -192,7 +193,7 @@ function ComingUp({ data, retry, now }: { data: HomeData['sessions']; retry: Ret
 
 function Updates({ data, retry }: { data: HomeData['updates']; retry: Retry }) {
   if (data.state === 'unavailable') return null;
-  return <Card list aria-labelledby="th-updates" data-section="th-updates">
+  return <Card list aria-labelledby="th-updates" data-section="th-updates" data-tour="home-updates">
     <CardHead id="th-updates" title={<L id="th.updates.title" />} action={<Link href="/notifications" data-updates-all className={buttonClass('tertiary')}><L id="th.updates.all" /></Link>} />
     {data.state === 'error' ? <div className="pb-3"><SectionError status={data.status} onRetry={retry.retry} pending={retry.pending} /></div>
       : !data.data.items.length ? <Quiet id="th.updates.empty" />
@@ -213,6 +214,7 @@ function FirstVisit({ data }: { data: HomeData }) {
   const now = useServerNow(data.now);
   const [how, setHow] = useState(false);
   return <div data-first-visit className="d-page">
+    <FirstRunWalkthrough pending={data.firstRun === true} />
     <PageHeader title={<L id="th.first.title" />} pill={data.demo ? <DemoLabel /> : undefined} meta={<L id="th.first.intro" />} />
     <section aria-labelledby="th-first-step" data-first-hero className="d-hero">
       <div className="d-hero-text">
@@ -247,6 +249,7 @@ function ReturningHome({ data }: { data: HomeData }) {
   const retry = useRetry();
   const now = useServerNow(data.now);
   return <div data-teacher-home className="d-page">
+    <FirstRunWalkthrough pending={data.firstRun === true} />
     <PageHeader title={<Greeting now={data.now} />} pill={data.demo ? <DemoLabel /> : undefined} meta={<HomeMeta now={data.now} today={data.sessionsToday} />} />
     <Summary data={data.summary} />
     <NextSession data={data.sessions} facts={data.nextFacts} retry={retry} now={now} />
