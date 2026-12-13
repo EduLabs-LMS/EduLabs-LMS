@@ -502,3 +502,25 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   student started, checks the cleanup of every upload a change leaves unused, a stale save with Reload and the typing kept, a failed upload and
   a wrong file, the read-only and archived states, the lesson list opening the first published part, and the student part page showing the
   video, the notes and the file. Desktop and phone, English and Arabic, Classic and New. Screenshots: `docs/design/screenshots/lesson-editor/`.
+
+## Student join page (`claude/join-page-01`, no migration)
+
+- `node --test scripts/join-page.test.cjs` (part of `npm test`; static and pure, no git needed): both pages render the rebuilt component and
+  the retired file is gone (nothing imports it); the join page's server checks; the `administer` actions and arguments, one `requestId` per
+  attempt, the busy guard, Refresh status, Home and My requests, 25 a page; `join.link_failed` for 400, 403 and 404 and a plain sentence with
+  Retry otherwise; every `join.*` / `access.*` string in both languages with the same placeholders, and no English written into the component;
+  the `/join/<token>` middleware rule unchanged, run through the real `middleware.ts`; the status and alert roles and the focus.
+- `scripts/student-administration.test.cjs` and `scripts/teacher-students.test.cjs` assert what they did before; only the module path the
+  first mocks and the file the second reads changed.
+- `scripts/student-access-browser.cjs` (Chromium, run by hand; `source .local/pa-env.sh`, and a build for the font faces in `.next`): repaired.
+  Its fixture has a `LoadingProvider` (inside the auth provider, as in the app), its CSS comes from `scripts/harness-css.cjs`, esbuild from the
+  repository's `node_modules`, and its wording checks match the new sentences exactly. Playwright's fake clock (used to skip the 61 s resend
+  wait) belongs to the whole browser context and stops the loading overlay's timers, so after that step the run goes on in a fresh context with
+  the same cookies and storage. 14 steps: sign-in and sign-up keep the link, a request sent once and then pending, already enrolled, approved
+  but not open, a rejection and its reason, Retry after an outage, a late reply for another link, the link failure, an invite accepted once
+  (focus on the result, Home link), My requests paging, desktop and phone × English and Arabic × light and dark with no overflow and 44 px
+  targets, sign-out and sign-in again. Screenshots: `docs/design/screenshots/join-page/`.
+- The no-git check, as staging runs it: `git archive HEAD | tar -x -C <tmp>`, link `node_modules`, put a `bin` folder of symlinks to
+  `/usr/bin` without `git` first on `PATH` (or as the whole `PATH`), and run `npm run check` there: 0 failures, and only the git tests skip,
+  each with its reason.
+
