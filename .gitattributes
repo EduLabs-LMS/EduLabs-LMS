@@ -48,6 +48,7 @@ supabase/migrations/20261128130000_reports_scope.sql -text
 supabase/migrations/20261128140000_full_time_rule.sql -text
 supabase/migrations/20261212120000_lesson_editor.sql -text
 supabase/migrations/20261213120000_helper.sql -text
+supabase/migrations/20261214120000_student_move.sql -text
 supabase/migrations/20261215120000_report_reasons_div0.sql -text
 # The Jitsi web build: patch files are hashed into the build stamp, so their bytes must never change on checkout.
 infra/jitsi/web-build/patches/** -text
