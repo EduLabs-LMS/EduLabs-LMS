@@ -241,7 +241,8 @@ test('A9-05: /email-assets keeps its cache header; the public website pages keep
   const { rules } = await loadConfig({});
   assert.match(headersFor(rules, '/email-assets/edulabs-logo.png')['Cache-Control'], /^public, max-age=86400/);
   // Next keeps a header the config already set and drops the route's own value for that name (send-response.js: only append when not present).
-  const send = read('node_modules/next/dist/server/send-response.js');
+  // Through Node's resolution: staging's validation copy has node_modules one folder up (/app/node_modules), not in the current folder.
+  const send = read(path.join(path.dirname(require.resolve('next/package.json')), 'dist/server/send-response.js'));
   assert.match(send, /const isHeaderPresent = typeof res\.getHeader\(name\) !== 'undefined';/);
   assert.match(send, /if \(headersWithMultipleValuesAllowed\.includes\(name\.toLowerCase\(\)\) \|\| !isHeaderPresent\)/);
   // So the config sends NO X-Frame-Options and NO enforced Content-Security-Policy under /t/: the page's own DENY and strict CSP are the only ones.
@@ -288,4 +289,13 @@ test('A9-02: the sample defaults to Firebase and Supabase; build-config refuses 
     const ok = run({ NEXT_PUBLIC_AUTH_BACKEND: 'firebase-staging' });
     assert.equal(ok.status, 0, ok.stderr); assert.equal(JSON.parse(read(path.join(dir, 'deployment-public.json'))).NEXT_PUBLIC_FIREBASE_PROJECT_ID, 'synthetic');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('no test reads node_modules by a path relative to the current folder (staging runs npm test with node_modules one folder up)', () => {
+  const calls = /\b(?:fs\.readFileSync|fs\.existsSync|readFileSync|existsSync|read)\(\s*(['"`])node_modules\//;
+  const offenders = fs.readdirSync('scripts').filter(f => f.endsWith('.test.cjs'))
+    .flatMap(f => read(path.join('scripts', f)).split('\n').map((line, i) => [f + ':' + (i + 1), line]).filter(([, line]) => calls.test(line)).map(([where]) => where));
+  assert.deepEqual(offenders, [], 'use require.resolve for a file inside a package');
+  const nm = 'node' + '_modules/'; // built here so this line is not an offender itself
+  assert.ok(calls.test(`read('${nm}x')`) && calls.test(`fs.existsSync("${nm}x")`) && calls.test(`fs.readFileSync(\`${nm}x\`)`) && !calls.test(`{ '${nm}next': { version: '1' } }`), 'the guard matches a call, not a lockfile key');
 });

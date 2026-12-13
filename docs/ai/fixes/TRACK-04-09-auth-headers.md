@@ -107,6 +107,10 @@ In `next.config.js`, not Caddy: staging builds from the Dockerfile behind a Clou
   `NEXT_PUBLIC_AUTH_BACKEND` is not `firebase-staging`. Only the production build runs it; local development and the tests are untouched.
 - Unchanged: `Dockerfile`, `compose.yaml`, `infra/Caddyfile`.
 
+**The CSP and the build (fix 1, 2026-12-13).** Next writes `headers()` into the build, so the CSP sees only the environment variables present
+at build time. Staging's build gets `NEXT_PUBLIC_*` only; `LIVE_CLASS_URL` is set only when the app runs, so the Jitsi origin is missing from
+staging's report-only CSP and the browser console reports the Jitsi script and frame. That is harmless while the CSP is report-only.
+
 ## Proofs
 
 ### `scripts/auth-headers.test.cjs` (13 checks, in `npm test`; static where possible, no git, no network)
@@ -206,3 +210,12 @@ stale-while-revalidate=604800`. No response carried `x-powered-by`.
    refresh your sign-in first." from `/api/auth/firebase/provision`; after verifying, sign-in works as before.
 5. **The live class still gets camera and microphone:** start a class as a teacher and join as a student; camera, microphone and screen
    sharing work inside the class, and the browser console shows no blocked-permission error (report-only CSP messages are expected and harmless).
+
+## Later
+
+- **Before the CSP is ever enforced,** the Jitsi origin must reach the build (a build argument, or a fixed host); otherwise the enforced CSP
+  blocks the live class.
+- **Fix 1 (2026-12-13):** staging's test run failed one check because `scripts/auth-headers.test.cjs` read
+  `node_modules/next/dist/server/send-response.js` by a path relative to the current folder; staging runs `npm test` in
+  `/app/validation-src` with the packages in `/app/node_modules`. The test now uses `require.resolve`, and a guard in the same file refuses
+  any `scripts/*.test.cjs` that passes a `node_modules/` path to `fs.readFileSync`, `fs.existsSync` or a `read(...)` helper.
