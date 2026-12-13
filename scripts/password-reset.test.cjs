@@ -466,8 +466,11 @@ test('email-assets: the logo needs no sign-in, is cacheable, and it is the only 
  // Cacheable for the mail clients' image proxies, and only that path.
  const config = require(path.resolve('next.config.js'));
  return config.headers().then((rules) => {
-  assert.equal(rules.length, 1); assert.equal(rules[0].source, '/email-assets/:path*');
-  assert.match(rules[0].headers.find((h) => h.key === 'Cache-Control').value, /^public, max-age=\d{5,}/); assert.doesNotMatch(JSON.stringify(rules), /set-cookie|authorization/i);
+  // claude/fix-04-09-auth-headers added the security headers for every page (A9-05, scripts/auth-headers.test.cjs); the cache header is still
+  // on /email-assets only: no other rule sets Cache-Control.
+  const cached = rules.filter((r) => r.headers.some((h) => h.key === 'Cache-Control'));
+  assert.equal(cached.length, 1); assert.equal(cached[0].source, '/email-assets/:path*');
+  assert.match(cached[0].headers.find((h) => h.key === 'Cache-Control').value, /^public, max-age=\d{5,}/); assert.doesNotMatch(JSON.stringify(rules), /set-cookie|authorization/i);
  });
 });
 test('email: Outlook and phone support is built in (tables, an Outlook button, a phone width rule, dark mode as an extra)', () => {
