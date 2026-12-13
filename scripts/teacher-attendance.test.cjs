@@ -210,11 +210,12 @@ test('Mark the rest present: shown only while someone is unmarked, and it applie
  assert.match(view, /\{editable && counts\.not_marked > 0 && <Button type="button" variant="tertiary" data-tour="mark-all" data-mark-all[^>]*onClick=\{\(\) => mark\(markRestPresent\(marksRef\.current\)\)\}/);
  assert.doesNotMatch(view, /allPresent/);
 });
-test('Edit attendance: the reason form is scrolled into view and focused; the "?" is hidden but keeps its tour target', () => {
+test('Edit attendance: the reason form is scrolled into view and focused; the "?" is the Helper\'s visible button and keeps its tour target', () => {
  assert.match(view, /if \(confirming !== 'reopen'\) return;[\s\S]*?field\.scrollIntoView\(\{ block: 'center'[\s\S]*?field\.focus\(\{ preventScroll: true \}\)/);
  assert.match(view, /prefers-reduced-motion/); assert.match(view, /<textarea ref=\{reasonRef\} data-reopen-reason/);
  const help = read('frontend/features/teacher-helper/help-button.tsx');
- assert.match(help, /return <span data-tour="help" hidden \/>;/); assert.doesNotMatch(help, /<button/);
+ // The Helper is built (claude/helper-01): the stub became the visible "?", shown only where the page has a tour (scripts/helper.test.cjs).
+ assert.match(help, /<button type="button" data-tour="help"/); assert.match(view, /<HelpButton placement="page" \/>/);
 });
 test('finished view: the same screen, read-only; flat status labels; Edit attendance keeps the reason rule and stays instructor-only', () => {
  assert.match(view, /<StudentRow [^>]*editable=\{editable\}/, 'the same rows; only the controls change');

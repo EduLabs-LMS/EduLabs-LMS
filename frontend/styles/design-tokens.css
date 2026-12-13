@@ -18,7 +18,11 @@
   --d-header-height: 56px;
   --d-tabs-height: 60px;
   --d-target: 44px;
+  /* The Helper (both looks): the dim is a soft dark green, never black; the spotlight's outline is the look's own green. */
+  --d-helper-dim: rgb(12 38 22 / 0.58);
+  --d-helper-line: var(--d-accent);
 }
+html.dark { --d-helper-dim: rgb(4 18 10 / 0.72); }
 /* next/font declares its variables on <body>, so a token that reads one has to be declared there too: on <html> it would resolve to nothing. */
 body {
   --d-font-title: var(--font-display), 'Cooper Black', Georgia, serif;

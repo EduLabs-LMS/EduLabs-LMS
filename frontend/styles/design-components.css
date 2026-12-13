@@ -828,3 +828,42 @@ html[dir="rtl"] .d-field-input--trailing[dir="ltr"] { padding-inline-end: var(--
 .d-board-hint { margin: 0; padding: var(--d-space-1) var(--d-space-3); font-size: var(--d-meta-size); color: var(--d-text-2); background: var(--d-surface); border-top: 1px solid var(--d-line); }
 [dir="rtl"] .d-board-flip { transform: scaleX(-1); }
 .d-joined-tag { display: inline-flex; align-items: center; gap: var(--d-space-1); margin-inline-start: var(--d-space-2); font-size: var(--d-meta-size, 0.8125rem); font-weight: 600; color: var(--d-pill-success, var(--d-link)); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- The Helper (TEACHER_UI_SPEC.md, "Helper animation": soft, never harsh)
+   The dim fades in (250 ms) in a soft dark green, never black; the spotlight glides between targets (350 ms, ease-out) with a rounded cut-out
+   and a thin green outline; the box rises 8 px while it fades in (200 ms); on a step change only the text cross-fades. Transform and opacity
+   only. Nothing loops, bounces or advances by itself. Reduced motion: plain fades. The spotlight and the box are placed from the target's
+   screen coordinates (getBoundingClientRect), which are physical, so they are anchored at the physical top left (inset) and mirrored in the script. */
+.d-help { width: 48px; min-height: 48px; background: transparent; color: var(--d-text-2); border: 1.5px solid currentColor; box-shadow: none; font-size: 20px; font-weight: 700; line-height: 1; }
+.d-help:not([disabled]):hover, .d-help:not([disabled]):active { transform: none; box-shadow: none; background: var(--d-hover); }
+.d-phone-header .d-help { margin-inline-start: auto; }
+@media (min-width: 768px) { .d-settings-head--wide { display: flex; justify-content: space-between; } }
+.d-helper { position: fixed; inset: 0; z-index: 1000; }
+.d-helper-catch { position: fixed; inset: 0; }
+.d-helper-spot { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; border-radius: 12px; pointer-events: none; transform-origin: 0 0;
+  box-shadow: 0 0 0 200vmax var(--d-helper-dim); outline: 2px solid var(--d-helper-line); opacity: 0; transition: opacity 250ms ease-out; }
+.d-helper-spot[data-empty] { outline-color: transparent; inset: 50% auto auto 50%; }
+.d-helper-spot[data-glide] { transition: transform 350ms ease-out, opacity 250ms ease-out; }
+.d-helper[data-shown] .d-helper-spot { opacity: 1; }
+.d-helper-box { position: fixed; inset: 0 auto auto 0; width: min(380px, calc(100vw - 32px)); opacity: 0; }
+.d-helper-box[data-glide] { transition: transform 350ms ease-out; }
+.d-helper-box:focus { outline: none; }
+.d-helper-box[data-placed] { opacity: 1; }
+.d-helper-box[data-phone] { inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px; width: auto; transition: none; }
+.d-helper-box[data-phone][data-top] { inset: calc(12px + env(safe-area-inset-top)) 12px auto 12px; }
+.d-helper-box:not([data-phone]):not([style]) { inset: 50% auto auto 50%; translate: -50% -50%; }
+.d-helper-box[data-placed] .d-helper-card { animation: d-helper-rise 200ms ease-out both; }
+.d-helper-text { animation: d-helper-fade 200ms ease-out both; }
+.d-helper-dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.d-helper-dot { position: relative; width: 8px; height: 8px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--d-meta); }
+.d-helper-dot > span { position: absolute; inset: 0; border-radius: inherit; background: var(--d-helper-line); opacity: 0; transition: opacity 200ms ease-out; }
+.d-helper-dot[data-on] > span { opacity: 1; }
+.d-helper-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-space-2); }
+.d-helper-spacer { flex: 1 1 0; }
+.d-helper-hidden { visibility: hidden; }
+@keyframes d-helper-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes d-helper-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .d-helper-spot[data-glide], .d-helper-box[data-glide] { transition: opacity 200ms ease-out; }
+  .d-helper-box[data-placed] .d-helper-card { animation-name: d-helper-fade; }
+}

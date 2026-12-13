@@ -21,7 +21,7 @@ export function TeacherNav() {
     const timer = window.setTimeout(start, 400);
     return () => window.clearTimeout(timer);
   }, [router, pathname]);
-  return <Localized as="nav" labels={{ 'aria-label': 'th.nav.label' }} data-teacher-nav className="d-nav-list">
+  return <Localized as="nav" labels={{ 'aria-label': 'th.nav.label' }} data-teacher-nav data-tour="menu" className="d-nav-list">
     {teacherNav.map(item => <Link key={item.key} href={item.href} aria-current={item.match(pathname) ? 'page' : undefined} data-nav={item.key} className="d-nav">
       <Icon name={item.key} />
       <span><L id={`th.nav.${item.key}`} /></span>

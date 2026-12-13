@@ -297,7 +297,7 @@ export function TeacherAttendanceView({ groupId, sessionId }: { groupId: string;
   return <div data-teacher-attendance className={cn('d-page', locked ? (canEdit ? 'd-attendance-room-phone' : '') : 'd-attendance-room')}>
     <div className="d-toolbar">
       <Link href={`/teacher/groups/${groupId}`} data-back className="d-back d-focus"><Icon name="back" size={16} /><span>{group ? <L id="ta.back" values={{ name: group.name }} /> : <L id="ta.back_plain" />}</span></Link>
-      <HelpButton />
+      <HelpButton placement="page" />
     </div>
     <header className="d-page-header">
       <div className="d-page-header-main">

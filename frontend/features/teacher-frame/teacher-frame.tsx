@@ -14,6 +14,8 @@ import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { notePageRender, usePageEntry } from '@/frontend/lib/page-entry';
 import { attendancePathPattern } from '@/shared/teacher-attendance';
 import { teacherCoursesActive, teacherExamsActive, teacherHomeHref, teacherHomeworkActive, teacherNav, teacherNavSoon, teacherSettingsActive } from '@/shared/teacher-home';
+import { HelpButton } from '@/frontend/features/teacher-helper/help-button';
+import { HelperProvider } from '@/frontend/features/teacher-helper/helper';
 import { UnreadProvider, useUnread } from './unread';
 
 const SETTINGS = '/teacher/settings';
@@ -77,6 +79,7 @@ function PhoneHeader() {
   const unread = useUnread();
   return <header data-teacher-phone-header className="d-phone-header">
     <BrandLogo href={teacherHomeHref} size="phone" />
+    <HelpButton placement="phone" />
     <Link href={NOTIFICATIONS} data-teacher-bell aria-label={unread === null ? t('settings.notifications') : t('notifications.bell', { count: number(unread) })} className="d-btn d-btn--icon">
       <Icon name="bell" size={20} />
       {unread !== null && unread > 0 && <span aria-hidden data-unread-dot className="d-bell-dot" />}
@@ -94,7 +97,7 @@ function BottomTabs({ pathname }: { pathname: string }) {
   const inMore = teacherCoursesActive(pathname) || teacherHomeworkActive(pathname) || teacherExamsActive(pathname) || teacherSettingsActive(pathname) || pathname === HELP || pathname.startsWith(`${HELP}/`);
   const close = () => setMore(false);
   return <>
-    <nav aria-label={t('th.nav.label')} data-teacher-tabs className="d-bottom-tabs">
+    <nav aria-label={t('th.nav.label')} data-teacher-tabs data-tour="menu" className="d-bottom-tabs">
       {teacherNav.filter(item => item.key !== 'courses' && item.key !== 'homework' && item.key !== 'exams').map(item => <Link key={item.key} href={item.href} aria-current={item.match(pathname) ? 'page' : undefined} data-bottom-tab={item.key} className="d-bottom-tab">
         <span className="d-bottom-tab-icon"><Icon name={tabIcon[item.key]} size={22} /></span><L id={`th.nav.${item.key}`} />
       </Link>)}
@@ -119,6 +122,7 @@ function BottomTabs({ pathname }: { pathname: string }) {
 /**
  * The teacher app frame, in both looks: a 240 px sidebar flush to the edge on a desktop; a 56 px header, bottom tabs and a one-line footer on a phone.
  * Attendance hides the tabs, so its own sticky buttons stay the only thing at the bottom. The frame decides nothing about access: every page reads and checks for itself.
+ * The Helper (the "?" tours and the first-run walkthrough) lives here, so only staff on the teacher pages ever see it.
  */
 export function TeacherFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
@@ -126,7 +130,7 @@ export function TeacherFrame({ children }: { children: React.ReactNode }) {
   const main = useRef<HTMLElement>(null);
   notePageRender(pathname);
   usePageEntry(main, pathname);
-  return <UnreadProvider>
+  return <UnreadProvider><HelperProvider>
     <div data-lms-shell data-teacher-shell data-tabs={noTabs ? 'hidden' : undefined} className="d-shell">
       <PhoneHeader />
       <DesktopSidebar pathname={pathname} />
@@ -137,5 +141,5 @@ export function TeacherFrame({ children }: { children: React.ReactNode }) {
       </div>
       {!noTabs && <BottomTabs pathname={pathname} />}
     </div>
-  </UnreadProvider>;
+  </HelperProvider></UnreadProvider>;
 }
