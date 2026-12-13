@@ -62,15 +62,17 @@ test('restored-session and form completion navigate home only once', async () =>
   assert.deepEqual(navigations, ['/home']);
   assert.deepEqual(firstLoads, ['first'], 'an explicit sign-in marks the first load once; the restored session is not a fresh sign-in');
 });
-const identity = () => ({ uid: 'firebase-string-uid', sub: 'firebase-string-uid', aud: 'diagonproduction', iss: 'https://securetoken.google.com/diagonproduction', exp: Date.now() / 1000 + 60 });
+const identity = () => ({ uid: 'firebase-string-uid', sub: 'firebase-string-uid', aud: 'diagonproduction', iss: 'https://securetoken.google.com/diagonproduction', iat: Date.now() / 1000 - 10, exp: Date.now() / 1000 + 60 });
 function authService(admin, staging = true) {
   return load('server/services/firebase-auth.ts', { 'next/headers': {}, '@/shared/auth-config': { isFirebaseStaging: () => staging }, '@/server/integrations/firebase-admin': { getFirebaseAdminAuth: () => admin } }, env);
 }
-test('token verification requests revocation checks and rejects wrong audience/issuer, expiry and UID spoofing', async () => {
+// A9-08 (claude/fix-04-09-auth-headers): the uid !== sub comparison was dead (the Admin SDK sets uid from sub) and is deleted; an iat more
+// than 60 s ahead is refused instead (scripts/auth-headers.test.cjs). The other identity checks are unchanged.
+test('token verification requests revocation checks and rejects wrong audience/issuer, expiry, a missing subject and a future iat', async () => {
   let claims = identity();
   const service = authService({ verifyIdToken: async (token, revoked) => { assert.equal(revoked, true); assert.equal(token, 'real-token'); return claims; } });
   assert.equal((await service.verifyFirebaseToken('real-token')).uid, claims.uid);
-  for (const change of [{ aud: 'other-project' }, { iss: 'https://securetoken.google.com/other-project' }, { exp: 1 }, { uid: 'spoof' }, { sub: '' }]) {
+  for (const change of [{ aud: 'other-project' }, { iss: 'https://securetoken.google.com/other-project' }, { exp: 1 }, { iat: Date.now() / 1000 + 120 }, { sub: '' }]) {
     claims = { ...identity(), ...change };
     await assert.rejects(service.verifyFirebaseToken('real-token'), /Invalid token identity/);
   }
@@ -109,7 +111,7 @@ test('Firebase staging never routes legacy APIs to Clerk or Prisma', () => {
   for (const path of ['/sign-in', '/lms-staging', '/api/auth/firebase/session']) assert.equal(middleware(request(path), {}), 'allowed');
 });
 test('same-origin CSRF validation fails closed in production without an exact configured origin', () => {
-  const deps = { 'next/server': {}, '@supabase/supabase-js': {}, '@/shared/supabase-config': {}, '@/shared/auth-config': {}, '@/server/services/firebase-auth': {}, '@/server/integrations/firebase-admin': {} };
+  const deps = { 'next/server': {}, '@supabase/supabase-js': {}, '@/shared/supabase-config': {}, '@/shared/auth-config': {}, '@/server/services/firebase-auth': {}, '@/server/integrations/firebase-admin': {}, '@/server/services/password-reset-limiter': {} };
   const request = (origin, site = 'same-origin') => ({ url: 'https://portal.example/api/auth/firebase/session', headers: new Headers({ origin, 'sec-fetch-site': site }) });
   deps['next/server'] = {}; // Handler module is imported without executing any mutation.
   // Headers are passed in from this realm, not constructed by the tested module.
@@ -140,6 +142,7 @@ function handlers({ staging = true, verified = true, role = 'authenticated', rev
     '@/server/services/firebase-auth': { firebaseCookie: '__Host-lms-firebase-id', verifyFirebaseToken: async () => identity,
       getFirebaseSession: async () => ({ identity, token: 'verified-id-token' }), provisionFirebaseClaim: async uid => { assert.equal(uid, 'verified-uid'); return true; } },
     '@/server/integrations/firebase-admin': { getFirebaseAdminAuth: () => ({ revokeRefreshTokens: async uid => { revoked.push(uid); if (revokeFails) throw Error('offline'); } }) },
+    '@/server/services/password-reset-limiter': { createLimiter: () => ({ take: () => ({ allowed: true }) }), clientAddress: () => null },
     '@supabase/supabase-js': { createClient: (url, key, options) => ({ rpc: async name => { rpcCalls.push([name, await options.accessToken()]); return { data: 'stable-profile-uuid', error: null }; } }) },
   }, { NODE_ENV: 'production', APP_ORIGIN: 'https://portal.example' });
   const request = (action, body = { idToken: 'verified-id-token', userId: 'attacker', role: 'service_role', profileId: 'victim' }, origin = 'https://portal.example') => new Request(`https://portal.example/api/auth/firebase/${action}`, {

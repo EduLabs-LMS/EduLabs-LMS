@@ -12,8 +12,11 @@ export async function verifyFirebaseToken(token: string) {
   if (!token || token.length > 16000) throw new Error('Invalid token');
   const decoded = await getFirebaseAdminAuth().verifyIdToken(token, true);
   const project = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  // iat more than 60 s ahead of this server's clock is refused (A9-08). auth_time is left to the database, which already refuses a token
+  // signed in before the person's last logout (revoke_my_firebase_identity). The Admin SDK sets uid from sub, so no uid check is needed.
+  const now = Date.now() / 1000;
   if (decoded.aud !== project || decoded.iss !== `https://securetoken.google.com/${project}` ||
-      !decoded.sub || decoded.uid !== decoded.sub || decoded.exp <= Date.now() / 1000) {
+      !decoded.sub || decoded.exp <= now || !(decoded.iat <= now + 60)) {
     throw new Error('Invalid token identity');
   }
   return decoded;

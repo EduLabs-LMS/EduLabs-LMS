@@ -7,6 +7,24 @@ import { getSupabaseConfig } from '@/shared/supabase-config';
 import { isFirebaseStaging } from '@/shared/auth-config';
 import { firebaseCookie, getFirebaseSession, provisionFirebaseClaim, verifyFirebaseToken } from '@/server/services/firebase-auth';
 import { getFirebaseAdminAuth } from '@/server/integrations/firebase-admin';
+import { clientAddress, createLimiter, type Limiter } from '@/server/services/password-reset-limiter';
+
+/**
+ * Sign-in limits (A9-03). IN MEMORY, PER SERVER PROCESS, like the password-reset and live-class limiters (A9-10 accepts that): a restart
+ * empties it and instances do not share it. Generous on purpose: a person signing in, refreshing the page or having their claim provisioned
+ * never comes near them; a script calling session or provision in a loop (each call costs a Firebase Admin request) is stopped. Keyed by the
+ * client address before the token is checked (only when the operator names a trusted address header; with none, no address bucket is used,
+ * so one shared bucket can never lock everyone out), and by the verified uid after.
+ */
+const signInRules = {
+  'session:ip': { limit: 120, windowMs: 60_000 }, 'session:uid': { limit: 30, windowMs: 60_000 },
+  'provision:ip': { limit: 60, windowMs: 60_000 }, 'provision:uid': { limit: 15, windowMs: 60_000 },
+};
+let signInLimiter: Limiter | undefined;
+const signInLimits = () => (signInLimiter ??= createLimiter(signInRules));
+const tooMany = (retryAfterSeconds: number) => NextResponse.json({ error: 'Too many sign-in attempts. Wait a minute and try again.' },
+  { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(retryAfterSeconds) } });
+const unverified = () => NextResponse.json({ error: 'Verify your email and refresh your sign-in first.' }, { status: 403 });
 
 export function validFirebaseOrigin(request: NextRequest) {
   const configured = process.env.APP_ORIGIN;
@@ -40,6 +58,11 @@ export async function POST(request: NextRequest) {
       }
       return clearCookie(NextResponse.json({ ok: true }));
     }
+    if (action === 'session' || action === 'provision') {
+      const address = clientAddress(request.headers);
+      const verdict = address ? signInLimits().take(`${action}:ip`, address) : { allowed: true as const };
+      if (!verdict.allowed) return tooMany(verdict.retryAfterSeconds);
+    }
     if (Number(request.headers.get('content-length')) > 18000) return NextResponse.json({ error: 'Request too large' }, { status: 413 });
     // Read bounded input even when transfer encoding omits Content-Length.
     const reader = request.body?.getReader();
@@ -55,13 +78,19 @@ export async function POST(request: NextRequest) {
     const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (typeof body.idToken !== 'string') throw new Error('Missing token');
     const identity = await verifyFirebaseToken(body.idToken);
+    if (action === 'session' || action === 'provision') {
+      const verdict = signInLimits().take(`${action}:uid`, identity.uid);
+      if (!verdict.allowed) return tooMany(verdict.retryAfterSeconds);
+    }
     if (action === 'provision') {
+      // The same e-mail check as session (A9-03). The role is not checked here: provisioning is what gives an account its role.
+      if (!identity.email_verified) return unverified();
       const refreshRequired = await provisionFirebaseClaim(identity.uid);
       return NextResponse.json({ refreshRequired }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (action !== 'session') return NextResponse.json({ error: 'Not found' }, { status: 404 });
     if (body.idToken.length > 3800) throw new Error('Identity token exceeds safe cookie size');
-    if (identity.role !== 'authenticated' || !identity.email_verified) return NextResponse.json({ error: 'Verify your email and refresh your sign-in first.' }, { status: 403 });
+    if (identity.role !== 'authenticated' || !identity.email_verified) return unverified();
     const { data: profileId, error } = await firebaseUserClient(body.idToken).rpc('onboard_firebase_profile');
     if (error || !profileId) return NextResponse.json({ error: 'LMS identity is unavailable. Contact support.' }, { status: 403 });
     const response = NextResponse.json({ profileId }, { headers: { 'Cache-Control': 'no-store' } });
