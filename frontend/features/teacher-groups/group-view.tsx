@@ -383,7 +383,8 @@ function StudentRow({ row, group, canChange, attendance, onRemoved, onStale }: {
   </li>;
 }
 
-const refusalText: Record<GroupRefusal, MessageKey> = { other_group: 'tg.students.add_failed.other_group', full: 'tg.students.add_failed.full', no_access: 'tg.students.add_failed.no_access' };
+const refusalText: Record<GroupRefusal, MessageKey> = { other_group: 'tg.students.add_failed.other_group', full: 'tg.students.add_failed.full', no_access: 'tg.students.add_failed.no_access',
+  target_not_allowed: 'tg.students.move_failed.target_not_allowed', target_unavailable: 'tg.students.move_failed.target_unavailable', changed: 'tg.students.move_failed.changed' };
 
 /** Why an Add failed: the database's own reason when it gives one, otherwise the plain failure. */
 function AddError({ error, name, onStale }: { error: GroupCallError; name?: string; onStale: () => void }) {

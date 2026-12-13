@@ -66,9 +66,9 @@ test('item 4: the database\'s reason for refusing an Add reaches the screen, and
     await assert.rejects(s.command('g', 'add', 1, {}), e => e.status === 400 && e.reason === reason && e.message === 'Check membership, capacity, schedule and attendance state.');
   }
   reply = { data: null, error: { code: '42501', message: 'Group is full' } };
-  await assert.rejects(s.command('g', 'add', 1, {}), e => e.status === 403 && e.reason === undefined, 'a reason only with a 400');
+  await assert.rejects(s.command('g', 'add', 1, {}), e => e.status === 403 && e.reason === undefined, 'a reason only with its own code (student move: a 403 or 409 may carry one, scripts/student-move.test.cjs)');
   const route = read('server/http/groups.ts');
-  assert.match(route, /const reason=status===400\?\(e as \{reason\?:string\}\)\.reason:undefined;/);
+  assert.match(route, /const reason=\(e as \{reason\?:string\}\)\.reason;/);
   const api = read('frontend/features/teacher-groups/api.ts'); assert.match(api, /if \(isGroupRefusal\(body\.reason\)\) reason = body\.reason;/, 'the browser accepts only a known reason');
   const view = read('frontend/features/teacher-groups/group-view.tsx');
   assert.match(view, /\{error && failedId === r\.user_id && <div id=\{`add-error-\$\{r\.user_id\}`\}/, 'said on the row whose Add was pressed');

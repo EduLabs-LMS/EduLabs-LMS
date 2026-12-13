@@ -2470,6 +2470,10 @@ export type Database = {
         }
         Returns: Json
       }
+      group_move_targets: {
+        Args: { p_group: string; p_user: string }
+        Returns: Json
+      }
       group_view: {
         Args: {
           p_group?: string | null

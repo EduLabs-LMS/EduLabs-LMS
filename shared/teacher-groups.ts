@@ -133,13 +133,19 @@ export function failureKind(status: number | null): FailureKind {
 }
 
 /**
- * Why the database refused to add a student, when it says so. Each key is one of group_command's fixed sentences (no SQL detail), so
- * the teacher is told which reason applies instead of a list of maybes. Anything else stays a plain "invalid".
+ * Why the database refused to add or move a student, when it says so. Each key is one of group_command's fixed sentences (no SQL detail), so
+ * the teacher is told which reason applies instead of a list of maybes. Anything else stays a plain "invalid", "denied" or "changed".
+ * groupRefusalCodes is the SQLSTATE each sentence comes with: given a code, a sentence that arrives with another one is no refusal.
  */
-export const groupRefusals = { 'Already assigned; use transfer': 'other_group', 'Group is full': 'full', 'Active eligible enrollment required': 'no_access' } as const;
+export const groupRefusals = { 'Already assigned; use transfer': 'other_group', 'Group is full': 'full', 'Active eligible enrollment required': 'no_access',
+  'Target permission denied': 'target_not_allowed', 'Target offering mismatch': 'target_unavailable', 'Membership changed': 'changed' } as const;
+export const groupRefusalCodes: Record<keyof typeof groupRefusals, string> = { 'Already assigned; use transfer': '23514', 'Group is full': '23514', 'Active eligible enrollment required': '23514',
+  'Target permission denied': '42501', 'Target offering mismatch': '23514', 'Membership changed': 'PT409' };
 export type GroupRefusal = typeof groupRefusals[keyof typeof groupRefusals];
-export function groupRefusal(message: unknown): GroupRefusal | undefined {
-  return typeof message === 'string' && Object.prototype.hasOwnProperty.call(groupRefusals, message) ? groupRefusals[message as keyof typeof groupRefusals] : undefined;
+export function groupRefusal(message: unknown, code?: unknown): GroupRefusal | undefined {
+  if (typeof message !== 'string' || !Object.prototype.hasOwnProperty.call(groupRefusals, message)) return undefined;
+  const key = message as keyof typeof groupRefusals;
+  return code === undefined || code === groupRefusalCodes[key] ? groupRefusals[key] : undefined;
 }
 export const isGroupRefusal = (value: unknown): value is GroupRefusal => Object.values(groupRefusals).includes(value as GroupRefusal);
 

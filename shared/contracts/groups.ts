@@ -17,6 +17,14 @@ export const groupEdit=groupFields.extend({applyMeetingDefaults:z.boolean().opti
 export const groupDefinition=groupFields.superRefine((v,c)=>{if(v.mode==='center'&&!v.location.trim())c.addIssue({code:'custom',path:['location'],message:'Enter a center location'});if(new Set(v.schedules.map(s=>`${s.weekday}:${s.time}`)).size!==v.schedules.length)c.addIssue({code:'custom',path:['schedules'],message:'Duplicate meeting time'});});
 export const sessionDefinition=z.object({title:z.string().trim().min(1).max(200),startsAt:stamp,endsAt:stamp}).strict().refine(v=>Date.parse(v.endsAt)>Date.parse(v.startsAt)&&Date.parse(v.endsAt)-Date.parse(v.startsAt)<=86400000,'Session must last between 1 second and 24 hours');
 export const groupRead=z.object({groupId:id.nullable(),section:z.string().max(60).default('sessions'),page:z.number().int().min(0).max(100000).default(0),search:z.string().max(160).default('')}).strict();
+// Moving a student (group_command 'transfer', unchanged): "where can this student go?" is the view section 'move-targets' with the student's id
+// (public.group_move_targets); the move names the student and the Group they go to, and may give a reason.
+export const groupMoveSection='move-targets';
+export const groupMoveTargetsRead=z.object({groupId:id,section:z.literal(groupMoveSection),userId:id}).strict();
+export const groupMove=z.object({userId:id,targetGroupId:id,reason:z.string().max(1000).optional()}).strict();
+export type GroupMoveTarget={id:string;name:string;mode:'online'|'center';location:string;status:'active'|'archived';capacity:number|null;members:number;nextSessionAt:string|null;catchingUp:boolean;canMove:boolean;reason:'full'|'archived'|null};
+export type GroupMoveTargets={group:{id:string;version:number;status:'active'|'archived'};student:{userId:string;name:string;access:boolean};rows:GroupMoveTarget[];serverNow:string};
+export type GroupMoveResult={moved:true;already?:true;id?:string;version?:number};
 export type GroupDefinition=z.infer<typeof groupDefinition>;
 export type StudyGroup={stream_label?:string;stream_icon?:typeof groupStreamIcons[number];id:string;offering_id:string;offering_name:string;name:string;description:string;mode:'online'|'center';location:string;join_url:string;instructions:string;capacity:number|null;status:'active'|'archived';version:number;staff:boolean;instructor:boolean};
 export type GroupSession={id:string;group_id:string;title:string;starts_at:string;ends_at:string;mode:'online'|'center';location:string;join_url:string;instructions:string;cancelled:boolean;version:number;attendance_state:'draft'|'finalized'|'reopened';state:'upcoming'|'ongoing'|'completed'|'cancelled'};
