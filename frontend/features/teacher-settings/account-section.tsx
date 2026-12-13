@@ -7,6 +7,7 @@ import { Button, buttonClass } from '@/frontend/components/design/button';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { useApplicationAuth } from '@/frontend/components/providers/application-auth-provider';
 import { SpaceNames, type SpaceRow } from './space-names';
+import { WalkthroughAgain } from '@/frontend/features/teacher-helper/walkthrough-again';
 
 const panel = 'd-card d-card--pad d-stack';
 
@@ -45,6 +46,7 @@ export function TeacherAccountSection({ spaces = [] }: { spaces?: SpaceRow[] }) 
       {accountStatus?.error && <div role="alert" className="d-alert"><p className="d-alert-text"><L id="settings.your_profile_details_could_not" /></p><div className="d-actions">{accountStatus.reload && <Button type="button" onClick={() => void accountStatus.reload?.()}><L id="settings.retry_profile" /></Button>}<Link href="/sign-in" className={buttonClass('secondary')}><L id="settings.sign_in_again" /></Link></div></div>}
     </section>
     <SpaceNames spaces={spaces} />
+    <WalkthroughAgain />
     {user && <section aria-labelledby="ts-session-h" className={panel}>
       <h2 id="ts-session-h" className="d-section"><L id="settings.your_session" /></h2>
       <p className="d-meta"><L id="settings.sign_out_of_edulabs_on" /></p>
