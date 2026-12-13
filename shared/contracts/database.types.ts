@@ -233,6 +233,12 @@ export type Database = {
         Update: { user_id?: string; first_name?: string; last_name?: string; avatar_id?: string | null; onboarding_completed_at?: string | null; revision?: number; updated_at?: string }
         Relationships: [{ foreignKeyName: "account_profiles_user_id_fkey"; columns: ["user_id"]; isOneToOne: true; referencedRelation: "profiles"; referencedColumns: ["id"] }]
       }
+      user_walkthroughs: {
+        Row: { user_id: string; walkthrough: string; outcome: string; updated_at: string }
+        Insert: { user_id: string; walkthrough: string; outcome: string; updated_at?: string }
+        Update: { user_id?: string; walkthrough?: string; outcome?: string; updated_at?: string }
+        Relationships: [{ foreignKeyName: "user_walkthroughs_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }]
+      }
       enrollment_requests: {
         Row: {
           id: string
@@ -2311,6 +2317,7 @@ export type Database = {
       platform_demo_clear: { Args: { p_org: string }; Returns: Json }
       platform_demo_status: { Args: { p_org: string }; Returns: Json }
       space_is_demo: { Args: { p_org: string }; Returns: boolean }
+      walkthrough_set: { Args: { p_walkthrough: string; p_outcome: string | null }; Returns: Json }
       academic_command: {
         Args: { p_action: string; p_organization_id: string; p_entity_id?: string; p_revision?: number; p_data?: Json }
         Returns: Json

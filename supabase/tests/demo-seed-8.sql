@@ -57,7 +57,7 @@ do $$ declare tz text; w text; d text; r jsonb; org_ uuid := (select id from pg_
  foreach tz in array array['UTC','Africa/Cairo','America/Los_Angeles','Pacific/Kiritimati'] loop
   perform set_config('TimeZone',tz,true);
   r := private.demo_fill_core(org_,adm);
-  if r is distinct from jsonb_build_object('seedVersion',9,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5) then raise exception 'FAILED fill result under %: %',tz,r; end if;
+  if r is distinct from jsonb_build_object('seedVersion',10,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5) then raise exception 'FAILED fill result under %: %',tz,r; end if;
   w := pg_temp.wall(org_); d := pg_temp.deadlines(org_);
   -- Group 1: the two earlier sessions and the three upcoming ones at 18:00; Group 2: the two earlier and the two upcoming ones at 20:00. Nothing at midnight.
   if w is distinct from 'Demo Group 1|Demo earlier session 1|18:00,Demo Group 1|Demo earlier session 2|18:00,Demo Group 1|Demo session 1|18:00,Demo Group 1|Demo session 2|18:00,Demo Group 1|Demo session 3|18:00,Demo Group 2|Demo earlier session 1|20:00,Demo Group 2|Demo earlier session 2|20:00,Demo Group 2|Demo session 1|20:00,Demo Group 2|Demo session 2|20:00'
@@ -69,13 +69,13 @@ do $$ declare tz text; w text; d text; r jsonb; org_ uuid := (select id from pg_
  end loop;
 end $$;
 
--- The space ends at the latest seed version (9: version 8 plus the live class of 20261119120000).
-select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'seedVersion'='9','the space fills at seed version 9 (version 8 plus the live class of 20261119120000)');
-select pg_temp.ok((select seed_version=9 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 9');
+-- The space ends at the latest seed version (10: version 8, the live class of 20261119120000 and the helper module of 20261213120000).
+select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'seedVersion'='10','the space fills at seed version 10 (version 8 plus the live class of 20261119120000)');
+select pg_temp.ok((select seed_version=10 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 10');
 set local role authenticated; select pg_temp.claim('admin');
-select pg_temp.ok((public.platform_demo_status(pg_temp.key('org'))->>'latestSeedVersion')::int=9 and (public.platform_demo_status(pg_temp.key('org'))->>'seedVersion')::int=9,'the status reports seed version 9 as the latest');
+select pg_temp.ok((public.platform_demo_status(pg_temp.key('org'))->>'latestSeedVersion')::int=10 and (public.platform_demo_status(pg_temp.key('org'))->>'seedVersion')::int=10,'the status reports seed version 10 as the latest');
 reset role;
-select pg_temp.ok((select (detail->>'seedVersion')::int=9 from private.platform_audit where organization_id=pg_temp.key('org') and action='demo.fill' order by id desc limit 1),'the audit row records seed version 9');
+select pg_temp.ok((select (detail->>'seedVersion')::int=10 from private.platform_audit where organization_id=pg_temp.key('org') and action='demo.fill' order by id desc limit 1),'the audit row records seed version 10');
 
 -- (b) The notice link.
 select pg_temp.put('course',(select id from public.courses where organization_id=pg_temp.key('org') and status='published'));

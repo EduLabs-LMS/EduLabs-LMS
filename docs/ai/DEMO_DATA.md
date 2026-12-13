@@ -47,6 +47,7 @@ highest version in this table is the **latest seed version**.
 | Exams | `exams` | 7 | Five exams in the Physics course (migration `20261115120000_exams_drafts_and_demo_v7.sql`): an online one OPEN NOW for Demo Group 1 (window an hour before to three hours after the fill; students 1-3 handed in, 4-5 working, the rest not started; Group 2 follows its next session); a closed one with essays waiting and some corrected-not-released; a released one with answer review open; an upcoming one in each Group's next session; a paper one out of 50 (marks entered, one Absent, some missing) |
 | Times in Cairo | `groups`, `homework` | 8 | Nothing new is created. The seed's Cairo wall times are right whatever time zone the database session is on (migration `20261116120000_demo_seed_8_and_notice_links.sql`): Group 1's Sessions at 18:00, Group 2's at 20:00 and every homework deadline at 20:00. On the hosted database (UTC) Group 2's Sessions had landed at midnight, Group 1's at 22:00. |
 | Live classes | `live_class` | 9 | Demo Group 2 (online, no link) is an EduLabs class (migration `20261119120000_live_class.sql`). Its draft earlier Session was held as one: started by the teacher, opened by students 17 to 26. A one-off Group 2 Session, "Demo live class", starts 5 minutes after the fill and lasts an hour, not started (see "Demo live classes") |
+| Helper (first-run walkthrough) | `helper` | 10 | Nothing is created. Fill deletes the first-run walkthrough row (`public.user_walkthroughs`) of every active owner of the space, so its teacher sees the walkthrough on the next sign-in (migration `20261213120000_helper.sql`, see "The Helper and demo spaces") |
 
 Tables the seed may write (the `table_name` check of `private.demo_seed_rows`): `courses`, `course_modules`, `lessons`,
 `course_offerings`, `study_groups`, `group_staff`, `group_sessions`, and from seed version 2 (migration
@@ -139,6 +140,20 @@ The same migration also lets a DRAFT exam keep unfinished questions (see DECISIO
 - **A class to start:** a one-off Group 2 Session, "Demo live class", 5 minutes after the fill, one hour long. Nobody has started it, so the teacher sees Start class on the Group page and on Home, and a student who opens it waits for the teacher.
 - Only works end to end when the meeting server is configured (LIVE_CLASS_* on the web server); otherwise the buttons are hidden and the data is just there.
 - Counts: one more Session (10 recorded Sessions, 1568 recorded rows that Clear reports). The room and join rows are recorded too, but Clear removes them with their Session (ON DELETE CASCADE), so Clear's removed-row count does not include them.
+
+## The Helper and demo spaces (seed version 10, draft migration `20261213120000_helper.sql`, not applied anywhere)
+
+- The Helper stores one thing: whether a person finished or skipped the first-run walkthrough (`public.user_walkthroughs`, one row per
+  person). It is not demo data: the row belongs to the teacher, not to the space, and it is never recorded in `private.demo_seed_rows`.
+  The `table_name` allowed list does not change.
+- **Fill** (seed version 10) creates nothing new. Before it stores the version, it deletes the `first_run` row of every active owner of the
+  space. Reason: a demo space shows EduLabs to a new teacher, so its teacher should get the walkthrough again on the next sign-in after a
+  Fill. Other members of the space and other people keep their rows.
+- **Clear** is not replaced. It never removes or restores a walkthrough row: the row is the person's own, and removing it would show the
+  walkthrough to someone who already saw it, for a reason that has nothing to do with them.
+- `demo_fill_core` is the seed 9 body (`20261119120000`) with that one statement, and stores, reports and audits version 10;
+  `platform_demo_status` reports 10 as the latest. The counts are the same as version 9.
+- A space filled at an earlier seed version is not upgraded in place. To reset the walkthrough with the demo: Clear, then Fill again.
 
 ## Demo notifications (seed version 3)
 
