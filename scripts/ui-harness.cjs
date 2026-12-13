@@ -20,10 +20,8 @@ const buildEnv = {
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '000000000000', NEXT_PUBLIC_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000',
   NEXT_PUBLIC_SUPABASE_URL: 'https://ui-harness.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'ui-harness-not-a-key',
 };
-const run = (cmd, args, env = {}) => {
-  const r = cp.spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' });
-  if (r.status !== 0) process.exit(r.status ?? 1);
-};
+const spawn = (cmd, args, env = {}) => cp.spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env }, shell: process.platform === 'win32' }).status ?? 1;
+const run = (cmd, args, env = {}) => { const status = spawn(cmd, args, env); if (status !== 0) process.exit(status); };
 const fail = message => { console.error(message); process.exit(1); };
 
 const [command, ...rest] = process.argv.slice(2);
@@ -52,8 +50,9 @@ if (!command || command === 'help' || command === '--help') {
   if (rest.includes('--matrix')) { env.LMS_MATRIX = '1'; if (!rest.includes('--only')) env.LMS_ONLY_STEPS = '^Screen matrix'; }
   const only = rest.indexOf('--only');
   if (only >= 0) env.LMS_ONLY_STEPS = rest[only + 1] || fail('--only needs a pattern');
-  run(process.execPath, [path.join('scripts', `${command}-browser.cjs`)], env);
+  const status = spawn(process.execPath, [path.join('scripts', `${command}-browser.cjs`)], env);
   // Where this harness writes: the first .local/ folder its source names (most are .local/<name>-browser).
   const out = (fs.readFileSync(path.join(root, 'scripts', `${command}-browser.cjs`), 'utf8').match(/\.local\/[a-z0-9-]+-browser|\.local\/[a-z0-9-]+/) || [`.local/${command}-browser`])[0];
-  console.log(`\nOutput (screenshots included): ${out}/` + (env.LMS_MATRIX ? ' and .local/design-screens/<screen>/' : ''));
+  console.log(`\n${status === 0 ? 'All steps passed.' : 'A step failed (see FAIL above).'} Output (screenshots included): ${out}/` + (env.LMS_MATRIX ? ' and .local/design-screens/<screen>/' : ''));
+  process.exit(status);
 }
