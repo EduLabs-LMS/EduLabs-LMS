@@ -181,6 +181,17 @@ function Overlay({ view, onStart, onMove, onEnd, t, number, rtl, phone }: LayerP
   useEffect(() => { if (!place || glide) return; const f = requestAnimationFrame(() => setGlide(true)); return () => cancelAnimationFrame(f); }, [place, glide]);
   useEffect(() => { if (ready) box.current?.focus({ preventScroll: true }); }, [ready, welcome]);
 
+  // Phone: room at the end of the page as tall as the box, so a target near the end can scroll clear of it; taken away when the tour ends.
+  useLayoutEffect(() => {
+    if (!phone || welcome) return;
+    // An empty spacer just past the end of the document (the page's own layout is not touched).
+    const room = document.createElement('div');
+    room.setAttribute('aria-hidden', 'true'); room.setAttribute('data-helper-room', '');
+    Object.assign(room.style, { position: 'absolute', insetInlineStart: '0', top: `${document.documentElement.scrollHeight}px`, width: '1px', height: `${(box.current?.offsetHeight || 220) + 2 * EDGE}px`, pointerEvents: 'none' });
+    document.body.appendChild(room);
+    return () => room.remove();
+  }, [phone, welcome]);
+
   // A step: find its target (a target that went away is skipped), scroll the page smoothly to it, then light it and place the box.
   useEffect(() => {
     if (!current || !running) return;
@@ -238,13 +249,20 @@ function Overlay({ view, onStart, onMove, onEnd, t, number, rtl, phone }: LayerP
   }, [rect]);
 
   // The box: beside the target on a desktop (below, else above; aligned to its start edge, mirrored in Arabic); at the bottom of a phone screen,
-  // or at the top when the target cannot move out from under it.
+  // or at the top when the target cannot move out from under it. A target taller than the screen shows its top (scrolled there) above the box.
   useLayoutEffect(() => {
     if (!rect || !box.current) return;
     const vw = window.innerWidth, vh = window.innerHeight, bw = box.current.offsetWidth, bh = box.current.offsetHeight;
-    if (phone) { setPlace({ x: 0, y: 0, top: rect.y + rect.h > vh - bh - 2 * EDGE }); return; }
+    if (phone) {
+      // At the bottom unless it would cover the target; then at the top if the target is clear of it there; else at the bottom (a tall target's top is in view).
+      const covered = rect.y + rect.h > vh - bh - 2 * EDGE, clearAtTop = rect.y >= 12 + bh + GAP;
+      setPlace({ x: 0, y: 0, top: covered && clearAtTop }); return;
+    }
     const below = rect.y + rect.h + GAP, above = rect.y - GAP - bh;
-    const y = below + bh <= vh - EDGE ? below : above >= EDGE ? above : Math.max(EDGE, vh - bh - EDGE);
+    // Neither fits: the top or the bottom of the screen, whichever covers less of the target (a tall target's top stays in view).
+    const covers = (at: number) => Math.max(0, Math.min(at + bh, rect.y + rect.h) - Math.max(at, rect.y));
+    const low = Math.max(EDGE, vh - bh - EDGE), fallback = covers(EDGE) < covers(low) ? EDGE : low;
+    const y = below + bh <= vh - EDGE ? below : above >= EDGE ? above : fallback;
     const start = rtl ? rect.x + rect.w - bw : rect.x;
     setPlace({ x: Math.min(Math.max(start, EDGE), vw - bw - EDGE), y, top: false });
   }, [rect, phone, rtl]);
