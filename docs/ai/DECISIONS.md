@@ -812,3 +812,27 @@ stays `ready` and unreferenced; a later sweep for ready, unreferenced lesson med
   accepts what it accepted before.
 - **The Content section's note** said videos and files "come with the lesson editor"; it now says "Open a lesson to add its parts, videos
   and files." (both languages).
+
+## Helper seen flag in the database (owner, 2026-12-13; branch `claude/helper-01`; draft migration `20261213120000_helper.sql`, not applied)
+
+**The owner's decision (2026-12-13):** store the Helper's "seen" flag per user in the database, with a migration that has RLS, and extend the
+demo seed and DEMO_DATA.md. This closes the open question in V1.md and TEACHER_UI_SPEC.md ("where the seen flag is stored"). It holds across
+devices and browsers, which a browser-only flag could not.
+
+- **What is stored:** `public.user_walkthroughs (user_id, walkthrough, outcome, updated_at)`, primary key `(user_id, walkthrough)`, `user_id`
+  references `profiles` and goes with it. `walkthrough` is only `first_run`; `outcome` is `done` or `skipped`. No row means not seen yet.
+  Per-page "?" tours store nothing: they are always available.
+- **Who reads and writes it (the 20261124 rule):** RLS on, one select policy for `authenticated` on the caller's own row
+  (`private.current_app_user_id()`), select granted to `authenticated` only, insert/update/delete/truncate revoked, nothing for `anon`.
+  The only write is `private.walkthrough_set(p_walkthrough, p_outcome)` (security definer, `search_path=''`, owner postgres; no caller:
+  42501; a null outcome deletes the row, otherwise upsert) behind `public.walkthrough_set` (security invoker), EXECUTE to `authenticated`
+  only. The caller comes from the token, never from the request.
+- **The app:** Home's server read asks for the caller's `first_run` row with the rest of Home's data; a failed read never shows the
+  walkthrough. `POST /api/teacher/walkthrough` (Firebase staging only; same-origin, signed in, body `{outcome: 'done'|'skipped'|null}`
+  and nothing else) calls `walkthrough_set`. A failed write is not shown to the teacher; sessionStorage stops the walkthrough coming back
+  in that tab.
+- **Demo data:** seed version 10, module `helper`, creates nothing. Fill deletes the space's active owners' `first_run` rows, so the teacher
+  of a demo space sees the walkthrough again; Clear does not touch walkthrough rows (they are the person's, not the space's) and nothing is
+  added to `demo_seed_rows`. See DEMO_DATA.md.
+- **Applying it:** the owner's chat reviews the draft and applies it on dev through the Supabase connector, and adds it to the staging
+  deploy tool's list. Until then the Home read fails closed (no walkthrough) and the account button reports that it could not start it.

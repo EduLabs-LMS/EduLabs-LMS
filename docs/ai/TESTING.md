@@ -524,3 +524,32 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   `/usr/bin` without `git` first on `PATH` (or as the whole `PATH`), and run `npm run check` there: 0 failures, and only the git tests skip,
   each with its reason.
 
+
+## The Helper (`claude/helper-01`, draft migration `20261213120000_helper.sql`)
+
+- `supabase/tests/helper.sql` (51 checks, rolled back, every identity a Firebase identity), registered as `helper`: the table, its
+  constraints and RLS policy; grants (select only for `authenticated`, nothing for `anon`, no direct insert/update/delete); the function
+  ACLs and settings; `anon` refused; a teacher writes and reads only their own row, a null outcome deletes it, bad values are refused
+  (23514/23502); another person's row is invisible; demo Fill resets the owner's `first_run` row only, Clear leaves it, version 10.
+  The seed-version pins in the demo suites moved 9 → 10.
+- Run: `LMS_SQL_ONLY=helper node scripts/exam-sql-local.cjs --postgres` while working (plus the demo suites when the seed changes), then
+  once, at the end, the full run.
+- `node --test scripts/helper.test.cjs` (part of `npm test`; static and pure, no git needed): the migration's registry line, LF, one
+  transaction, the table, policy and grants; `demo_fill_core` and `platform_demo_status` equal the `20261119120000` bodies once the one
+  added statement is removed and 10 set back to 9; the version agrees in SQL, `latestDemoSeedVersion` and DEMO_DATA.md; every tour has 2
+  to 5 steps and every target exists as a `data-tour` in `frontend/` or `app/`; every Helper string in English and Arabic with the same
+  placeholders, Arabic text in Arabic, no forbidden term, `helper.soon` gone, no unused string; `tourFor` maps each page address;
+  `PageHeader`, the phone header, Take attendance and Settings render the "?" only through `HelpButton` (a tour with something on screen);
+  the provider only in the teacher frame; the dialog, Escape-as-Skip, Tab trap, inert page and focus return; the animation values,
+  transform and opacity only, and the reduced-motion rule; the first-run read, the write route and its input, the middleware line, and
+  the account button.
+- `scripts/teacher-attendance.test.cjs`: the "?" pin now expects the visible button (it pinned the hidden stub).
+- `scripts/teacher-helper-browser.cjs` (Chromium, run by hand; `source .local/pa-env.sh`, a Firebase-mode build for the fonts; CSS from
+  `scripts/harness-css.cjs`): the real teacher frame, Home, a Group page, Take attendance and Settings > My account behind the real
+  middleware, synthetic loopback data. The first run on Home (welcome, every step, Done stores `done`, focus to the heading), the "?" tours
+  on a Group page and Take attendance (store nothing, focus back to the "?"), Skip, Escape and Not now, in English and Arabic × light and
+  dark × phone and desktop × Classic and New; then the Tab trap and the green dim, a failed write (no error, not again in the tab, a new
+  tab asks again), the account button in both languages on phone and desktop with its two errors, reduced motion (fades only) and normal
+  motion (glide and rise), and no "?" on a page without a tour. Each step checks the words, Step N of M, the spotlight on the target, the
+  target on screen, focus in the box, the page inert, Arabic button order, 48 px buttons, and that the box never covers the target (a
+  target taller than the screen keeps its top in view). 73 steps. Screenshots: `docs/design/screenshots/helper/`.
