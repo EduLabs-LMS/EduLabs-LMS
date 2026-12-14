@@ -36,6 +36,9 @@ test('migration: the read is a stable private definer with the empty search path
   assert.match(read_, /not private\.can_manage_group\(p_group\) then raise exception 'Group unavailable' using errcode='42501'/, 'the same check transfer makes');
   assert.match(read_, /raise exception 'Membership changed' using errcode='PT409'/, 'a student who is not in the Group: transfer\'s own answer');
   assert.match(read_, /private\.can_manage_group\(x\.id\)/, 'only Groups the caller manages are listed');
+  assert.match(read_, /'examOpen',x\.exam_open,/, 'each target says whether one of its exam windows is open now (the dialog warns)');
+  assert.match(read_, /'sourceOpen',x\.source_open,'tryInProgress',x\.in_progress/, 'the exams the dialog warns about');
+  assert.match(read_, /e\.status='published' and e\.kind='online' and e\.timing='per_group'/, 'per-Group online exams only: a same-time exam does not change with a move');
   assert.doesNotMatch(read_, /\b(insert|update|delete)\s|materialize_group|for update/i, 'reads only, locks nothing');
   assert.match(code, /alter function private\.group_move_targets\(uuid,uuid\) owner to postgres;/);
   assert.match(code, /revoke all on function private\.group_move_targets\(uuid,uuid\) from public,anon;\ngrant execute on function private\.group_move_targets\(uuid,uuid\) to authenticated;/);

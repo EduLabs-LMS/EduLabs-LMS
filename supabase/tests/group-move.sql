@@ -156,6 +156,12 @@ select pg_temp.ok((select array_agg((x->>'id')::uuid order by ord) from jsonb_ar
 select pg_temp.ok((select x->>'canMove'='true' and x->>'reason' is null and (x->>'members')::int=0 and (x->>'capacity')::int=3 and x->>'mode'='online'
   and (x->>'nextSessionAt')::timestamptz=(select starts_at from public.group_sessions where id=pg_temp.key('dst_now')) and x->>'catchingUp'='false'
  from pg_temp.row_of(current_setting('gm.t')::jsonb,'dst') x),'Target: can move, 0 of 3, its next Session is the one in progress');
+-- The exam warning (owner, 2026-12-13): Source's quiz window is open and a's try is in progress; no target's window is open.
+select pg_temp.ok(current_setting('gm.t')::jsonb->'exams'=jsonb_build_array(jsonb_build_object('id',pg_temp.key('exam'),'title','Synthetic quiz','sourceOpen',true,'tryInProgress',true)),
+ 'the read lists the exam to warn about: open in Source, a''s try in progress');
+select pg_temp.ok((select bool_and(not (x->>'examOpen')::boolean) from jsonb_array_elements(current_setting('gm.t')::jsonb->'rows') x),'no target''s exam window is open now (Target''s opens in five days)');
+select pg_temp.ok(jsonb_array_length(pg_temp.targets('owner','src','c')->'exams')=1 and (pg_temp.targets('owner','src','c')->'exams'->0->>'tryInProgress')::boolean=false,
+ 'for c (no try) the same open window is listed, with no try in progress');
 select pg_temp.ok((select x->>'canMove'='false' and x->>'reason'='full' and (x->>'members')::int=1 and x->>'location'='Room 2' from pg_temp.row_of(current_setting('gm.t')::jsonb,'full') x),'Full: cannot move, reason full, 1 of 1');
 select pg_temp.ok((select x->>'canMove'='false' and x->>'reason'='archived' and x->>'catchingUp'='false' from pg_temp.row_of(current_setting('gm.t')::jsonb,'arch') x),'Archived: cannot move, reason archived');
 select pg_temp.ok((select (x->>'nextSessionAt')::timestamptz=(select starts_at from public.group_sessions where id=pg_temp.key('lnk_next')) and x->>'canMove'='true' from pg_temp.row_of(current_setting('gm.t')::jsonb,'lnk') x),
@@ -262,6 +268,8 @@ select public.exam_work(pg_temp.key('exam'),'save',(pg_temp.try_of()).revision,p
 select public.exam_work(pg_temp.key('exam'),'submit',(pg_temp.try_of()).revision,jsonb_build_object('attemptId',(pg_temp.try_of()).id));
 reset role;
 select pg_temp.ok((select status='submitted' from private.exam_attempts where exam_id=pg_temp.key('exam') and user_id=pg_temp.uid('a')),'exam: after the move a still saves and hands in the try (nothing is lost)');
+select pg_temp.ok(pg_temp.targets('owner','dst')->'exams'='[]'::jsonb and (pg_temp.row_of(pg_temp.targets('owner','dst'),'src')->>'examOpen')::boolean,
+ 'from Target: nothing to warn about for a (Target''s window not open, the try handed in); Source''s row says its window is open');
 -- Homework is per course run: the student's homework access never reads Groups.
 select pg_temp.ok(pg_get_functiondef('private.homework_enrolled(uuid)'::regprocedure) !~ 'group_memberships','homework: decided by the course run, not the Group (unchanged by a move)');
 -- Reports: the student report names Target; this month both Groups' reports list a, Source with a's Present.

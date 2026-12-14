@@ -11,7 +11,9 @@
 --    capacity against), the next Session's start (the next materialized, not cancelled Session that has not ended; catchingUp when an active
 --    weekly time is not materialized up to today), and canMove with its reason: 'archived' (transfer refuses it: target_unavailable) or 'full'
 --    (capacity reached: full). It also says whether the student still has access (an active, current enrollment and an active profile: the check
---    transfer makes, no_access) and the source Group's version (transfer needs it). It writes nothing: Sessions are not materialized here.
+--    transfer makes, no_access) and the source Group's version (transfer needs it). For the move dialog's exam warning (owner, 2026-12-13) each
+--    row says whether a per-Group exam window of that Group is open now (examOpen), and 'exams' lists the published per-Group exams whose
+--    window is open now in this Group or in which the student has a try in progress. It writes nothing: Sessions are not materialized here.
 --    Wrapped by public.group_move_targets (security invoker), EXECUTE to authenticated only, like the wrappers of 20261124120000.
 -- 2. Demo seed version 11 (module student_move, docs/ai/DEMO_DATA.md). demo_fill_core is the 20261213120000 body with one block added before the
 --    version is stored: Demo Student 14 was moved from Demo Group 1 to Demo Group 2 fourteen days before the Fill, recorded as a real move is
@@ -32,7 +34,7 @@ begin;
 -- ---------------------------------------------------------------------------------------------------------------------------------
 create or replace function private.group_move_targets(p_group uuid,p_user uuid) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
-declare u uuid := private.current_app_user_id(); g public.study_groups; res jsonb;
+declare u uuid := private.current_app_user_id(); g public.study_groups; res jsonb; exams jsonb;
 begin
  if u is null or not exists(select 1 from public.profiles p where p.id=u and p.status='active') then raise exception 'Sign in required' using errcode='42501'; end if;
  select * into g from public.study_groups where id=p_group;
@@ -42,23 +44,37 @@ begin
  with cand as materialized (
    select x.* from public.study_groups x where x.offering_id=g.offering_id and x.id<>g.id and private.can_manage_group(x.id)
    order by x.status='active' desc,lower(x.name),x.id limit 100),
+  open_w as materialized (
+   select w.group_id from private.exams e cross join lateral private.exam_windows(e.id) w
+   where e.offering_id=g.offering_id and e.status='published' and e.kind='online' and e.timing='per_group'
+    and w.opens_at<=clock_timestamp() and w.closes_at>clock_timestamp()),
   counted as (
    select c.*,(select count(*) from public.group_memberships m where m.group_id=c.id and m.ends_at is null)::integer members,
     (select s.starts_at from public.group_sessions s where s.group_id=c.id and not s.cancelled and s.ends_at>clock_timestamp() order by s.starts_at,s.id limit 1) next_at,
-    exists(select 1 from public.group_schedules r where r.group_id=c.id and r.active and r.materialized_through<(clock_timestamp() at time zone c.timezone)::date) catching
+    exists(select 1 from public.group_schedules r where r.group_id=c.id and r.active and r.materialized_through<(clock_timestamp() at time zone c.timezone)::date) catching,
+    exists(select 1 from open_w o where o.group_id=c.id) exam_open
    from cand c)
  select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'name',x.name,'mode',x.mode,'location',x.location,'status',x.status,'capacity',x.capacity,
    'members',x.members,'nextSessionAt',x.next_at,'catchingUp',x.catching and x.status='active',
+   'examOpen',x.exam_open,
    'canMove',x.status='active' and (x.capacity is null or x.members<x.capacity),
    'reason',case when x.status<>'active' then 'archived' when x.capacity is not null and x.members>=x.capacity then 'full' end)
    order by x.status='active' desc,lower(x.name),x.id),'[]'::jsonb) into res
  from counted x;
+ -- Exams the move dialog warns about (owner, 2026-12-13): published per-Group exams of this run whose window is open now in this Group,
+ -- or in which the student has a try in progress (it keeps its own deadline; a student who has not started takes the new Group's window).
+ select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'title',x.title,'sourceOpen',x.source_open,'tryInProgress',x.in_progress) order by x.title,x.id),'[]'::jsonb) into exams
+ from (select e.id,e.title,
+   exists(select 1 from private.exam_windows(e.id) w where w.group_id=g.id and w.opens_at<=clock_timestamp() and w.closes_at>clock_timestamp()) source_open,
+   exists(select 1 from private.exam_attempts a where a.exam_id=e.id and a.user_id=p_user and a.status='in_progress') in_progress
+  from private.exams e where e.offering_id=g.offering_id and e.status='published' and e.kind='online' and e.timing='per_group' order by e.title,e.id limit 50) x
+ where x.source_open or x.in_progress;
  return jsonb_build_object('group',jsonb_build_object('id',g.id,'version',g.version,'status',g.status),
   'student',(select jsonb_build_object('userId',p.id,'name',p.display_name,'access',
     exists(select 1 from public.enrollments e where e.offering_id=g.offering_id and e.user_id=p.id and e.status='active'
      and (e.expires_at is null or e.expires_at>clock_timestamp()) and (e.enrolled_at is null or e.enrolled_at<=clock_timestamp())) and p.status='active')
    from public.profiles p where p.id=p_user),
-  'rows',res,'serverNow',clock_timestamp());
+  'rows',res,'exams',exams,'serverNow',clock_timestamp());
 end $$;
 alter function private.group_move_targets(uuid,uuid) owner to postgres;
 revoke all on function private.group_move_targets(uuid,uuid) from public,anon;
