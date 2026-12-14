@@ -618,6 +618,54 @@ begin
  return private.homework_submission_json(s.id);
 end $function$;
 
+-- ---------------------------------------------------------------------------------------
+-- A5-07: when a corrected version of a homework is published, a student who has not started sees only the newest version, and cannot start an old one. A student with work on an
+--   old version (any submission, draft or handed in) keeps that version: reading it, saving, handing in and retrying are unchanged. The refusal to start an old version comes
+--   through private.homework_enrolled (42501 'Active enrollment required', which the route already answers as "unavailable"). A version is old when a LATER version of the same
+--   family is published; unpublishing the newer version opens the old one again. Teachers and assistants see every version, as before.
+--   private.caller_visible_homework and private.homework_enrolled start from their latest definitions (20261128120000_my_scope_groups_work); neither carries lock_timeout.
+-- ---------------------------------------------------------------------------------------
+create or replace function private.caller_visible_homework()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER ROWS 50
+ SET search_path TO ''
+AS $function$
+ with me as materialized (select private.current_app_user_id() id)
+ select a.id from public.homework_assignments a where a.course_id in (select private.caller_editable_courses())
+ union
+ select a.id from public.homework_assignments a where a.offering_id in (select private.my_supported_offerings())
+ union
+ select a.id from public.homework_assignments a join public.course_offerings o on o.id=a.offering_id join public.courses c on c.id=a.course_id
+  join public.lessons l on l.id=a.lesson_id left join public.lesson_segments s on s.id=a.segment_id
+ where a.status='published' and o.status='active' and c.status='published' and l.status='published' and (a.segment_id is null or s.status='published')
+  and a.offering_id in (select private.caller_enrolled_offerings())
+  and (not exists(select 1 from public.homework_assignments n where n.family_id=a.family_id and n.version>a.version and n.status='published')
+   or exists(select 1 from public.homework_submissions hs where hs.assignment_id=a.id and hs.user_id=(select id from me)))
+  and exists(select 1 from public.enrollments e where e.offering_id=a.offering_id and e.user_id=(select id from me) and e.status='active'
+   and (e.enrolled_at is null or e.enrolled_at<=clock_timestamp()) and (e.expires_at is null or clock_timestamp()<e.expires_at))
+$function$;
+
+create or replace function private.homework_enrolled(p_assignment uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ with me as materialized (select private.current_app_user_id() id)
+ select exists(select 1 from public.homework_assignments a join public.course_offerings o on o.id=a.offering_id join public.courses c on c.id=a.course_id
+ join public.lessons l on l.id=a.lesson_id left join public.lesson_segments s on s.id=a.segment_id
+ where a.id=p_assignment and a.status='published' and o.status='active' and c.status='published' and l.status='published'
+ and (not exists(select 1 from public.homework_assignments n where n.family_id=a.family_id and n.version>a.version and n.status='published')
+  or exists(select 1 from public.homework_submissions hs where hs.assignment_id=a.id and hs.user_id=(select id from me)))
+ and (a.segment_id is null or s.status='published')
+ and exists(select 1 from public.enrollments e join public.course_offerings eo on eo.id=e.offering_id join public.courses ec on ec.id=eo.course_id
+  join public.organizations eg on eg.id=ec.organization_id
+  where e.offering_id=a.offering_id and e.user_id=(select id from me) and e.status='active' and (e.expires_at is null or e.expires_at>now())
+   and (e.enrolled_at is null or e.enrolled_at<=now()) and eo.status='active' and ec.status='published' and eg.status='active')
+ and exists(select 1 from public.enrollments e where e.offering_id=a.offering_id and e.user_id=(select id from me) and e.status='active' and (e.enrolled_at is null or e.enrolled_at<=clock_timestamp()) and (e.expires_at is null or clock_timestamp()<e.expires_at)))
+$function$;
+
 -- @@SECTIONS-END@@
 
 -- ---------------------------------------------------------------------------------------

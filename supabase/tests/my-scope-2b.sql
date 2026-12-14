@@ -90,6 +90,10 @@ AS $function$
  join public.lessons l on l.id=a.lesson_id left join public.lesson_segments s on s.id=a.segment_id
  where a.id=p_assignment and a.status='published' and o.status='active' and c.status='published' and l.status='published'
  and (a.segment_id is null or s.status='published') and private.is_enrolled(a.offering_id)
+ -- A5-07 (track H): a student who has not started sees only the newest published version of a homework. The rule is added to this old copy too, so that the comparison below still
+ -- proves what it was written for (the 2B rewrite changes no answer) and not the one answer A5-07 changes on purpose.
+ and (not exists(select 1 from public.homework_assignments n where n.family_id=a.family_id and n.version>a.version and n.status='published')
+  or exists(select 1 from public.homework_submissions hs where hs.assignment_id=a.id and hs.user_id=(select private.current_app_user_id())))
  and exists(select 1 from public.enrollments e where e.offering_id=a.offering_id and e.user_id=(select private.current_app_user_id()) and e.status='active' and (e.enrolled_at is null or e.enrolled_at<=clock_timestamp()) and (e.expires_at is null or clock_timestamp()<e.expires_at)))
 $function$;
 -- homework_visible is unchanged, but it calls the two rewritten helpers: its old meaning, with the old helpers.
