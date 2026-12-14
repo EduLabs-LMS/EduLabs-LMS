@@ -61,3 +61,4 @@ supabase/migrations/20261220120000_time_limits_fanout.sql -text
 supabase/migrations/20261221120000_enrollment_reports.sql -text
 supabase/migrations/20261222120000_worker_retention.sql -text
 supabase/migrations/20261223120000_support_push_email.sql -text
+supabase/migrations/20261224120000_single_fixes.sql -text
