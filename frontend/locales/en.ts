@@ -793,6 +793,7 @@ export const en = {
   "pa.err.invalid": "Some details are not valid. Check the form and try again.",
   "pa.err.duplicate": "Two entries share the same name. Rename one and try again.",
   "pa.err.pending_exists": "A pending invitation already exists for this email. Revoke or finish it first.",
+  "pa.err.expired_exists": "An invitation for this email expired without being accepted, and its teaching space is still there. Open that space and use \"Replace invitation\" instead of creating a second one.",
   "pa.err.not_found": "That portal or invitation was not found.",
   "pa.err.used": "The invitation was already used or has nothing left to change.",
   "pa.err.gone": "The invitation is no longer valid.",

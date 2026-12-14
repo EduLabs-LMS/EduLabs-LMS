@@ -22,12 +22,15 @@ export const hashInvitationSecret = (secret: string) => createHash('sha256').upd
 
 export function provisioningError(error: DbError) {
  const pending = /pending invitation/i.test(error.message ?? '');
+ const expired = /expired invitation/i.test(error.message ?? '');
  switch (error.code) {
   case '42501': return provisioningFailure('This action is not permitted.', 403, 'forbidden');
   case 'PT404': return provisioningFailure('That portal or invitation was not found.', 404, 'not_found');
   case 'PT409': return provisioningFailure('The invitation was already used or has nothing left to change.', 409, 'used');
   case 'PT410': return provisioningFailure('The invitation is no longer valid.', 410, 'gone');
-  case '23505': return provisioningFailure(pending ? 'A pending invitation already exists for this email.' : 'Two entries share the same name.', 409, pending ? 'pending_exists' : 'duplicate');
+  case '23505':
+   if (expired) return provisioningFailure('An invitation for this email expired without being accepted. Replace that invitation instead.', 409, 'expired_exists');
+   return provisioningFailure(pending ? 'A pending invitation already exists for this email.' : 'Two entries share the same name.', 409, pending ? 'pending_exists' : 'duplicate');
   case '22023': return provisioningFailure('Some details are not valid.', 400, 'invalid');
   default: return provisioningFailure('Provisioning is unavailable. Please retry.', 503, 'unavailable');
  }

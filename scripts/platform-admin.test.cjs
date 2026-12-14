@@ -212,7 +212,7 @@ test('service and HTTP code never log, so the secret cannot leak into logs', () 
 test('service: database failures become safe, localizable outcomes', async () => {
  for (const [errCode, message, status, reason] of [
   ['42501', 'Platform administration denied', 403, 'forbidden'], ['PT404', 'Portal not found', 404, 'not_found'], ['PT409', 'Invitation already used', 409, 'used'], ['PT410', 'Invitation expired', 410, 'gone'],
-  ['23505', 'A pending invitation already exists for this email', 409, 'pending_exists'], ['23505', 'Duplicate subject', 409, 'duplicate'], ['22023', 'Course title is invalid', 400, 'invalid'],
+  ['23505', 'A pending invitation already exists for this email', 409, 'pending_exists'], ['23505', 'An expired invitation already exists for this email. Reissue it instead.', 409, 'expired_exists'], ['23505', 'Duplicate subject', 409, 'duplicate'], ['22023', 'Course title is invalid', 400, 'invalid'],
   ['XX000', 'relation "private.teacher_invitations" does not exist', 503, 'unavailable'],
  ]) {
   const s = service(async () => ({ data: null, error: { code: errCode, message } }));
@@ -424,7 +424,7 @@ test('locales: every platform-admin string exists in English and Arabic and ever
  for (const key of used) assert.ok(key in messages.en, 'missing ' + key);
  const codes = ['email_required', 'email_invalid', 'name_required', 'name_long', 'board_long', 'duplicate', 'system_required', 'grade_required', 'subject_required', 'course_title', 'course_grade', 'course_subject', 'limit', 'unsafe', 'grade_duplicate', 'subject_duplicate'];
  for (const c of codes) assert.ok('pa.draft.' + c in messages.en, 'pa.draft.' + c);
- for (const reason of ['invalid', 'duplicate', 'pending_exists', 'not_found', 'used', 'gone', 'forbidden', 'unavailable']) assert.ok('pa.err.' + reason in messages.en, reason);
+ for (const reason of ['invalid', 'duplicate', 'pending_exists', 'expired_exists', 'not_found', 'used', 'gone', 'forbidden', 'unavailable']) assert.ok('pa.err.' + reason in messages.en, reason);
  assert.doesNotMatch(Object.entries(messages.en).filter(([k]) => k.startsWith('pa.')).map(([, v]) => v).join(' '), /organization|tenant|slug|stage|uuid|RLS|database/i, 'no internal terminology reaches the interface');
 });
 
