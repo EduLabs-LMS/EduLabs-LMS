@@ -1,3 +1,5 @@
+> **Historical (fix track 10): the legacy exam system it describes was removed by migration 20261217120000; see docs/ai/fixes/TRACK-10-legacy-exams.md.**
+
 # Exams database audit and plan (branch `claude/exams-db`, base `4404a68`)
 
 > **Step 2 (2026-11-13):** the owner answered the questions and the draft migration `20261114120000_exams.sql` was written (not

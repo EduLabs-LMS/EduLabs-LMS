@@ -602,3 +602,15 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   PostgreSQL 17 (the divisor check). `node --test scripts/report-reasons-div0.test.cjs` (in `npm test`): the body equals the
   `20261118120000` body except the divisor; the latest `report_reasons` divides by no bare column.
 - Run: `LMS_SQL_ONLY=report-reasons-div0,reports,reports-demo,reports-scope` on both runners (with and without `--postgres`).
+
+## The legacy exam system is removed (`claude/fix-10-legacy-exams`, migration draft `20261217120000_legacy_exams_drop.sql`)
+
+- Proof of the removal: `supabase/tests/legacy-exams-dropped.sql` (30 checks, registered before `group-move`; rolls back) and
+  `node --test scripts/legacy-exams-dropped.test.cjs` (9 tests, static, no git, in `npm test`). Details and every changed or deleted assertion:
+  `docs/ai/fixes/TRACK-10-legacy-exams.md`.
+- The runner counts `private.exam_attempts` (it counted `public.assessment_attempts`). The suites `exam-attempts-results`, `exam-authoring` and
+  `exam-completion`, and the unit tests `exam-runner.test.cjs` and `exam-security.test.cjs`, and the scripts `exam-concurrency.cjs` and `exam-deadline.cjs`
+  are deleted; the new exams are tested by `exams*`, `exam-*` races listed in `RACES`, and `scripts/exams-concurrency.cjs`.
+- Run: `LMS_SQL_ONLY=legacy-exams-dropped,authorization,hardening,direct-access-closed,exams,lessons,notifications-support,student-administration,teacher-websites,firebase-identity,demo-clear-robust,demo-students`.
+- `shared/contracts/database.types.ts` was edited by hand (CLI unavailable); `teacher-foundation.test.cjs` pins it by hash in `track10`.
+

@@ -836,3 +836,17 @@ devices and browsers, which a browser-only flag could not.
   added to `demo_seed_rows`. See DEMO_DATA.md.
 - **Applying it:** the owner's chat reviews the draft and applies it on dev through the Supabase connector, and adds it to the staging
   deploy tool's list. Until then the Home read fails closed (no walkthrough) and the account button reports that it could not start it.
+
+## The legacy exam system is removed (fix track 10, 2026-12-14; branch `claude/fix-10-legacy-exams`, migration draft `20261217120000_legacy_exams_drop.sql`)
+
+- **Decision (owner, 2026-11-16, order fixed 2026-11-17):** the new exams (`private.exams`, the `exam_*` functions) are the only exam system. The legacy one
+  (`assessments`, `offering_assessments`, questions, options, attempts, responses, the private keys, participations, outcomes and `exam_grade_changes`) is
+  deleted: code first, then one migration that drops ten tables and 77 functions without `CASCADE`, then tests, seed and docs.
+- **No data is migrated.** The dev counts were all 0 on 2026-11-17; the owner's chat counts again before the apply. A legacy exam can never be
+  rebuilt from the repository except from old migrations.
+- **`/api/secure-exams` stays a 410** in `middleware.ts` (the route file is gone). The empty `lms-submissions` bucket stays until the cleanup group;
+  nothing can write to it.
+- **Shared functions** that had a legacy branch (media upload and completion, the lesson media guards, the integrity trigger, the notification event and
+  link, `demo_clear_core`, `expired_media_uploads`) keep every other branch; the diff of each is in `docs/ai/fixes/TRACK-10-legacy-exams.md`.
+- The older step documents that describe the legacy exams (`EXAMS_DB_AUDIT.md`, `database-architecture.md`, the Part 6b report) are historical.
+

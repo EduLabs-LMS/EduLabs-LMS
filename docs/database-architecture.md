@@ -1,3 +1,5 @@
+> **Historical for the exam section (fix track 10): the legacy exam tables (`assessments` and the rest) were dropped by migration 20261217120000; see docs/ai/fixes/TRACK-10-legacy-exams.md.**
+
 # Supabase database architecture
 
 ## Current direction

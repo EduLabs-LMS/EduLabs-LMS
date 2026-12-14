@@ -1,3 +1,5 @@
+> **Done in branch `claude/fix-10-legacy-exams` (awaiting dev): this report is now historical; see docs/ai/fixes/TRACK-10-legacy-exams.md. The brief counted 76 legacy functions; the local database has 77.**
+
 # Part 6b: the legacy exam system (what still calls it, and how to remove it safely)
 
 Audit only. Branch `claude/backend-audit`, started at `3b30779f8558eb381458b35715480f170e7763ef` (2026-11-17). No code, migration, test or
