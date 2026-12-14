@@ -283,6 +283,9 @@ language sql stable security definer set search_path='' as $$
  group by f.offering_id,case when p_by_group then f.group_id end,f.user_id
 $$;
 
+-- Student move (owner, 2026-12-13; draft migration 20261214120000_student_move.sql): the two reference copies below get the same one condition
+-- the new report_group and report_groups get (a student moved out of a Group leaves its Needs attention), so the comparison still checks
+-- only the scope change.
 create or replace function private.report_groups_before(p_groups uuid[]) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=private.report_caller();b record;offs uuid[];n integer;res jsonb;
 begin
@@ -306,7 +309,7 @@ begin
    coalesce((select sum(s.att_present) from st s where s.group_id=gid),0)::integer present,coalesce((select sum(s.att_total) from st s where s.group_id=gid),0)::integer att_total,
    coalesce((select sum(s.hw_done) from st s where s.group_id=gid),0)::integer hw_done,coalesce((select sum(s.hw_given) from st s where s.group_id=gid),0)::integer hw_given,
    coalesce((select sum(s.ex_score) from st s where s.group_id=gid),0) ex_score,coalesce((select sum(s.ex_max) from st s where s.group_id=gid),0) ex_max,
-   (select count(*) from st s where s.group_id=gid and s.active and private.report_reason_count(s.att_total,s.att_present,s.hw_missing,s.ex_max,s.ex_score,s.ex_absent)>0)::integer attention
+   (select count(*) from st s where s.group_id=gid and s.active and not private.report_moved_out(gid,s.user_id) /* student move */ and private.report_reason_count(s.att_total,s.att_present,s.hw_missing,s.ex_max,s.ex_score,s.ex_absent)>0)::integer attention
   from (select distinct unnest(p_groups) gid) ids) x;
  return res;
 end $$;
@@ -324,7 +327,8 @@ begin
    union select m.user_id from public.group_memberships m join public.enrollments e on e.offering_id=m.offering_id and e.user_id=m.user_id and e.status='active'
     where m.group_id=p_group and m.starts_at<b.hi and (m.ends_at is null or m.ends_at>b.lo)),
   per as materialized (
-   select r.user_id,p.display_name,coalesce(s.active,exists(select 1 from public.enrollments e where e.offering_id=g.offering_id and e.user_id=r.user_id and e.status='active')) active,
+   select r.user_id,p.display_name,coalesce(s.active,exists(select 1 from public.enrollments e where e.offering_id=g.offering_id and e.user_id=r.user_id and e.status='active'))
+     and not private.report_moved_out(p_group,r.user_id) active, -- student move
     coalesce(s.att_total,0) att_total,coalesce(s.att_present,0) att_present,coalesce(s.hw_given,0) hw_given,coalesce(s.hw_done,0) hw_done,coalesce(s.hw_missing,0) hw_missing,
     coalesce(s.hw_score,0) hw_score,coalesce(s.hw_max,0) hw_max,coalesce(s.ex_count,0) ex_count,coalesce(s.ex_score,0) ex_score,coalesce(s.ex_max,0) ex_max,coalesce(s.ex_absent,0) ex_absent,
     coalesce(s.absent_titles,'{}') titles

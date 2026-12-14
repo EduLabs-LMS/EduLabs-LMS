@@ -43,6 +43,13 @@ create function pg_temp.answer_one() returns jsonb language sql security definer
  select jsonb_build_object('questionId',q.id,'optionIds',jsonb_build_array(o.id)) from private.exam_questions q join private.exam_options o on o.question_id=q.id
  where q.exam_id=pg_temp.key('exam') order by o.position desc limit 1$$;
 grant execute on function pg_temp.erev(),pg_temp.try_of(),pg_temp.answer_one() to authenticated;
+-- Who is in a Group report's Needs attention list and its Everyone list; the Groups list's Needs attention count.
+create function pg_temp.report_lists(grp text) returns text language plpgsql set search_path='' as $$declare r jsonb;n integer;begin
+ perform pg_temp.claim('owner'); set local role authenticated; r:=public.report_group(pg_temp.key(grp));
+ n:=(public.report_groups(array[pg_temp.key(grp)])->'groups'->0->>'attention')::integer; reset role;
+ return (select coalesce(string_agg(u.label,',' order by u.label),'') from jsonb_array_elements(r->'attention') x join pg_temp.gm_users u on u.id=(x->>'userId')::uuid)
+  ||' | '||(select coalesce(string_agg(u.label,',' order by u.label),'') from jsonb_array_elements(r->'everyone') x join pg_temp.gm_users u on u.id=(x->>'userId')::uuid)
+  ||' | '||(r->>'attentionTotal')||'/'||n;end$$;
 -- As someone, through the browser role: a command, the read, the student's own reads.
 create function pg_temp.move(who text,src text,dst text,v integer,why text default '') returns jsonb language plpgsql set search_path='' as $$declare r jsonb;begin
  perform pg_temp.claim(who); set local role authenticated;
@@ -109,6 +116,11 @@ select pg_temp.session('src_past','src',interval '-3 hours',60), pg_temp.session
 select private.snapshot_group_roster(pg_temp.key('src_past'));
 update public.session_attendance set status='attended' where session_id=pg_temp.key('src_past');
 update public.group_sessions set attendance_state='finalized' where id=pg_temp.key('src_past');
+-- Two earlier Sessions of Source, both finalized, a and c absent at both: two missed Sessions make each "needs attention" in Source's report.
+select pg_temp.session('src_miss1','src',interval '-2 days',60), pg_temp.session('src_miss2','src',interval '-1 day',60);
+select private.snapshot_group_roster(pg_temp.key(k)) from unnest(array['src_miss1','src_miss2']) k;
+update public.session_attendance set status='absent' where session_id in (pg_temp.key('src_miss1'),pg_temp.key('src_miss2')) and user_id in (pg_temp.uid('a'),pg_temp.uid('c'));
+update public.group_sessions set attendance_state='finalized' where id in (pg_temp.key('src_miss1'),pg_temp.key('src_miss2'));
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
 -- An exam with a window per Group: Source's is open now, Target's opens in five days. a starts a try before the move.
@@ -132,6 +144,8 @@ select pg_temp.ok((select a.status='in_progress' and a.window_group_id=pg_temp.k
 -- Take attendance was opened on Source's Session in progress before the move: its list of students is saved with a on it.
 set local role authenticated; select pg_temp.claim('owner'); select public.group_view(pg_temp.key('src'),pg_temp.key('src_now')::text); reset role;
 select pg_temp.ok(pg_temp.on_roster('src_now','a'),'before the move: a is on the saved list of Source''s Session in progress');
+
+select pg_temp.ok(pg_temp.report_lists('src')='a,c | d | 2/2','before the move: a and c need attention in Source (two missed Sessions each); the Groups list counts 2');
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
 -- 1. The read: where can a go?
@@ -261,6 +275,22 @@ select pg_temp.ok((select count(*)=1 from jsonb_array_elements((current_setting(
   where (x->>'userId')::uuid=pg_temp.uid('a') and (x->'attendance'->>'present')::int=1),'reports: Source''s month keeps a with the Present (history stays)');
 select pg_temp.ok((select count(*)=1 from jsonb_array_elements((current_setting('gm.rd')::jsonb->'everyone')||(current_setting('gm.rd')::jsonb->'attention')) x
   where (x->>'userId')::uuid=pg_temp.uid('a')),'reports: Target''s month lists a');
+-- Needs attention (owner, 2026-12-13): a moved out of Source, so a leaves Source's Needs attention list and its count but stays in its
+-- history (Everyone, with the Present and the two absences); c, still in Source, stays in the list. Target does not inherit Source's misses.
+select pg_temp.ok(pg_temp.report_lists('src')='c | a,d | 1/1','reports: a left Source''s Needs attention and the Groups list''s count, and stays in its Everyone list; c stays');
+select pg_temp.ok((select (x->'attendance'->>'present')::int=1 and (x->'attendance'->>'total')::int=3 from jsonb_array_elements(current_setting('gm.rs')::jsonb->'everyone') x where (x->>'userId')::uuid=pg_temp.uid('a')),
+ 'reports: Source''s history of a is whole (1 present of 3)');
+select pg_temp.ok(pg_temp.report_lists('dst')=' | a | 0/0','reports: in Target a needs no attention (Source''s misses stay with Source)');
+select pg_temp.ok((select not private.report_moved_out(pg_temp.key('src'),pg_temp.uid('c')) and private.report_moved_out(pg_temp.key('src'),pg_temp.uid('a'))
+  and not private.report_moved_out(pg_temp.key('dst'),pg_temp.uid('a'))),'moved out: a of Source only; c is still in Source');
+select pg_temp.ok(not has_function_privilege('authenticated','private.report_moved_out(uuid,uuid)','execute') and not has_function_privilege('anon','private.report_moved_out(uuid,uuid)','execute'),
+ 'no client may call report_moved_out');
+-- A student removed from Source with no other Group is not "moved out": the existing rule applies (c is removed, then c is still listed).
+set local role authenticated; select pg_temp.claim('owner');
+select public.group_command(pg_temp.key('src'),'remove',pg_temp.ver('src'),jsonb_build_object('userId',pg_temp.uid('c')));
+reset role;
+select pg_temp.ok(not private.report_moved_out(pg_temp.key('src'),pg_temp.uid('c')) and pg_temp.report_lists('src')='c | a,d | 1/1','a removed student (no other Group) keeps the rule as before');
+
 -- Notices: moving into an EduLabs class Group (no link) sent nothing. Moving into a Group with its own link and an online Session in the
 -- next 14 days sends that Group's joining details, as adding a student there does (the existing membership notice).
 select pg_temp.ok(pg_temp.notes('a')=current_setting('gm.notes')::int,'notices: the move into Target (an EduLabs class) sent nothing');

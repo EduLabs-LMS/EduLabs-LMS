@@ -21,6 +21,10 @@
 --    were the same hours) counts for Group 2. Student 14 is the one Group 1 student with no other try after that day. The version it stores,
 --    reports and audits is 11; platform_demo_status reports 11 as the latest. Clear is unchanged: it removes every membership and history row of
 --    the demo Groups, so it removes this move too.
+-- 3. Reports (owner decision 2026-12-13): a student moved out of a Group stays in that Group's history (its summary and "Everyone" for the
+--    month) but leaves its Needs attention list and the Groups list's Needs attention count. private.report_moved_out(group, student) says so
+--    (no open membership in the Group, an open one in another Group of the same run; no client may call it); private.report_group and
+--    private.report_groups are the 20261128130000_reports_scope.sql bodies with that one condition added in each.
 begin;
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
@@ -369,6 +373,94 @@ begin
  if private.current_app_user_id() is null or not private.is_platform_admin() then raise exception 'Platform administration denied' using errcode='42501'; end if;
  return coalesce((select jsonb_build_object('demo',true,'filled',d.filled_at is not null,'seedVersion',d.seed_version,'filledAt',d.filled_at,
    'latestSeedVersion',11) from private.demo_spaces d where d.organization_id=p_org),jsonb_build_object('demo',false,'filled',false,'latestSeedVersion',11));
+end $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------------------
+-- 3. Reports: a student moved out of a Group stays in its history but leaves its Needs attention list (owner, 2026-12-13).
+-- ---------------------------------------------------------------------------------------------------------------------------------
+-- private.report_moved_out(group, student): no open membership in this Group and an open one in another Group of the same course run. A
+-- student removed from every Group, or whose access ended, is not "moved out" and is treated as before. Called only by the two reads below;
+-- no client may call it.
+create or replace function private.report_moved_out(p_group uuid,p_user uuid) returns boolean
+language sql stable security definer set search_path='' as $$
+ select not exists(select 1 from public.group_memberships m where m.group_id=p_group and m.user_id=p_user and m.ends_at is null)
+  and exists(select 1 from public.group_memberships m join public.study_groups g on g.id=p_group
+   where m.offering_id=g.offering_id and m.user_id=p_user and m.group_id<>p_group and m.ends_at is null)
+$$;
+alter function private.report_moved_out(uuid,uuid) owner to postgres;
+revoke all on function private.report_moved_out(uuid,uuid) from public,anon,authenticated;
+
+-- report_group and report_groups: the 20261128130000_reports_scope.sql bodies byte for byte, one condition added in each (marked). The
+-- moved-out student still counts in the Group's summary and its "Everyone" list for the month; only its Needs attention list and the Groups
+-- list's Needs attention count leave them out. create or replace keeps the existing grants.
+create or replace function private.report_group(p_group uuid,p_month text default null) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=private.report_caller();g public.study_groups;b record;res jsonb;
+begin
+ select * into g from public.study_groups where id=p_group;
+ if g.id is null or not private.can_support_offering(g.offering_id) then raise exception 'Group unavailable' using errcode='42501'; end if;
+ select * into b from private.report_bounds(p_month);
+ with f as materialized (select * from private.report_facts(array[g.offering_id],b.lo,b.hi,array[p_group],null,false) where group_id=p_group),
+  st as materialized (select * from private.report_stats(array[g.offering_id],b.lo,b.hi,true,array[p_group],null,false) where group_id=p_group),
+  roster as materialized (
+   select s.user_id from st s
+   union select m.user_id from public.group_memberships m join public.enrollments e on e.offering_id=m.offering_id and e.user_id=m.user_id and e.status='active'
+    where m.group_id=p_group and m.starts_at<b.hi and (m.ends_at is null or m.ends_at>b.lo)),
+  per as materialized (
+   select r.user_id,p.display_name,coalesce(s.active,exists(select 1 from public.enrollments e where e.offering_id=g.offering_id and e.user_id=r.user_id and e.status='active'))
+     and not private.report_moved_out(p_group,r.user_id) active, -- student move: moved out of this Group, so not in its Needs attention
+    coalesce(s.att_total,0) att_total,coalesce(s.att_present,0) att_present,coalesce(s.hw_given,0) hw_given,coalesce(s.hw_done,0) hw_done,coalesce(s.hw_missing,0) hw_missing,
+    coalesce(s.hw_score,0) hw_score,coalesce(s.hw_max,0) hw_max,coalesce(s.ex_count,0) ex_count,coalesce(s.ex_score,0) ex_score,coalesce(s.ex_max,0) ex_max,coalesce(s.ex_absent,0) ex_absent,
+    coalesce(s.absent_titles,'{}') titles
+   from roster r join public.profiles p on p.id=r.user_id left join st s on s.user_id=r.user_id),
+  ranked as materialized (
+   select pr.*,private.report_reason_count(pr.att_total,pr.att_present,pr.hw_missing,pr.ex_max,pr.ex_score,pr.ex_absent) n,
+    coalesce(least(private.report_pct(pr.att_present,pr.att_total),private.report_pct(pr.ex_score,pr.ex_max),private.report_pct(pr.hw_done,pr.hw_given)),100) worst
+   from per pr),
+  one as (select jsonb_build_object('userId',r.user_id,'name',r.display_name,
+     'attendance',jsonb_build_object('pct',private.report_pct(r.att_present,r.att_total),'present',r.att_present,'total',r.att_total),
+     'homework',jsonb_build_object('done',r.hw_done,'given',r.hw_given,'missing',r.hw_missing),
+     'exams',jsonb_build_object('pct',private.report_pct(r.ex_score,r.ex_max),'count',r.ex_count,'absent',r.ex_absent),
+     'reasons',private.report_reasons(r.att_total,r.att_present,r.hw_missing,r.ex_max,r.ex_score,r.ex_absent,r.titles)) j,r.n,r.worst,r.display_name,r.user_id,r.active
+   from ranked r)
+ select jsonb_build_object('month',b.label,'timezone','Africa/Cairo','from',b.lo,'to',b.hi,'firstMonth',to_char(g.created_at at time zone 'Africa/Cairo','YYYY-MM'),
+   'group',jsonb_build_object('id',g.id,'name',g.name),
+   'summary',jsonb_build_object(
+    'attendance',jsonb_build_object('pct',private.report_pct((select coalesce(sum(att_present),0) from per),(select coalesce(sum(att_total),0) from per)),'sessions',(select count(distinct item_id) from f where kind='session')),
+    'homework',jsonb_build_object('pct',private.report_pct((select coalesce(sum(hw_done),0) from per),(select coalesce(sum(hw_given),0) from per)),'given',(select count(distinct item_id) from f where kind='homework' and state<>'open')),
+    'exams',jsonb_build_object('pct',private.report_pct((select coalesce(sum(ex_score),0) from per),(select coalesce(sum(ex_max),0) from per)),'count',(select count(distinct item_id) from f where kind='exam' and state<>'pending'))),
+   'attentionTotal',(select count(*) from one where active and n>0),
+   'attention',coalesce((select jsonb_agg(x.j order by x.n desc,x.worst,x.display_name,x.user_id) from (select * from one where active and n>0 order by n desc,worst,display_name,user_id limit 200) x),'[]'::jsonb),
+   'everyoneTotal',(select count(*) from one where not (active and n>0)),
+   'everyone',coalesce((select jsonb_agg(x.j order by x.display_name,x.user_id) from (select * from one where not (active and n>0) order by display_name,user_id limit 300) x),'[]'::jsonb)) into res;
+ return res;
+end $$;
+
+create or replace function private.report_groups(p_groups uuid[]) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=private.report_caller();b record;offs uuid[];n integer;res jsonb;
+begin
+ if p_groups is null or cardinality(p_groups) not between 1 and 100 then raise exception 'Send 1 to 100 Groups' using errcode='23514'; end if;
+ select count(*),array_agg(distinct g.offering_id) into n,offs from public.study_groups g where g.id=any(p_groups);
+ if n<>(select count(distinct x) from unnest(p_groups) x) or exists(select 1 from public.study_groups g where g.id=any(p_groups) and g.offering_id not in (select private.my_supported_offerings())) then
+  raise exception 'Groups unavailable' using errcode='42501'; end if;
+ select * into b from private.report_bounds(null);
+ with f as materialized (select * from private.report_facts(offs,b.lo,b.hi,p_groups,null,false) where group_id=any(p_groups)),
+  st as materialized (select * from private.report_stats(offs,b.lo,b.hi,true,p_groups,null,false) where group_id=any(p_groups))
+ select jsonb_build_object('month',b.label,'timezone','Africa/Cairo','from',b.lo,'to',b.hi,'groups',coalesce(jsonb_agg(jsonb_build_object(
+   'groupId',x.gid,'hasNumbers',x.sessions+x.hw+x.exams>0,
+   'attendance',jsonb_build_object('pct',private.report_pct(x.present,x.att_total),'present',x.present,'total',x.att_total),
+   'homework',jsonb_build_object('pct',private.report_pct(x.hw_done,x.hw_given),'done',x.hw_done,'given',x.hw_given),
+   'exams',jsonb_build_object('pct',private.report_pct(x.ex_score,x.ex_max),'count',x.exams),
+   'attention',x.attention) order by x.gid),'[]'::jsonb)) into res
+ from (select gid,
+   (select count(distinct f.item_id) from f where f.group_id=gid and f.kind='session') sessions,
+   (select count(distinct f.item_id) from f where f.group_id=gid and f.kind='homework' and f.state<>'open') hw,
+   (select count(distinct f.item_id) from f where f.group_id=gid and f.kind='exam' and f.state<>'pending') exams,
+   coalesce((select sum(s.att_present) from st s where s.group_id=gid),0)::integer present,coalesce((select sum(s.att_total) from st s where s.group_id=gid),0)::integer att_total,
+   coalesce((select sum(s.hw_done) from st s where s.group_id=gid),0)::integer hw_done,coalesce((select sum(s.hw_given) from st s where s.group_id=gid),0)::integer hw_given,
+   coalesce((select sum(s.ex_score) from st s where s.group_id=gid),0) ex_score,coalesce((select sum(s.ex_max) from st s where s.group_id=gid),0) ex_max,
+   (select count(*) from st s where s.group_id=gid and s.active and not private.report_moved_out(gid,s.user_id) /* student move */ and private.report_reason_count(s.att_total,s.att_present,s.hw_missing,s.ex_max,s.ex_score,s.ex_absent)>0)::integer attention
+  from (select distinct unnest(p_groups) gid) ids) x;
+ return res;
 end $$;
 
 notify pgrst,'reload schema';

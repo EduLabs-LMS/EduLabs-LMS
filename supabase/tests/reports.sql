@@ -181,9 +181,9 @@ select pg_temp.ok(pg_temp.g('g1')->>'month'=to_char(pg_temp.lo() at time zone 'A
 select pg_temp.ok((pg_temp.g('g1')->'summary'->'attendance'->>'pct')='69' and (pg_temp.g('g1')->'summary'->'attendance'->>'sessions')='4','Group attendance 11 of 16 = 69% over 4 sessions (cancelled, unsaved and last month excluded)');
 select pg_temp.ok((pg_temp.g('g1')->'summary'->'homework'->>'pct')='53' and (pg_temp.g('g1')->'summary'->'homework'->>'given')='4','Group homework 8 of 15 = 53% over 4 given');
 select pg_temp.ok((pg_temp.g('g1')->'summary'->'exams'->>'pct')='66' and (pg_temp.g('g1')->'summary'->'exams'->>'count')='2','Group exams 66 of 100 = 66% over 2 exams (unreleased 5/40, Absent and the unmarked paper excluded)');
-select pg_temp.ok(pg_temp.g('g1')->>'attentionTotal'='3','three students of the Saturday group need attention');
-select pg_temp.ok((select array_agg(x->>'name') from jsonb_array_elements(pg_temp.g('g1')->'attention') x)=array['B Student','E Student','C Student'],'needs attention is worst first: most reasons, then lowest numbers');
-select pg_temp.ok((select array_agg(x->>'name') from jsonb_array_elements(pg_temp.g('g1')->'everyone') x)=array['A Student'],'everyone else is A (one missed session never flags)');
+select pg_temp.ok(pg_temp.g('g1')->>'attentionTotal'='2','two students of the Saturday group need attention (C moved to the Online group, so C left this list: owner, 2026-12-13)');
+select pg_temp.ok((select array_agg(x->>'name') from jsonb_array_elements(pg_temp.g('g1')->'attention') x)=array['B Student','E Student'],'needs attention is worst first: most reasons, then lowest numbers');
+select pg_temp.ok((select array_agg(x->>'name') from jsonb_array_elements(pg_temp.g('g1')->'everyone') x)=array['A Student','C Student'],'everyone else is A (one missed session never flags) and C, who moved out (the history stays)');
 select pg_temp.ok(pg_temp.row_of(pg_temp.g('g1'),'B Student')->'reasons'=jsonb_build_array(jsonb_build_object('code','missed_sessions','n',2),jsonb_build_object('code','homework_missing','n',3),
  jsonb_build_object('code','exam_absent','title','Chapter 1 exam'),jsonb_build_object('code','exam_absent','title','Quiz in class')),'B: missed 2 sessions, 3 homework missing, absent from both exams');
 select pg_temp.ok(pg_temp.row_of(pg_temp.g('g1'),'E Student')->'reasons'=jsonb_build_array(jsonb_build_object('code','missed_sessions','n',2),jsonb_build_object('code','homework_missing','n',3),jsonb_build_object('code','exam_absent','title','Quiz in class')),
@@ -199,7 +199,7 @@ select pg_temp.ok(pg_temp.g('g2')->>'attentionTotal'='1' and pg_temp.g('g2')->'a
 select pg_temp.ok(pg_temp.g('g2')->'attention'->0->'reasons'=jsonb_build_array(jsonb_build_object('code','missed_sessions','n',2),jsonb_build_object('code','exams_low','pct',25)),'C in the Online group: missed 2 sessions, Exams 25% (the new Group only counts what happened in it)');
 select pg_temp.ok((select array_agg(x->>'name') from jsonb_array_elements(pg_temp.g('g2')->'everyone') x)=array['F Student'],'F is everyone else in the Online group');
 -- The Groups list agrees with the Report tab, one call for the page
-select pg_temp.ok((select (x->'attendance'->>'pct')='69' and (x->'homework'->>'pct')='53' and (x->'exams'->>'pct')='66' and (x->>'attention')='3' and (x->>'hasNumbers')='true'
+select pg_temp.ok((select (x->'attendance'->>'pct')='69' and (x->'homework'->>'pct')='53' and (x->'exams'->>'pct')='66' and (x->>'attention')='2' and (x->>'hasNumbers')='true'
   from jsonb_array_elements(pg_temp.g('groups')->'groups') x where x->>'groupId'=pg_temp.key('g1')::text),'the Groups list line for the Saturday group is the Report tab''s numbers');
 select pg_temp.ok((select (x->>'attention')='1' from jsonb_array_elements(pg_temp.g('groups')->'groups') x where x->>'groupId'=pg_temp.key('g2')::text),'the Groups list pill for the Online group says 1');
 -- Needs attention across the run

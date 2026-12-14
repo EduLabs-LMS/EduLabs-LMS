@@ -22,9 +22,9 @@ test('migration: LF only, pinned as text, registered once, one transaction, no a
   assert.match(sql, /^-- [^\n]*DRAFT: not applied anywhere/m);
 });
 
-test('migration: only the read and the two demo functions change; group_command and its locking are untouched; no table', () => {
+test('migration: only the read, the two demo functions and the two Group reports change; group_command and its locking are untouched; no table', () => {
   const functions = [...code.matchAll(/create or replace function ([a-z_]+\.[a-z_]+)\(/g)].map(m => m[1]).sort();
-  assert.deepEqual(functions, ['private.demo_fill_core', 'private.group_move_targets', 'private.platform_demo_status', 'public.group_move_targets']);
+  assert.deepEqual(functions, ['private.demo_fill_core', 'private.group_move_targets', 'private.platform_demo_status', 'private.report_group', 'private.report_groups', 'private.report_moved_out', 'public.group_move_targets']);
   assert.doesNotMatch(code, /group_command/, 'the move is group_command\'s transfer as it is');
   assert.doesNotMatch(code, /create table|alter table|drop |create policy|create trigger/i);
 });
@@ -67,6 +67,22 @@ test('migration: platform_demo_status is the 20261213120000 body byte for byte w
   const after = body(sql, 'create or replace function private.platform_demo_status(');
   assert.equal((after.match(/'latestSeedVersion',11\)/g) || []).length, 2);
   assert.equal(after.split("'latestSeedVersion',11)").join("'latestSeedVersion',10)"), before);
+});
+
+// Owner decision 2026-12-13: a student moved out of a Group leaves its Needs attention list; its history stays.
+test('migration: report_group and report_groups are the 20261128130000 bodies byte for byte plus one moved-out condition each', () => {
+  const REPORTS = read('supabase/migrations/20261128130000_reports_scope.sql');
+  const g0 = body(REPORTS, 'create or replace function private.report_group('), g1 = body(sql, 'create or replace function private.report_group(');
+  const added = "\n     and not private.report_moved_out(p_group,r.user_id) active, -- student move: moved out of this Group, so not in its Needs attention";
+  assert.equal((g1.match(/report_moved_out/g) || []).length, 1); assert.equal(g1.replace(added, ' active,'), g0);
+  const s0 = body(REPORTS, 'create or replace function private.report_groups('), s1 = body(sql, 'create or replace function private.report_groups(');
+  assert.equal((s1.match(/report_moved_out/g) || []).length, 1); assert.equal(s1.replace(' and not private.report_moved_out(gid,s.user_id) /* student move */', ''), s0);
+  const moved = /create or replace function private\.report_moved_out\(p_group uuid,p_user uuid\) returns boolean\nlanguage sql stable security definer set search_path='' as \$\$([\s\S]*?)\$\$;/.exec(code);
+  assert.ok(moved, 'a stable private definer with the empty search path');
+  assert.match(moved[1], /not exists\(select 1 from public\.group_memberships m where m\.group_id=p_group and m\.user_id=p_user and m\.ends_at is null\)/, 'no open membership in this Group');
+  assert.match(moved[1], /m\.offering_id=g\.offering_id and m\.user_id=p_user and m\.group_id<>p_group and m\.ends_at is null/, 'an open one in another Group of the same run');
+  assert.match(code, /revoke all on function private\.report_moved_out\(uuid,uuid\) from public,anon,authenticated;/);
+  assert.doesNotMatch(code, /grant [^;]*report_moved_out/, 'no client may call it');
 });
 
 test('seed version 11 in the service constant and DEMO_DATA.md; the suite runs before live-class', () => {
