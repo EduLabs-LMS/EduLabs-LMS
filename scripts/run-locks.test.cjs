@@ -72,18 +72,18 @@ test('migration: the exam start waits for no session edit and the 100-Group stop
   assert.match(code, /limit 101 loop/); assert.match(code, /raise warning 'Exam %: only the first 100 active Groups of the run were prepared; the others were not', p_exam; exit;/);
 });
 
-test('no earlier migration is edited: the four applied or earlier migrations keep their hashes, and this one is the last in the registry', () => {
+test('no earlier migration is edited: the four applied or earlier migrations keep their hashes, and this one is registered', () => {
   const pinned = new Map(read('scripts/migrations.sha256').split('\n').filter(l => /^[0-9a-f]{64}  /.test(l)).map(l => l.split(/\s+/).reverse()));
   assert.equal(pinned.get('20261214120000_student_move.sql'), 'f9b7dc72d02c85add1008b5dcb45c076e92330944a357fb7b5d64be1d67be969');
   assert.equal(pinned.get('20261215120000_report_reasons_div0.sql'), '3010191d055846d2762f66f50c38b8f82b6b6f16f26eade7e47721ad74b8c43b');
   assert.equal(pinned.get('20261216120000_website_off.sql'), '94e5d77597df63f5c6ad1640506ca5536982b86a5b3e4fd69057298a9d8c06f0');
   assert.equal(pinned.get('20261217120000_legacy_exams_drop.sql'), '1ae42495ad20de3939a6891021814fddef908f3ce918c62cf458290c19eb8746');
-  assert.equal([...pinned.keys()].sort().at(-1), NAME);
+  assert.ok(pinned.has(NAME), 'this migration stays registered (part D2 adds the next one after it)');
 });
 
 test('the SQL runner registers the suite and the race, and group-move is not edited', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'group-move','lock-set-run','live-class'\]/);
+  assert.match(runner, /'group-move','lock-set-run','lock-set-content','live-class'\]/);
   assert.match(runner, /'run-locks-concurrency'/);
   assert.ok(fs.existsSync('supabase/tests/lock-set-run.sql') && fs.existsSync('scripts/run-locks-concurrency.cjs'));
 });
