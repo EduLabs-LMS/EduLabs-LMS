@@ -5,7 +5,7 @@ import { LIST_PAGES } from '@/shared/teacher-groups';
 import type { AdminOffering } from '@/shared/contracts/student-administration';
 import { swrDropPrefix } from '@/frontend/lib/swr-cache';
 
-const READS = new Set(['offerings', 'roster', 'requests']);
+const READS = new Set(['offerings', 'roster', 'student', 'requests']);
 
 /** The existing student-administration endpoint. `status` is null when no reply arrived: for a change the outcome is then unknown and the same request id is reused. */
 export async function adminCall<T>(action: string, data: object = {}, extra: { offeringId?: string | null; subjectId?: string | null; version?: number | null; requestId?: string } = {}): Promise<T> {

@@ -44,6 +44,8 @@ export type GroupsReport = ReportRange & { groups: GroupNumbers[] };
 
 export type StudentLine = {
   userId: string; name: string;
+  /** A8-05: a student who was removed or is suspended stays listed, with what they had until then. */
+  status?: 'active' | 'suspended' | 'removed';
   attendance: { pct: Pct; present: number; total: number };
   homework: { done: number; given: number; missing: number };
   exams: { pct: Pct; count: number; absent: number };
@@ -56,7 +58,9 @@ export type GroupReport = ReportRange & {
   attentionTotal: number; attention: StudentLine[]; everyoneTotal: number; everyone: StudentLine[];
 };
 
-export type AttentionRow = { userId: string; name: string; offeringId: string; courseTitle: string; group: { id: string; name: string } | null; reasons: Reason[] };
+/** A8-06: the missed sessions of the row, by the Group each belongs to (their sum is the "Missed N" in `reasons`). */
+export type MissedByGroup = { id: string; name: string; n: number };
+export type AttentionRow = { userId: string; name: string; offeringId: string; courseTitle: string; group: { id: string; name: string } | null; reasons: Reason[]; missedByGroup?: MissedByGroup[] };
 export type AttentionReport = ReportRange & { page: number; pageSize: number; total: number; rows: AttentionRow[] };
 
 export type SessionMark = { id: string; groupId: string | null; day: number; date: string; state: 'present' | 'absent' };
@@ -64,6 +68,7 @@ export type HomeworkLine = { id: string; title: string; groupId: string | null; 
 export type ExamLine = { id: string; title: string; groupId: string | null; state: 'marked' | 'waiting' | 'absent'; score: number | null; max: number | null; kind: 'online' | 'paper'; at: string };
 export type StudentReport = ReportRange & {
   firstMonth: string | null; groups: { id: string; name: string }[];
+  status?: 'active' | 'suspended' | 'removed';
   attendance: { pct: Pct; present: number; total: number };
   homework: { done: number; given: number; missing: number; avgPct: Pct };
   exams: { pct: Pct; count: number; absent: number };

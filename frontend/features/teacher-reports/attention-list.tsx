@@ -73,6 +73,7 @@ export function AttentionList({ attention, retry, loadMore }: { attention: Atten
             <span className="d-label"><bdi dir="auto">{r.name}</bdi></span>
             <span className="d-meta"><bdi dir="auto">{r.group ? r.group.name : ''}</bdi>{!r.group && <L id="rp.students.no_group" />} · <bdi dir="auto">{r.courseTitle}</bdi></span>
             <Reasons reasons={r.reasons} />
+            {r.missedByGroup && r.missedByGroup.length > 0 && <span className="d-meta" data-missed-by-group><L id="rp.missed_by_group" values={{ groups: r.missedByGroup.map(g => `${g.name}: ${g.n}`).join(', ') }} /></span>}
           </span>
         </Link></li>)}</ul>)}
     {attention.state === 'ready' && attention.more && <Button type="button" data-more-attention onClick={loadMore} disabled={attention.loadingMore}>{attention.loadingMore && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="rp.students.more" /></Button>}

@@ -15,7 +15,7 @@ import { useGroupsAttendance } from '@/frontend/features/teacher-groups/attendan
 import { GroupError } from '@/frontend/features/teacher-groups/parts';
 import type { MessageKey } from '@/frontend/locales/messages';
 import type { AttendanceTotal } from '@/shared/teacher-groups';
-import { MAX_ROSTER_PAGES, ROSTER_PAGE, STATUS_FILTERS, displayStatus, type StatusFilter } from '@/shared/teacher-students';
+import { STATUS_FILTERS, displayStatus, type StatusFilter } from '@/shared/teacher-students';
 import { useGroupMembers, useGroups, useOfferings, usePendingRequests, useRosterList, type Entry } from './data';
 import { StatusPill, StudentName, courseLabels } from './parts';
 import { StudentRowsSkeleton } from './skeletons';
@@ -66,7 +66,7 @@ export function TeacherStudentsView({ canInvite }: { canInvite: boolean }) {
   const courseCount = offeringRows?.length ?? 0;
   const counted = roster.phase === 'ready' && !filtered && offeringRows !== null && roster.shown.length > 0;
   const meta = counted
-    ? <><L id={roster.more || roster.capped ? 'ts.students.count_more' : 'tg.card.students'} values={{ count: new Set(roster.shown.map(e => e.row.user_id)).size }} /> · <L id={courseCount === 1 ? 'ts.students.course_one' : 'ts.students.courses_count'} values={{ count: courseCount }} /></>
+    ? <><L id={roster.more ? 'ts.students.count_more' : 'tg.card.students'} values={{ count: new Set(roster.shown.map(e => e.row.user_id)).size }} /> · <L id={courseCount === 1 ? 'ts.students.course_one' : 'ts.students.courses_count'} values={{ count: courseCount }} /></>
     : <L id="ts.students.intro" />;
 
   return <div data-teacher-students className="d-page">
@@ -110,7 +110,6 @@ export function TeacherStudentsView({ canInvite }: { canInvite: boolean }) {
             groupNames={members.index.get(e.row.user_id)?.map(g => g.name)} figures={attendance.of(e.row.user_id, members.index.get(e.row.user_id))}
             groupsState={groups.data.state === 'error' || members.failedOfferings.has(e.offering.id) ? 'error' : groups.data.state === 'ready' && !members.loading ? 'ready' : 'loading'} />)}</ul>
         </div>}
-        {roster.capped && <p data-truncated className="d-meta"><L id="ts.students.truncated" values={{ count: MAX_ROSTER_PAGES * ROSTER_PAGE }} /></p>}
         {roster.more && !waitingForSearch && <Button type="button" data-more-students onClick={roster.loadMore} disabled={roster.loadingMore}>{roster.loadingMore && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="ts.students.more" /></Button>}
       </>}
     </>}

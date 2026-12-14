@@ -11,23 +11,19 @@ import { GroupError, Loading, useCommand } from '@/frontend/features/teacher-gro
 import { StudentBodySkeleton } from './skeletons';
 import type { GroupPage } from '@/shared/contracts/groups';
 import type { AdminOffering } from '@/shared/contracts/student-administration';
-import { MAX_HISTORY_PAGES, MAX_ROSTER_PAGES, ROSTER_PAGE, attendanceCounts, attendanceEntries, courseName, displayStatus, type AttendanceEntry, type HistoryRow, type RosterRow } from '@/shared/teacher-students';
-import { adminCall, adminRead, asCallError, groupCall, limited, newRequestId } from './api';
+import { MAX_HISTORY_PAGES, ROSTER_PAGE, attendanceCounts, attendanceEntries, courseName, displayStatus, type AttendanceEntry, type HistoryRow, type RosterRow } from '@/shared/teacher-students';
+import { adminCall, asCallError, groupCall, limited, newRequestId } from './api';
 import { useGroupMembers, useGroups, useLoaded, useOfferings, type Loaded } from './data';
 import { StatusPill, StudentName, useDate } from './parts';
 import { StudentMarks } from '@/frontend/features/teacher-reports/student-marks';
 
 class NotFound extends Error {}
 
-/** The student's row in one course. Rosters are read by name, so the page reads pages until it finds this student. */
+/** The student's row in one course, read by id (A3-08): no paging through the roster, so a student far down a long list opens as fast as the first. */
 async function findRow(offeringId: string, studentId: string): Promise<RosterRow> {
-  for (let page = 0; page < MAX_ROSTER_PAGES; page++) {
-    const result = await adminRead<{ rows: RosterRow[] }>('roster', { page, search: '', filter: 'all' }, offeringId);
-    const row = result.rows.find(r => r.user_id === studentId);
-    if (row) return row;
-    if (result.rows.length < ROSTER_PAGE) break;
-  }
-  throw new NotFound();
+  const result = await limited(() => adminCall<{ row: RosterRow | null }>('student', {}, { offeringId, subjectId: studentId }));
+  if (!result.row) throw new NotFound();
+  return result.row;
 }
 
 export function StudentDetailView({ studentId, offeringId }: { studentId: string; offeringId: string | null }) {
@@ -68,14 +64,18 @@ function AccessChange({ row, offering, status, onChanged }: { row: RosterRow; of
   const suspending = status === 'active';
   const { busy, error, run } = useCommand(() => setAsking(false));
   const [attempt] = useState<{ id: string | null }>({ id: null });
+  // A3-04: reactivating does not touch the enrollment date; the answer says whether the student is back in their former Group.
+  const [back, setBack] = useState<{ status: 'returned' | 'none' | 'archived' | 'full'; groupName?: string } | null>(null);
   const confirm = () => void run(async () => {
     const requestId = attempt.id ??= newRequestId();
-    const result = await adminCall<{ status: string; version: number }>(suspending ? 'suspend' : 'reactivate', suspending ? {} : { expiresAt: null }, { offeringId: offering.id, subjectId: row.user_id, version: row.version, requestId });
+    const result = await adminCall<{ status: string; version: number; group?: { status: 'returned' | 'none' | 'archived' | 'full'; groupName?: string } }>(suspending ? 'suspend' : 'reactivate', suspending ? {} : { expiresAt: null }, { offeringId: offering.id, subjectId: row.user_id, version: row.version, requestId });
     attempt.id = null;
+    setBack(suspending ? null : result.group ?? null);
     onChanged({ status: result.status, version: result.version, expires_at: suspending ? row.expires_at : null });
   });
   return <section data-access-change data-tour="student-access" className="d-card d-card--pad d-stack">
     <h2 className="d-section"><L id="ts.student.status" /></h2>
+    {back && <p data-reactivate-group role="status" className="d-body"><L id={`ts.student.group_${back.status}`} values={{ group: back.groupName ?? '' }} /></p>}
     {!asking && <Button type="button" variant={suspending ? 'secondary' : 'primary'} data-ask-access onClick={() => setAsking(true)}><L id={suspending ? 'ts.student.suspend' : 'ts.student.reactivate'} /></Button>}
     {asking && <div data-access-confirm className="d-stack">
       <p className="d-body"><L id={suspending ? 'ts.student.suspend_confirm' : 'ts.student.reactivate_confirm'} values={{ name: row.display_name?.trim() || '', course: courseName(offering) }} /></p>

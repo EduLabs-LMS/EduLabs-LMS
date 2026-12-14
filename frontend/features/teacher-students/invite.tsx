@@ -11,7 +11,7 @@ import { GroupError, useCommand } from '@/frontend/features/teacher-groups/parts
 import { postJson } from '@/frontend/features/teacher-groups/api';
 import { failureKind, type CourseChoice } from '@/shared/teacher-groups';
 import { coursePagePath } from '@/shared/teacher-course-page';
-import { DEFAULT_LINK_DAYS, LINK_DAYS, activeLinks, joinPath, linkExpiry, tokenFromBytes, type LinkRow } from '@/shared/teacher-students';
+import { DEFAULT_LINK_DAYS, LINK_DAYS, activeLinks, joinPath, linkExpiry, type LinkRow } from '@/shared/teacher-students';
 import { adminCall, newRequestId } from './api';
 import { useLoaded } from './data';
 import { useDate } from './parts';
@@ -76,9 +76,9 @@ function InvitePanel({ courses, initialOffering }: { courses: CourseChoice[]; in
     void run(async () => {
       const offeringId = runId ?? (await postJson<{ offeringId: string }>('/api/study-groups/course-run', { courseId: choice.courseId })).offeringId;
       setRuns(r => ({ ...r, [choice.courseId]: offeringId }));
-      const token = tokenFromBytes(crypto.getRandomValues(new Uint8Array(32)));
       const expiresAt = linkExpiry(Date.now(), days);
-      await adminCall('link', { token, kind: 'request', recipientId: null, expiresAt, enrollmentExpiresAt: null }, { offeringId, requestId: newRequestId() });
+      // A3-10: the database makes the secret and returns it once; this page never makes one.
+      const { token } = await adminCall<{ id: string; token: string }>('link', { kind: 'request', recipientId: null, expiresAt, enrollmentExpiresAt: null }, { offeringId, requestId: newRequestId() });
       setMade({ url: `${window.location.origin}${joinPath(token)}`, expiresAt, course: choice.title });
       actionToast(t('ts.invite.ready'));
     });

@@ -4,8 +4,7 @@ import type { AdminOffering, StudentRow } from '@/shared/contracts/student-admin
 import type { GroupRow, StudyGroup } from '@/shared/contracts/groups';
 
 export const ROSTER_PAGE = 25;
-/** A student page and the Group index read at most this many pages of one course / one Group; past it the screen says so. */
-export const MAX_ROSTER_PAGES = 40;
+/** A3-08: a course's students are read by name, a page at a time, each page starting after the last row of the one before (keyset), so there is no cap on the number of students. */
 export const MAX_MEMBER_PAGES = 20;
 export const MAX_HISTORY_PAGES = 4;
 
@@ -33,8 +32,10 @@ export const courseName = (o: Pick<AdminOffering, 'course_title'>) => o.course_t
 export const manageable = (offerings: readonly AdminOffering[]) => offerings.filter(o => o.manage);
 
 // ---- One list over many courses: each course is read in name order a page at a time, and the lists are merged.
-export type Stream = { offering: AdminOffering; rows: RosterRow[]; page: number; done: boolean; failed: boolean; capped: boolean };
-export const newStream = (offering: AdminOffering): Stream => ({ offering, rows: [], page: 0, done: false, failed: false, capped: false });
+export type Stream = { offering: AdminOffering; rows: RosterRow[]; page: number; after: { name: string; id: string } | null; done: boolean; failed: boolean };
+export const newStream = (offering: AdminOffering): Stream => ({ offering, rows: [], page: 0, after: null, done: false, failed: false });
+/** The roster read for a stream's next page: page 0 and the last row read (afterName, afterId), so every page costs the same. */
+export const rosterRequest = (s: Stream, search: string, filter: StatusFilter) => ({ page: 0, search, filter: rosterFilter(filter), ...(s.after ? { afterName: s.after.name, afterId: s.after.id } : {}) });
 const key = (r: Pick<RosterRow, 'display_name' | 'id'>) => `${(r.display_name ?? '').toLocaleLowerCase()}\u0000${r.id}`;
 
 export type Step = { kind: 'need'; index: number } | { kind: 'row'; index: number } | { kind: 'end' };
@@ -53,15 +54,13 @@ export function nextStep(streams: readonly Stream[]): Step {
   return best < 0 ? { kind: 'end' } : { kind: 'row', index: best };
 }
 export const readPage = (s: Stream, rows: readonly RosterRow[]): Stream => {
-  const full = rows.length >= ROSTER_PAGE, atCap = s.page + 1 >= MAX_ROSTER_PAGES;
-  return { ...s, rows: [...s.rows, ...rows], page: s.page + 1, done: !full || atCap, capped: full && atCap, failed: false };
+  const last = rows[rows.length - 1];
+  return { ...s, rows: [...s.rows, ...rows], page: s.page + 1, after: last ? { name: last.display_name ?? '', id: last.id } : s.after, done: rows.length < ROSTER_PAGE, failed: false };
 };
 export const failStream = (s: Stream): Stream => ({ ...s, failed: true });
 export const retryStream = (s: Stream): Stream => ({ ...s, failed: false });
 export const takeRow = (streams: readonly Stream[], index: number): { streams: Stream[]; row: RosterRow } => ({ row: streams[index].rows[0], streams: streams.map((s, i) => i === index ? { ...s, rows: s.rows.slice(1) } : s) });
 export const hasMore = (streams: readonly Stream[]) => streams.some(s => !s.failed && (s.rows.length > 0 || !s.done));
-/** A course with more students than the screen reads says so rather than silently stopping. */
-export const truncated = (streams: readonly Stream[]) => streams.some(s => s.capped);
 
 // ---- Which Groups a student is in, from the Groups the teacher can see and those Groups' members.
 export type GroupRef = Pick<StudyGroup, 'id' | 'name' | 'offering_id' | 'status' | 'staff' | 'version'>;

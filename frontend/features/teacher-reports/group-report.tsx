@@ -64,7 +64,7 @@ function Rows({ lines, offeringId, attention = false }: { lines: StudentLine[]; 
     <Link href={studentHref(l.userId, offeringId)} data-report-student={l.userId} className="d-rp-row d-focus">
       <Avatar id={l.userId} name={l.name} />
       <span className="d-rp-row-body">
-        <span className="d-label"><bdi dir="auto">{l.name}</bdi></span>
+        <span className="d-label"><bdi dir="auto">{l.name}</bdi>{l.status && l.status !== 'active' && <> · <span data-enrollment-state={l.status}><L id={l.status === 'removed' ? 'rp.state.removed' : 'rp.state.suspended'} /></span></>}</span>
         {attention ? <Reasons reasons={l.reasons} />
           : <span className="d-meta"><L id="rp.everyone.row" values={{ attendance: pct(l.attendance.pct), done: number(l.homework.done), given: number(l.homework.given), exams: pct(l.exams.pct) }} /></span>}
       </span>

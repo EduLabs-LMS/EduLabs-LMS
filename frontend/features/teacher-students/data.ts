@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AdminOffering } from '@/shared/contracts/student-administration';
 import type { GroupPage, GroupRow, StudyGroup } from '@/shared/contracts/groups';
-import { MAX_MEMBER_PAGES, ROSTER_PAGE, failStream, hasMore, indexMembers, newStream, nextStep, readPage, retryStream, rosterFilter, takeRow, teacherGroups, truncated, type MemberIndex, type RequestRow, type RosterRow, type Stream, type StatusFilter } from '@/shared/teacher-students';
+import { MAX_MEMBER_PAGES, ROSTER_PAGE, failStream, hasMore, indexMembers, newStream, nextStep, readPage, retryStream, rosterRequest, takeRow, teacherGroups, type MemberIndex, type RequestRow, type RosterRow, type Stream, type StatusFilter } from '@/shared/teacher-students';
 import { swrDrop, swrOwner, swrPeek, swrStore, isRefusal } from '@/frontend/lib/swr-cache';
 import { useSwr } from '@/frontend/lib/use-swr';
 import { GroupCallError, adminCall, adminRead, asCallError, groupCall, limited, readGroups, readOfferings } from './api';
@@ -77,8 +77,8 @@ export function useGroupMembers(groups: readonly StudyGroup[] | null, offeringId
 }
 
 export type Entry = { row: RosterRow; offering: AdminOffering };
-type ListState = { phase: 'loading' | 'ready'; shown: Entry[]; more: boolean; loadingMore: boolean; failed: AdminOffering[]; capped: boolean; refreshing: boolean };
-type Seed = { shown: Entry[]; capped: boolean };
+type ListState = { phase: 'loading' | 'ready'; shown: Entry[]; more: boolean; loadingMore: boolean; failed: AdminOffering[]; refreshing: boolean };
+type Seed = { shown: Entry[] };
 /** `initial` blanks the list; `more` appends; `seeded` re-reads a list shown from a kept copy; `search` re-reads for a new search while the old rows stay on screen. */
 type Mode = 'initial' | 'more' | 'seeded' | 'search';
 const rosterKey = (chosen: readonly AdminOffering[], courseId: string, status: StatusFilter) => `students:roster:${courseId}:${status}:${chosen.map(o => o.id).join(',')}`;
@@ -88,7 +88,7 @@ const rosterKey = (chosen: readonly AdminOffering[], courseId: string, status: S
  * people in order and a course that fails is named instead of silently missing.
  */
 export function useRosterList(offerings: readonly AdminOffering[] | null, courseId: string, status: StatusFilter, query: string, revision: number) {
-  const [state, setState] = useState<ListState>({ phase: 'loading', shown: [], more: false, loadingMore: false, failed: [], capped: false, refreshing: false });
+  const [state, setState] = useState<ListState>({ phase: 'loading', shown: [], more: false, loadingMore: false, failed: [], refreshing: false });
   const run = useRef({ id: 0, streams: [] as Stream[], shown: [] as Entry[], key: '' });
   const last = useRef<{ offerings: unknown; courseId: string; status: string; revision: number; ready: boolean } | null>(null);
   const params = useRef({ status, query });
@@ -98,7 +98,7 @@ export function useRosterList(offerings: readonly AdminOffering[] | null, course
     const current = run.current;
     let refused = false;
     const startedAs = swrOwner();
-    if (mode === 'initial') setState(s => ({ ...s, phase: 'loading', shown: [], more: false, failed: [], capped: false, refreshing: false }));
+    if (mode === 'initial') setState(s => ({ ...s, phase: 'loading', shown: [], more: false, failed: [], refreshing: false }));
     else if (mode === 'more') setState(s => ({ ...s, loadingMore: true }));
     else setState(s => ({ ...s, refreshing: true }));
     let streams = current.streams;
@@ -109,7 +109,7 @@ export function useRosterList(offerings: readonly AdminOffering[] | null, course
       if (needs.length) {
         const results = await Promise.all(needs.map(async i => {
           const s = streams[i];
-          try { return readPage(s, (await adminRead<{ rows: RosterRow[] }>('roster', { page: s.page, search, filter: rosterFilter(filter) }, s.offering.id)).rows); } catch (e) { if (isRefusal((e as { status?: unknown }).status)) refused = true; return failStream(s); }
+          try { return readPage(s, (await adminRead<{ rows: RosterRow[] }>('roster', rosterRequest(s, search, filter), s.offering.id)).rows); } catch (e) { if (isRefusal((e as { status?: unknown }).status)) refused = true; return failStream(s); }
         }));
         if (run.current.id !== id) return;
         streams = streams.map((s, i) => { const k = needs.indexOf(i); return k >= 0 ? results[k] : s; });
@@ -128,8 +128,8 @@ export function useRosterList(offerings: readonly AdminOffering[] | null, course
     // A kept copy is not replaced by an answer that is only failures (unless the failure is a refusal): it was valid moments ago.
     if (mode === 'seeded' && streams.length > 0 && failed.length === streams.length && !refused) { setState(s => ({ ...s, refreshing: false })); return; }
     // Only a complete first page with no failure is kept, and only for the unfiltered list.
-    if ((mode === 'initial' || mode === 'seeded') && failed.length === 0 && !params.current.query && current.key) swrStore<Seed>(current.key, { shown, capped: truncated(streams) }, startedAs);
-    setState({ phase: 'ready', shown, more: hasMore(streams), loadingMore: false, failed: failed.map(s => s.offering), capped: truncated(streams), refreshing: false });
+    if ((mode === 'initial' || mode === 'seeded') && failed.length === 0 && !params.current.query && current.key) swrStore<Seed>(current.key, { shown }, startedAs);
+    setState({ phase: 'ready', shown, more: hasMore(streams), loadingMore: false, failed: failed.map(s => s.offering), refreshing: false });
   }, []);
 
   useEffect(() => {
@@ -143,7 +143,7 @@ export function useRosterList(offerings: readonly AdminOffering[] | null, course
     // Only the search text changed: the rows on screen stay (the screen narrows them by what was typed) until the answer for the new search is in.
     const searchOnly = before !== null && before.ready && before.offerings === offerings && before.courseId === courseId && before.status === status && before.revision === revision;
     last.current = { offerings, courseId, status, revision, ready: true };
-    if (hit) { setState({ phase: 'ready', shown: hit.shown, more: false, loadingMore: false, failed: [], capped: hit.capped, refreshing: true }); void fill(id, ROSTER_PAGE, 'seeded'); }
+    if (hit) { setState({ phase: 'ready', shown: hit.shown, more: false, loadingMore: false, failed: [], refreshing: true }); void fill(id, ROSTER_PAGE, 'seeded'); }
     else void fill(id, ROSTER_PAGE, searchOnly ? 'search' : 'initial');
     // the course filter, the status, the search and a reload each start the list again
   }, [offerings, courseId, status, query, revision, fill]);

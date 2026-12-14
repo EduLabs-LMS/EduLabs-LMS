@@ -22,7 +22,7 @@ export function StudentAccess({ token }: { token?: string }) {
   return <StudentAccessState key={token ?? 'requests'} token={token} />;
 }
 
-type Request = { id: string; status: string; reason: string; offering_name: string; organization_name: string };
+type Request = { id: string; status: string; offering_name: string; organization_name: string };
 const resultWords: Record<string, MessageKey> = { active: 'join.granted', rejected: 'join.rejected', approved: 'join.approved' };
 const statusTone: Record<string, Tone> = { pending: 'warning', approved: 'success', rejected: 'danger' };
 const PAGE = 25;
@@ -119,7 +119,12 @@ function Details({ details, settled, busy, action, onSubmit }: { details: Access
     </dl>
     {/* After an answer the result line above says what happened; the state line would only repeat it. */}
     {settled ? null : details.enrolled ? <p data-access-state="enrolled" className="d-body">{t('join.enrolled')}</p>
-      : !invite && details.requestStatus ? <p data-access-state={details.requestStatus} className="d-body">{t(details.requestStatus === 'approved' ? 'join.approved_closed' : details.requestStatus === 'rejected' ? 'join.rejected' : 'join.pending')}</p>
+      : !invite && details.requestStatus && details.requestStatus !== 'rejected' ? <p data-access-state={details.requestStatus} className="d-body">{t(details.requestStatus === 'approved' ? 'join.approved_closed' : 'join.pending')}</p>
+      // A3-03: a turned-down student can ask again with the same link; the teacher then decides again. The reason is not shown to the student (A3-11).
+      : !invite && details.requestStatus === 'rejected' ? <div data-access-state="rejected" className="d-stack-sm">
+        <p className="d-body">{t('join.rejected')}</p>
+        <Button ref={action} variant="primary" size="lg" block data-access-action="request-again" aria-busy={busy || undefined} disabled={busy} onClick={onSubmit}>{busy ? t('join.sending') : t('join.ask_again')}</Button>
+      </div>
       : <div className="d-stack-sm">
         <p className="d-auth-sub">{t(invite ? 'join.invite_hint' : 'join.request_hint')}</p>
         <Button ref={action} variant="primary" size="lg" block data-access-action={invite ? 'accept' : 'request'} aria-busy={busy || undefined} disabled={busy} onClick={onSubmit}>{busy ? t('join.sending') : t(invite ? 'join.accept' : 'join.request')}</Button>
@@ -139,7 +144,6 @@ function Requests({ profileId, requests }: { profileId: string; requests: Reques
       {requests.map(r => <li key={r.id} data-request={r.id} data-request-status={r.status} className="d-card d-card--pad d-stack-xs">
         <span className="d-label d-wrap"><bdi dir="auto">{r.organization_name}</bdi> · <bdi dir="auto">{r.offering_name}</bdi></span>
         <span><StatusPill tone={statusTone[r.status] ?? 'neutral'}>{statusTone[r.status] ? t(`access.status.${r.status}` as MessageKey) : r.status}</StatusPill></span>
-        {r.reason && <span className="d-meta d-wrap"><bdi dir="auto">{t('access.reason', { reason: r.reason })}</bdi></span>}
       </li>)}
     </ul> : <p className="d-meta">{t('access.none')}</p>}
   </div>;
