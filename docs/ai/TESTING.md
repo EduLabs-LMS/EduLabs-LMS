@@ -579,6 +579,19 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - Counts after the rebase: `npm run check` 981 tests, 981 pass, 0 fail, 0 skipped, lint 0 errors and 3 warnings; the staging-layout run
   (`git archive HEAD`, no `.git`, no git on PATH) has 0 failures.
 
+## Website, custom domains and the stage selector are off (`claude/fix-11-website-off`, draft migration `20261216120000_website_off.sql`)
+
+- A2b-10: `/t/...`, `/api/teacher/website` and `/api/student-academics` answer 404 in every mode (middleware and the route files);
+  the migration revokes ten functions and `USAGE` on `website_public` from the client roles. Details and the restore list:
+  `docs/ai/fixes/TRACK-11-website-off.md`.
+- `node --test scripts/website-off.test.cjs` (14 tests, in `npm test`). `supabase/tests/website-off.sql` (33 checks), registered before `group-move`;
+  passes on both runners.
+- **The suites that exercise the website, domain and stage-preference BODIES as `anon` or `authenticated` start with the migration header's restore
+  list** (`teacher-websites`, `website-domains`, `academic-programs-stages`, `platform-admin-provisioning`: inside their transaction;
+  `website-concurrency`, `domain-concurrency`, `academic-programs-concurrency`: in their throwaway clone). A new suite that calls one of the ten
+  functions as a client role must do the same; `website-off` proves the closed state.
+- Run: `LMS_SQL_ONLY=website-off,teacher-websites,website-domains,academic-programs-stages,platform-admin-provisioning` (the races follow their suites).
+
 ## Reports never divide by zero (`claude/fix-report-reasons-div0`, draft migration `20261215120000_report_reasons_div0.sql`)
 
 - PostgreSQL 18 (the in-memory runner, PGlite 0.5.8) plans a SQL function's body with its argument values as constants, so
