@@ -372,7 +372,18 @@ test('wiring: the existing sign-in flow returns to the invitation page and nowhe
  assert.match(form, /router\.replace\(destination\)/); assert.doesNotMatch(form, /teacher-invitation#|\.hash/, 'the form never handles the secret');
  const git = require('node:child_process');
  try { git.execFileSync('git', ['cat-file', '-e', 'fa67875fdab88f0fc640804e2f96b6aa7c44b0c1^{commit}'], { stdio: 'ignore' }); } catch { return; }
- assert.equal(git.execFileSync('git', ['diff', 'fa67875fdab88f0fc640804e2f96b6aa7c44b0c1', '--', 'shared/contracts/student-administration.ts'], { encoding: 'utf8' }), '');
+ // Track 07 (A3-10, A3-08, A3-09): the contract differs from the baseline by exactly these pairs (a link carries no secret from the client, the roster takes a keyset cursor, a student is read by id,
+ // the link answer type). Nothing the sign-in flow uses (safeStudentAuthDestination, the access details) changes.
+ const norm = t => t.replace(/\r\n/g, '\n'), pairs = [
+  ["['offerings','metrics','mine','inspect','roster','requests','links']", "['offerings','metrics','mine','inspect','roster','student','requests','links']"],
+  ["filter:z.enum(['all','active','suspended','expired','completed','cancelled','invited']).default('all')}),", "filter:z.enum(['all','active','suspended','expired','completed','cancelled','invited']).default('all'),afterName:z.string().max(400).optional(),afterId:uuid.optional()}),student:z.object({}),"],
+  ["link:z.object({token,kind:", "link:z.object({kind:"],
+  ["if(action==='link'&&", "if(action==='roster'&&((value.afterName===undefined)!==(value.afterId===undefined)||(value.afterId!==undefined&&value.page!==0)))throw Object.assign(Error('Send the last row of the page before as both afterName and afterId, with page 0'),{status:400});if(action==='link'&&"],
+  ["export type StudentRow={", "// A3-10: the secret of a link is made by the database and returned once ({id,token}); the client never sends one.\nexport type CreatedLink={id:string;token:string};\nexport type StudentRow={"],
+  ["eligible?:boolean};", "eligible?:boolean;enrolled_at?:string|null};"]];
+ let expected = norm(git.execFileSync('git', ['show', 'fa67875fdab88f0fc640804e2f96b6aa7c44b0c1:shared/contracts/student-administration.ts'], { encoding: 'utf8' }));
+ for (const [before, after] of pairs) { assert.equal(expected.split(before).length, 2, 'the baseline has ' + before.slice(0, 40) + ' once'); expected = expected.replace(before, () => after); }
+ assert.equal(norm(read('shared/contracts/student-administration.ts')), expected);
 });
 test('wiring: the invitation view puts the secret away from the URL, accepts only on an explicit click, and never resends after an unknown outcome', () => {
  const view = read('frontend/features/teacher-invitation/invitation-view.tsx');

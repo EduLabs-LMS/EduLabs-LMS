@@ -129,7 +129,7 @@ const keyOf = r => (r.display_name || '').toLowerCase() + '\u0000' + r.id;
 function administration(body) {
   const { action, offeringId, subjectId, version, requestId, data } = body, now = Date.now();
   const known = offerings().find(o => o.id === offeringId);
-  if (!/^(offerings|roster|requests|links|approve|reject|suspend|reactivate|link|revoke-link|inspect)$/.test(action)) throw new Fail(400);
+  if (!/^(offerings|roster|requests|links|approve|reject|suspend|reactivate|link|revoke-link|inspect|student)$/.test(action)) throw new Fail(400);
   if (action === 'inspect') { if (S.inspect !== 'ok') throw new Fail(S.inspect); return { name: 'Synthetic Maths', organization: 'Synthetic space', kind: 'request', expiresAt: iso(now + D), enrolled: false, requestStatus: null }; }
   if (action === 'offerings') { if (take('offerings')) throw new Fail(503); return { page: 0, rows: S.offeringsEmpty ? [] : offerings() }; }
   const writes = ['approve', 'reject', 'suspend', 'reactivate', 'link', 'revoke-link'];
@@ -147,8 +147,10 @@ function administration(body) {
     let rows = S.emptyRoster ? [] : S.data.roster[offeringId].filter(r => !q || (r.display_name || '').toLowerCase().includes(q));
     rows = rows.filter(r => filter === 'all' || (filter === 'active' ? r.status === 'active' && !(r.expires_at && Date.parse(r.expires_at) <= now) : filter === 'expired' ? r.expires_at && Date.parse(r.expires_at) <= now : r.status === filter));
     rows = [...rows].sort((a, b) => keyOf(a) < keyOf(b) ? -1 : 1);
+    if (data.afterId !== undefined) { const at = (data.afterName || '').toLowerCase() + '\u0000' + data.afterId; rows = rows.filter(r => keyOf(r) > at); return { manage: known.manage, page: 0, rows: rows.slice(0, PAGE) }; }
     return { manage: known.manage, page: data.page, rows: rows.slice(data.page * PAGE, data.page * PAGE + PAGE) };
   }
+  if (action === 'student') { const row = S.data.roster[offeringId].find(r => r.user_id === subjectId); return { manage: known.manage, row: row || null }; }
   if (action === 'requests') {
     if (take('requests:' + offeringId)) throw new Fail(503);
     return { manage: known.manage, page: 0, rows: S.data.requests[offeringId].filter(r => data.filter === 'all' || r.status === data.filter) };
@@ -170,12 +172,13 @@ function administration(body) {
     return done({ id: row.id, status: row.status, version: row.version });
   }
   if (action === 'link') {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(data.token)) throw new Fail(400);
+    if (data.token !== undefined) throw new Fail(400);
+    const made = String(S.tokens.length + 1).padStart(43, 'a');
     if (data.kind !== 'request' || data.recipientId !== null) throw new Fail(400);
     const days = (Date.parse(data.expiresAt) - now) / D; if (days > 30.01 || days < 0) throw new Fail(400);
-    S.tokens.push(data.token);
+    S.tokens.push(made);
     (S.data.links[offeringId] ||= []).unshift({ id: uuid(6100 + S.tokens.length), kind: 'request', expires_at: data.expiresAt, revoked_at: null, claimed_at: null });
-    return done({ id: uuid(6100 + S.tokens.length), expires_at: data.expiresAt });
+    return done({ id: uuid(6100 + S.tokens.length), token: made });
   }
   if (action === 'revoke-link') {
     const l = (S.data.links[offeringId] || []).find(x => x.id === data.linkId); if (!l) throw new Fail(409);
@@ -464,7 +467,7 @@ function groupsCommand(body) {
   await page.locator('[data-create-link]').click(); await page.locator('[data-made-link]').waitFor();
   const value = await page.locator('[data-join-link]').inputValue(); const m = new RegExp('^' + origin.replace(/[.]/g, '\\.') + '/join/([A-Za-z0-9_-]{43})$').exec(value); assert.ok(m, 'the final /join/<token> address: ' + value);
   const token = m[1];
-  const s = await posts(); assert.equal(s.tokens.length, 1); assert.equal(s.tokens[0], token); const sent = s.admin.find(a => a.action === 'link'); assert.equal(sent.data.token, token);
+  const s = await posts(); assert.equal(s.tokens.length, 1); assert.equal(s.tokens[0], token); const sent = s.admin.find(a => a.action === 'link'); assert.equal(sent.data.token, undefined, 'the page sends no secret (A3-10)');
   const days = (Date.parse(sent.data.expiresAt) - Date.now()) / 86400000; assert.ok(days > 6.9 && days <= 7.01, 'seven days: ' + days);
   assert.equal(sent.data.kind, 'request'); assert.equal(sent.data.recipientId, null); assert.equal(sent.offeringId, O.maths);
   assert.equal(s.posts.filter(p => p.action === 'course-run').length, 0, 'the course already has a run');

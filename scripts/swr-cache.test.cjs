@@ -148,7 +148,7 @@ test('changes drop the copies they make stale (Groups and student administration
   assert.match(groups, /finally \{ if \(action !== 'view'\) swrDropPrefix\('group'\); \}/);
   assert.match(groups, /finally \{ swrDropPrefix\('group'\); \}/);
   const students = fs.readFileSync('frontend/features/teacher-students/api.ts', 'utf8');
-  assert.match(students, /const READS = new Set\(\['offerings', 'roster', 'requests'\]\)/);
+  assert.match(students, /const READS = new Set\(\['offerings', 'roster', 'student', 'requests'\]\)/);
   assert.match(students, /if \(!READS\.has\(action\)\) \{ swrDropPrefix\('students'\); swrDropPrefix\('group'\); \}/);
 });
 

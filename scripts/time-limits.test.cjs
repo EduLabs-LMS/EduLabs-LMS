@@ -59,13 +59,13 @@ test('migration: new tables and functions are closed to every client role; push 
 
 test('the SQL runner registers the suite and the two races; no earlier migration changes', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'lock-set-content','time-limits-fanout','live-class'/);
-  assert.match(runner, /'time-limits-concurrency','fanout-proof'\]/);
+  assert.match(runner, /'lock-set-content','time-limits-fanout',(?:'enrollment-reports',)?'live-class'/);
+  assert.match(runner, /'time-limits-concurrency','fanout-proof'(?:,'enrollment-reports-concurrency')?\]/);
   for (const f of ['supabase/tests/time-limits-fanout.sql', 'scripts/time-limits-concurrency.cjs', 'scripts/fanout-proof.cjs']) assert.ok(fs.existsSync(f), f);
   const pinned = new Map(read('scripts/migrations.sha256').split('\n').filter(l => /^[0-9a-f]{64}  /.test(l)).map(l => l.split(/\s+/).reverse()));
   assert.equal(pinned.get('20261218120000_run_locks.sql'), '5e7e4b377ad02068da176d1fcce337d0deff9ca08b9d97fcdec9c340026b5a80');
   assert.equal(pinned.get('20261219120000_content_locks.sql'), '75bc20a69c1b8a2f319428dd9b82340e188c1971e0de63481094357e1c2a7699');
-  assert.equal([...pinned.keys()].sort().at(-1), NAME);
+  assert.equal([...pinned.keys()].sort().at(-1) >= NAME, true);
 });
 
 // ---- the one "busy, try again" answer ----

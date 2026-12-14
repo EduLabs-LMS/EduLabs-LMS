@@ -49,15 +49,18 @@ test('merge: rows come out in name order across courses, a course is read before
  const names = []; for (;;) { const st = model.nextStep(s2); if (st.kind !== 'row') break; const t = model.takeRow(s2, st.index); s2 = t.streams; names.push(t.row.display_name); }
  same(names.slice(0, 2), ['bob', 'Carl']);
 });
-test('merge: a full page continues, a short page ends, and the page cap is reported instead of silently stopping', () => {
+test('merge: a full page continues from the last row read (keyset), a short page ends, and there is no cap on the number of pages (A3-08)', () => {
  const full = Array.from({ length: model.ROSTER_PAGE }, (_, i) => row(i, 'N' + String(i).padStart(3, '0')));
  let s = model.readPage(model.newStream(offering('a')), full);
  assert.equal(s.done, false); assert.equal(model.hasMore([s]), true);
- s = model.readPage(s, full.slice(0, 3)); assert.equal(s.done, true); assert.equal(s.capped, false);
- let capped = { ...model.newStream(offering('a')), page: model.MAX_ROSTER_PAGES - 1 };
- capped = model.readPage(capped, full);
- assert.equal(capped.done, true); assert.equal(capped.capped, true); assert.equal(model.truncated([capped]), true);
- assert.equal(model.truncated([s]), false);
+ same(s.after, { name: 'N024', id: 'e' + (model.ROSTER_PAGE - 1) }, 'the next page starts after the last row read');
+ same(model.rosterRequest(s, 'q', 'active'), { page: 0, search: 'q', filter: 'active', afterName: 'N024', afterId: 'e' + (model.ROSTER_PAGE - 1) });
+ same(model.rosterRequest(model.newStream(offering('a')), '', 'all'), { page: 0, search: '', filter: 'all' }, 'the first page has no cursor');
+ s = model.readPage(s, full.slice(0, 3)); assert.equal(s.done, true);
+ // far past the old 40-page cap a full page still continues
+ let deep = { ...model.newStream(offering('a')), page: 500 };
+ deep = model.readPage(deep, full);
+ assert.equal(deep.done, false); assert.equal(model.hasMore([deep]), true); assert.equal(model.MAX_ROSTER_PAGES, undefined); assert.equal(model.truncated, undefined);
 });
 test('Groups beside a student: only current members, once per Group; approval offers only active Groups of that course that this teacher runs', () => {
  const groups = [{ id: 'g1', name: 'Mon', offering_id: 'o1', status: 'active', staff: true, version: 1 }, { id: 'g2', name: 'Tue', offering_id: 'o1', status: 'archived', staff: true, version: 1 },
@@ -89,7 +92,9 @@ test('join link: 32 random bytes become exactly the 43 characters the database a
  const expiresAt = model.linkExpiry(now, model.DEFAULT_LINK_DAYS);
  assert.equal(model.DEFAULT_LINK_DAYS, 7); assert.equal(expiresAt, '2026-11-11T00:00:00.000Z'); assert.ok(Math.max(...model.LINK_DAYS) <= 30);
  const token = model.tokenFromBytes(new Uint8Array(crypto.randomBytes(32)));
- assert.doesNotThrow(() => contract.studentAdminData('link', { token, kind: 'request', recipientId: null, expiresAt, enrollmentExpiresAt: null }));
+ // A3-10: the command carries no secret; the database makes it. A token in the command is refused.
+ assert.doesNotThrow(() => contract.studentAdminData('link', { kind: 'request', recipientId: null, expiresAt, enrollmentExpiresAt: null }));
+ assert.throws(() => contract.studentAdminData('link', { token, kind: 'request', recipientId: null, expiresAt, enrollmentExpiresAt: null }));
  assert.equal(model.joinPath(token), '/join/' + token); assert.equal(contract.safeStudentAuthDestination(model.joinPath(token)), model.joinPath(token));
 });
 test('join links: the list shows only request links that are neither revoked nor expired', () => {
@@ -133,7 +138,8 @@ test('the join link secret is made with crypto.getRandomValues, never logged, st
  const invite = src('invite.tsx');
  const invitePage = read('app/(dashboard)/(routes)/teacher/students/invite/page.tsx'), listPage = read('app/(dashboard)/(routes)/teacher/students/page.tsx');
  assert.match(invitePage, /uuid\.test\(invite\)/, 'the address only names a course run, checked'); assert.doesNotMatch(invitePage + invite, /searchParams[^\n]*token|location\.(search|href) *=|history\.(push|replace)State/, 'the link never reaches an address'); assert.match(listPage, /redirect\(`\/teacher\/students\/invite\?invite=/, 'the old address still leads there');
- assert.match(invite, /crypto\.getRandomValues\(new Uint8Array\(32\)\)/); assert.doesNotMatch(all, /Math\.random/);
+ // A3-10: the secret is made by the database and returned once; the page never makes one.
+ assert.doesNotMatch(invite, /getRandomValues|tokenFromBytes/); assert.match(invite, /const \{ token \} = await adminCall<\{ id: string; token: string \}>\('link'/); assert.doesNotMatch(all, /Math\.random/);
  assert.doesNotMatch(all, /console\.|localStorage|sessionStorage|indexedDB|document\.cookie|history\.(push|replace)State|router\.(push|replace)|window\.open|location\.(href|assign|replace)\s*=|wa\.me|whatsapp|mailto:|sms:/i);
  assert.doesNotMatch(all, /\?(token|t)=|[?&]token/, 'no token in a query string');
  assert.match(invite, /navigator\.share/); assert.match(invite, /navigator\.clipboard/);
@@ -205,7 +211,7 @@ test('invite: only published courses can be chosen, a draft is disabled with the
  assert.doesNotMatch(inv, /ts\.invite\.unpublished/);
  // the course-run route and the link call both come after that guard
  assert.ok(inv.indexOf('if (!choice || !choice.published) return;') < inv.indexOf("'/api/study-groups/course-run'"));
- assert.ok(inv.indexOf('if (!choice || !choice.published) return;') < inv.indexOf("adminCall('link'"));
+ assert.ok(inv.indexOf('if (!choice || !choice.published) return;') < inv.indexOf("('link'"));
  assert.equal(messages.en['ts.invite.draft_line'], 'Publish this course before inviting students.');
  for (const k of ['ts.invite.draft_option', 'ts.invite.draft_line', 'ts.invite.draft_link', 'ts.invite.none_published', 'join.link_failed']) assert.ok(messages.en[k] && messages.ar[k], k);
  assert.equal(messages.en['ts.invite.unpublished'], undefined);

@@ -138,7 +138,7 @@ const keyOf = r => (r.display_name || '').toLowerCase() + '\u0000' + r.id;
 function administration(body) {
   const { action, offeringId, subjectId, version, requestId, data } = body, now = Date.now();
   const known = offerings().find(o => o.id === offeringId);
-  if (!/^(offerings|roster|requests|links|approve|reject|suspend|reactivate|link|revoke-link|inspect)$/.test(action)) throw new Fail(400);
+  if (!/^(offerings|roster|requests|links|approve|reject|suspend|reactivate|link|revoke-link|inspect|student)$/.test(action)) throw new Fail(400);
   if (action === 'inspect') { if (S.inspect !== 'ok') throw new Fail(S.inspect); return { name: 'Synthetic Maths', organization: 'Synthetic space', kind: 'request', expiresAt: iso(now + D), enrolled: false, requestStatus: null }; }
   if (action === 'offerings') { if (take('offerings')) throw new Fail(503); return { page: 0, rows: S.offeringsEmpty ? [] : offerings() }; }
   const writes = ['approve', 'reject', 'suspend', 'reactivate', 'link', 'revoke-link'];
@@ -156,8 +156,10 @@ function administration(body) {
     let rows = S.emptyRoster ? [] : S.data.roster[offeringId].filter(r => !q || (r.display_name || '').toLowerCase().includes(q));
     rows = rows.filter(r => filter === 'all' || (filter === 'active' ? r.status === 'active' && !(r.expires_at && Date.parse(r.expires_at) <= now) : filter === 'expired' ? r.expires_at && Date.parse(r.expires_at) <= now : r.status === filter));
     rows = [...rows].sort((a, b) => keyOf(a) < keyOf(b) ? -1 : 1);
+    if (data.afterId !== undefined) { const at = (data.afterName || '').toLowerCase() + '\u0000' + data.afterId; rows = rows.filter(r => keyOf(r) > at); return { manage: known.manage, page: 0, rows: rows.slice(0, PAGE) }; }
     return { manage: known.manage, page: data.page, rows: rows.slice(data.page * PAGE, data.page * PAGE + PAGE) };
   }
+  if (action === 'student') { const row = S.data.roster[offeringId].find(r => r.user_id === subjectId); return { manage: known.manage, row: row || null }; }
   if (action === 'requests') {
     if (take('requests:' + offeringId)) throw new Fail(503);
     return { manage: known.manage, page: 0, rows: S.data.requests[offeringId].filter(r => data.filter === 'all' || r.status === data.filter) };
