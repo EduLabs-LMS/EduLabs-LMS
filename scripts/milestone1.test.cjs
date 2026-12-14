@@ -39,8 +39,3 @@ test('notification transport preserves authorization failures as errors instead 
  const {communicate}=load('frontend/lib/communications.ts',{}, {fetch:async()=>({ok:false,status:403,json:async()=>({error:'Permission denied'})})});
  await assert.rejects(communicate('notifications','list',{filter:'unread',page:0}),e=>e.status===403&&e.message==='Permission denied');
 });
-test('Firebase exam retry refreshes the current server route rather than linking to cached list',()=>{
- let refreshed=0;const {ExamsRetry}=load('frontend/features/exams/exams-retry.tsx',{
-  react:{useTransition:()=>[false,fn=>fn()]},'next/navigation':{useRouter:()=>({refresh:()=>{refreshed++}})},'@/frontend/components/ui/button':{Button:'button'},
- });const node=ExamsRetry();node.props.onClick();assert.equal(refreshed,1);assert.equal(node.props.children,'Try again');
-});

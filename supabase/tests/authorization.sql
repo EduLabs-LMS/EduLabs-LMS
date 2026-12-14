@@ -34,13 +34,9 @@ select pg_temp.assert_true((select count(*)=1 from public.lessons),'student cann
 select pg_temp.assert_true((select count(*)=1 from public.enrollments),'student cannot read peer enrollment');
 select pg_temp.assert_true((select count(*)=1 from public.profiles),'student cannot read peer profile/phone');
 select pg_temp.assert_true((select count(*)=0 from public.lesson_progress),'student cannot read peer progress');
-select pg_temp.expect_error('select count(*) from public.assessment_attempts','42501','legacy attempts are closed to clients');
-select pg_temp.expect_error('select count(*) from public.assessment_responses','42501','legacy responses are closed to clients');
-select pg_temp.expect_error('select count(*) from public.assessment_options','42501','legacy options are closed to clients');
-select pg_temp.expect_error('select is_correct from public.assessment_options','42501','student cannot select correctness');
-select pg_temp.expect_error('select * from public.assessment_options','42501','wildcard cannot expose answer keys');
-select pg_temp.expect_error('select * from private.assessment_answer_keys','42501','private grading data is inaccessible');
-select pg_temp.expect_error($sql$select public.get_assessment_answer_keys('70000000-0000-0000-0000-000000000001')$sql$,'42501','answer key RPC denies student');
+select pg_temp.expect_error('select count(*) from private.exam_attempts','42501','exam attempts are closed to clients');
+select pg_temp.expect_error('select * from private.exam_options','42501','student cannot select correctness (exam options and keys are private)');
+select pg_temp.expect_error('select * from private.exam_keys','42501','private grading data is inaccessible');
 select pg_temp.expect_error($sql$update public.profiles set status='active'$sql$,'42501','student cannot change account status');
 select pg_temp.expect_error($sql$insert into public.course_modules(course_id,title,position) values('30000000-0000-0000-0000-000000000001','attack',9)$sql$,'42501','student cannot insert teacher content');
 select pg_temp.expect_error($sql$update public.lessons set title='attack'$sql$,'42501','student cannot update teacher content');
@@ -48,14 +44,6 @@ select pg_temp.expect_error($sql$insert into public.enrollments(offering_id,user
 select pg_temp.expect_error($sql$insert into public.lesson_progress(offering_id,lesson_id,user_id) values('60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006')$sql$,'42501','student cannot write peer progress');
 select pg_temp.expect_error($sql$insert into public.lesson_progress(offering_id,lesson_id,user_id,status,started_at) values('60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','in_progress',now())$sql$,'42501','a direct progress insert is closed (progress is saved by save_segment_progress)');
 select pg_temp.expect_error($sql$update public.lesson_progress set status='completed',completed_at=now() where user_id=auth.uid()$sql$,'42501','a student cannot mark a lesson completed directly');
--- Track 1: every legacy exam RPC refuses a signed-in client, so nothing below can start, answer, grade or read a legacy attempt.
-select pg_temp.expect_error($sql$select public.start_assessment_attempt('a0000000-0000-0000-0000-000000000001')$sql$,'42501','legacy start is closed');
-select pg_temp.expect_error($sql$select public.save_assessment_response(gen_random_uuid(),gen_random_uuid(),'{}'::jsonb)$sql$,'42501','legacy answer save is closed');
-select pg_temp.expect_error($sql$select public.submit_assessment_attempt(gen_random_uuid())$sql$,'42501','legacy submit is closed');
-select pg_temp.expect_error($sql$select public.get_assessment_results(gen_random_uuid())$sql$,'42501','legacy results are closed');
-select pg_temp.expect_error($sql$select public.grade_assessment_response(gen_random_uuid(),2)$sql$,'42501','legacy grader is closed');
-select pg_temp.expect_error($sql$insert into public.assessment_attempts(offering_assessment_id,user_id,attempt_number) values('a0000000-0000-0000-0000-000000000001',auth.uid(),99)$sql$,'42501','legacy attempt insert is closed');
-select pg_temp.expect_error($sql$update public.assessment_attempts set score=999,status='graded'$sql$,'42501','legacy attempt update is closed');
 -- Managed provisioning: a student cannot bootstrap a tenant through either layer.
 select pg_temp.expect_error($sql$select public.create_organization('Temporary test tenant','temporary-rls-test')$sql$,'42501','student cannot create organization through public RPC');
 select pg_temp.expect_error($sql$select private.create_organization('Temporary test tenant','temporary-rls-test')$sql$,'42501','student cannot invoke private organization creator');
@@ -67,11 +55,6 @@ select pg_temp.assert_true((select count(*)=0 from public.enrollments where offe
 select pg_temp.assert_true((select count(*)=0 from public.profiles where id='10000000-0000-0000-0000-000000000007'),'teacher A cannot read tenant B student');
 select pg_temp.expect_error($sql$insert into public.course_modules(course_id,title,position) values('30000000-0000-0000-0000-000000000002','attack',8)$sql$,'42501','teacher A cannot write tenant B course');
 select pg_temp.expect_error($sql$update public.organization_memberships set status='suspended' where user_id=auth.uid()$sql$,'42501','a direct membership change is closed, even for the last owner (the last-owner trigger is tested in organization-owner-cascade)');
-select pg_temp.expect_error($sql$update public.assessment_questions set prompt='changed' where id='80000000-0000-0000-0000-000000000001'$sql$,'42501','attempted assessment questions freeze');
-select pg_temp.expect_error($sql$update public.assessment_options set is_correct=false where id='90000000-0000-0000-0000-000000000001'$sql$,'42501','attempted assessment answer keys freeze');
-select pg_temp.expect_error($sql$update public.assessments set instructions='changed' where id='70000000-0000-0000-0000-000000000001'$sql$,'42501','attempted assessment metadata freezes');
-select pg_temp.expect_error($sql$update public.offering_assessments set max_attempts=99 where id='a0000000-0000-0000-0000-000000000001'$sql$,'42501','attempted assessment delivery config freezes');
-select pg_temp.expect_error($sql$select public.clone_assessment('70000000-0000-0000-0000-000000000001')$sql$,'42501','legacy clone is closed');
 
 -- Assigned instructor also has an independent admin role in organization B.
 select set_config('request.jwt.claims','{"iss":"https://gmvouqgjbtbkbhrdruzu.supabase.co/auth/v1","aud":"authenticated","sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
@@ -79,8 +62,6 @@ select pg_temp.assert_true(private.has_org_role('20000000-0000-0000-0000-0000000
 select pg_temp.assert_true((select count(*)=3 from public.enrollments),'instructor and admin can see authorized rosters');
 select public.course_update('30000000-0000-0000-0000-000000000002',(select updated_at from public.courses where id='30000000-0000-0000-0000-000000000002'),'{"title":"Admin updated title"}');
 select pg_temp.assert_true((select title='Admin updated title' from public.courses where id='30000000-0000-0000-0000-000000000002'),'tenant admin can manage course');
-select pg_temp.expect_error($sql$select public.get_assessment_answer_keys('70000000-0000-0000-0000-000000000001')$sql$,'42501','legacy grading keys are closed, even for an assigned instructor');
-select pg_temp.expect_error($sql$select public.finalize_assessment_grade(gen_random_uuid())$sql$,'42501','legacy grade finalization is closed');
 
 select set_config('request.jwt.claims','{"iss":"https://gmvouqgjbtbkbhrdruzu.supabase.co/auth/v1","aud":"authenticated","sub":"10000000-0000-0000-0000-000000000004","role":"authenticated"}',true);
 select pg_temp.assert_true(private.can_edit_course('30000000-0000-0000-0000-000000000001'),'assigned editor can author course');
@@ -88,7 +69,6 @@ select pg_temp.assert_true(private.can_support_offering('60000000-0000-0000-0000
 select pg_temp.assert_true(not private.can_manage_offering('60000000-0000-0000-0000-000000000001'),'teaching assistant cannot manage offering/enrollment');
 
 select set_config('request.jwt.claims','{"iss":"https://gmvouqgjbtbkbhrdruzu.supabase.co/auth/v1","aud":"authenticated","sub":"10000000-0000-0000-0000-000000000005","role":"authenticated"}',true);
-select pg_temp.expect_error('select awarded_points,feedback from public.assessment_responses','42501','direct grade fields require results RPC');
 
 -- Submission uploads require tenant/owner/enrollment-bound metadata.
 select pg_temp.expect_error($sql$insert into public.media_assets(id,organization_id,uploaded_by,offering_id,kind,mime_type,original_filename,bucket,object_path)
@@ -110,7 +90,6 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"iss":"https://gmvouqgjbtbkbhrdruzu.supabase.co/auth/v1","aud":"authenticated","sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
 select pg_temp.assert_true((select count(*)=0 from public.courses where organization_id='20000000-0000-0000-0000-000000000001'),'suspended staff membership revokes assigned course access');
 select pg_temp.assert_true(private.has_org_role('20000000-0000-0000-0000-000000000002',array['admin']),'suspension in A preserves independent role in B');
-select pg_temp.expect_error($sql$select public.get_assessment_answer_keys('70000000-0000-0000-0000-000000000001')$sql$,'42501','suspended course staff loses grading keys');
 
 reset role;
 set local role anon;

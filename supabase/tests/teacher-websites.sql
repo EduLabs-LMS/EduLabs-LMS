@@ -26,8 +26,8 @@ select pg_temp.ok(public.public_teacher_catalog('unknown-site') is null,'unknown
 select pg_temp.denied('select * from public.courses','42501','anonymous cannot select existing course table');
 select pg_temp.denied('select * from public.profiles','42501','anonymous cannot select profiles');
 select pg_temp.denied('select * from public.lessons','42501','anonymous cannot select lessons');
-select pg_temp.denied('select * from public.assessment_attempts','42501','anonymous cannot select attempts');
-do $$declare t text;begin foreach t in array array['course_modules','lesson_blocks','lesson_progress','enrollments','assessment_questions','assessment_options','assessment_responses','media_assets','organization_memberships','student_stage_preferences','account_profiles'] loop
+select pg_temp.denied('select * from private.exam_attempts','42501','anonymous cannot select exam attempts');
+do $$declare t text;begin foreach t in array array['course_modules','lesson_blocks','lesson_progress','enrollments','media_assets','organization_memberships','student_stage_preferences','account_profiles'] loop
  perform pg_temp.denied(format('select * from public.%I',t),'42501','anonymous cannot select '||t);end loop;end$$;
 select pg_temp.denied('select * from public.organization_websites','42501','anonymous cannot read draft site rows');
 select pg_temp.denied('select * from public.organization_website_domains','42501','anonymous cannot read domain challenges');

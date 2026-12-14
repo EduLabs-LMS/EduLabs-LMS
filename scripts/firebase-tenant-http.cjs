@@ -34,14 +34,12 @@ async function main() {
     assert.deepEqual(courses.body.map(c => c.id).sort(), [...fixture.allowedCourseIds].sort()); passed++;
     const profiles = await request('profiles?select=id'); assert.equal(profiles.status, 200);
     assert.deepEqual(profiles.body.map(p => p.id).sort(), [...fixture.allowedProfileIds].sort()); passed++;
-    assert.equal((await request('assessment_options?select=is_correct')).status, 403); passed++;
-    assert.equal((await request('rpc/get_assessment_answer_keys', { p_assessment_id: '70000000-0000-0000-0000-000000000001' })).status,
-      fixture.canGradeA ? 200 : 403); passed++;
+    // The legacy answer-key table and RPC were dropped with the legacy exam system (Track 10); the exam functions authorise in the database and are tested by the exams SQL suites.
     if (fixture.label !== 'suspended') {
       const onboarded = await Promise.all(Array.from({ length: 5 }, () => request('rpc/onboard_firebase_profile', {})));
       assert.ok(onboarded.every(r => r.status === 200 && r.body === fixture.profileId)); passed++;
     }
-    for (const table of ['enrollments', 'lesson_progress', 'assessment_attempts']) {
+    for (const table of ['enrollments', 'lesson_progress']) {
       const own = await request(`${table}?select=user_id`); assert.equal(own.status, 200);
       if (fixture.label.startsWith('student') || fixture.label === 'suspended') assert.ok(own.body.every(row => row.user_id === fixture.profileId));
       passed++;

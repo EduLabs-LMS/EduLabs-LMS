@@ -535,13 +535,7 @@ select pg_temp.denied($s$select private.exam_windows(pg_temp.key('oe'))$s$,'4250
 select pg_temp.denied($s$select private.exam_settle(pg_temp.key('oe'),null)$s$,'42501','settle is not callable');
 reset role;
 
--- ---------------------------------------------------------------- 11. The legacy builder is closed
-set local role authenticated; select pg_temp.claim('owner');
-select pg_temp.denied($s$select public.save_exam_definition_v2(pg_temp.key('off'),null,null,'{}')$s$,'42501','the legacy save is closed to the teacher');
-select pg_temp.denied($s$select public.save_exam_definition(pg_temp.key('off'),null,null,'{}')$s$,'42501','the first legacy save is closed too');
-select pg_temp.denied($s$select public.clone_exam_schedule(gen_random_uuid())$s$,'42501','the legacy clone is closed');
-select pg_temp.denied($s$select private.save_exam_definition_v2(pg_temp.key('off'),null,null,'{}')$s$,'42501','and its private definer');
-reset role;
+-- ---------------------------------------------------------------- 11. (The legacy builder checks were removed: its functions are dropped, Track 10. legacy-exams-dropped proves they are gone.)
 
 -- ---------------------------------------------------------------- 12. Teacher reads against a naive query; lifecycle
 set local role authenticated; select pg_temp.claim('owner');

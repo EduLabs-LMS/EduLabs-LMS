@@ -11,7 +11,7 @@ async function main() {
   const db = new PrismaClient({ datasources: { db: { url } }, log: [] });
   try {
     const candidates = await db.$queryRaw`select id from private.expired_media_uploads where storage_provider='supabase' order by upload_expires_at limit 100`;
-    const orphans = await db.$queryRaw`select count(*)::integer as count from storage.objects o where bucket_id in ('lms-course-media','lms-submissions') and not exists(select 1 from public.media_assets m where m.bucket=o.bucket_id and m.object_path=o.name)`;
+    const orphans = await db.$queryRaw`select count(*)::integer as count from storage.objects o where bucket_id='lms-course-media' and not exists(select 1 from public.media_assets m where m.bucket=o.bucket_id and m.object_path=o.name)`;
     // Homework: student photos a manager deleted (Delete images) whose file is still in Storage, because the server's removal failed
     // or was cut short. The row stays 'deleted' for good (grades, marks and notes keep pointing at it); only the object goes.
     const deletedHomework = await db.$queryRaw`select u.path from private.expired_homework_uploads u
@@ -29,7 +29,6 @@ async function main() {
       const claimed = await db.$queryRaw`update public.media_assets m set status='archived'
         where id=${id}::uuid and storage_provider='supabase' and ((status='pending' and upload_expires_at<now()) or status='archived')
         and not exists(select 1 from public.lesson_blocks b where b.media_asset_id=m.id)
-        and not private.assessment_response_uses_media(m.id)
         returning bucket,object_path`;
       if (!claimed.length) continue;
       const { error } = await client.storage.from(claimed[0].bucket).remove([claimed[0].object_path]);

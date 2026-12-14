@@ -139,8 +139,8 @@ test('A9-04: a lessonFailure and a service error that carries a status reach the
   assert.equal(reply.status, 503); assert.deepEqual(reply.data, { error: 'Lessons is unavailable. Retry or contact your teacher.' });
 });
 
-test('A9-04: the other handlers that let a Zod or JSON message through (homework, exams) answer the same fixed 400', () => {
-  for (const file of ['server/http/homework.ts', 'server/http/exam-runner.ts']) {
+test('A9-04: the other handler that let a Zod or JSON message through (homework) answers the same fixed 400', () => {
+  for (const file of ['server/http/homework.ts']) { // server/http/exam-runner.ts went with the legacy exam system (Track 10)
     const src = read(file), catchAt = src.lastIndexOf('}catch(');
     const block = src.slice(catchAt);
     assert.match(block, /instanceof z\.ZodError\|\|\w+ instanceof SyntaxError\|\|\w+ instanceof URIError\)\{console\.warn\('\w+: rejected input',\{kind:\w+\.name,issues:/, file);

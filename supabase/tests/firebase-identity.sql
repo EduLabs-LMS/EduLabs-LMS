@@ -26,9 +26,8 @@ select pg_temp.assert_true(public.onboard_firebase_profile()=public.current_prof
 select pg_temp.assert_true((select count(*)=1 from public.courses),'Firebase student sees enrolled course only');
 select pg_temp.assert_true((select count(*)=1 from public.enrollments),'Firebase student sees own enrollment only');
 select pg_temp.assert_true((select count(*)=0 from public.profiles where id='10000000-0000-0000-0000-000000000006'),'Firebase student cannot see peer');
-select pg_temp.expect_denied('select is_correct from public.assessment_options','Firebase cannot read answer keys');
+select pg_temp.expect_denied('select * from private.exam_keys','Firebase cannot read exam answer keys');
 select pg_temp.expect_denied($s$insert into public.course_modules(course_id,title,position) values('30000000-0000-0000-0000-000000000001','attack',99)$s$,'Firebase cannot author teacher content');
-select pg_temp.expect_denied($s$select public.start_assessment_attempt('a0000000-0000-0000-0000-000000000002')$s$,'Firebase cannot start sibling offering exam');
 select pg_temp.expect_denied('select * from private.external_identities','Firebase cannot read private identity registry');
 select pg_temp.expect_denied($s$insert into public.profiles(id) values('10000000-0000-0000-0000-000000000009')$s$,'Firebase cannot select profile UUID');
 

@@ -89,11 +89,11 @@ insert into public.lesson_blocks(lesson_id,block_type,position,content) values(p
 select pg_temp.ok((select count(*) from public.group_sessions where group_id in (pg_temp.key('a_group'),pg_temp.key('a_group2')))>=3,'the added sessions exist (and are not in the registry)');
 select pg_temp.ok(not exists(select 1 from private.demo_seed_rows where row_id in (pg_temp.key('a_group2'),pg_temp.key('a_off2'),pg_temp.key('a_mod'),pg_temp.key('a_lesson'))),'the teacher-added rows are not recorded');
 
--- 3. Content that Clear does not remove (here: an exam) makes it refuse, and nothing is removed.
+-- 3. Content that Clear does not remove (here: a lesson part, the legacy exam blocker went with the legacy exams, Track 10) makes it refuse, and nothing is removed.
 select set_config('dcr.a_before',pg_temp.leftover(pg_temp.key('org_a')),true);
 savepoint blocker;
-insert into public.assessments(course_id,title,type) values(pg_temp.key('a_course'),'Teacher added quiz','quiz');
-select pg_temp.denied(format('select private.demo_clear_core(%L,%L)',pg_temp.key('org_a'),(select id from dcr_users where label='admin')),'PT409','clear refuses a space holding exams');
+insert into public.lesson_segments(lesson_id,title,position,status) values(pg_temp.key('a_lesson'),'Teacher added part',0,'draft');
+select pg_temp.denied(format('select private.demo_clear_core(%L,%L)',pg_temp.key('org_a'),(select id from dcr_users where label='admin')),'PT409','clear refuses a space holding a lesson part');
 select pg_temp.ok(pg_temp.leftover(pg_temp.key('org_a'))=current_setting('dcr.a_before'),'a refused clear removed nothing');
 rollback to savepoint blocker;
 insert into dcr_results values('clear refuses content it does not remove, and removes nothing first');

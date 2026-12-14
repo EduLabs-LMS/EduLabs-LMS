@@ -38,19 +38,11 @@ insert into public.lessons(id,module_id,title,position,status) values (${q(i.les
 insert into public.course_offerings(id,course_id,name,delivery_mode,status) values (${q(i.runA)},${q(i.courseA)},'Phase1 Group A','blended','active'),(${q(i.runA2)},${q(i.courseA)},'Phase1 Group A2','scheduled','active'),(${q(i.runB)},${q(i.courseB)},'Phase1 Group B','self_paced','active');
 insert into public.enrollments(offering_id,user_id,status,enrolled_at) values (${q(i.runA)},${q(a.student.profileId)},'active',now()),(${q(i.runA2)},${q(a.other.profileId)},'active',now()),(${q(i.runB)},${q(a.other.profileId)},'active',now()),(${q(i.runA)},${q(a.suspended.profileId)},'suspended',now());
 insert into public.lesson_progress(offering_id,lesson_id,user_id,status,completed_at) values (${q(i.runA)},${q(i.lessonA)},${q(a.student.profileId)},'completed',now()),(${q(i.runA2)},${q(i.lessonA)},${q(a.other.profileId)},'in_progress',null);
-insert into public.assessments(id,course_id,title,type,status,created_by) values (${q(i.assessment)},${q(i.courseA)},'Phase1 Quiz','quiz','published',${q(a.teacher.profileId)});
-insert into public.assessment_questions(id,assessment_id,question_type,prompt,points,position) values (${q(i.question)},${q(i.assessment)},'single_choice','Phase1 question',1,0);
-insert into public.assessment_options(id,question_id,text,position,is_correct) values (${q(i.option)},${q(i.question)},'Phase1 correct',0,true);
-insert into public.offering_assessments(id,offering_id,assessment_id,published) values (${q(i.scheduled)},${q(i.runA)},${q(i.assessment)},true);
 commit;`;
 }
 function cleanupSql(state) {
   const i = state.ids, profiles = Object.values(state.actors).map(a => a.profileId).filter(Boolean);
   return `begin;
-delete from public.offering_assessments where id=${q(i.scheduled)};
-delete from public.assessment_options where id=${q(i.option)};
-delete from public.assessment_questions where id=${q(i.question)};
-delete from public.assessments where id=${q(i.assessment)};
 delete from public.lesson_progress where offering_id in (${[i.runA,i.runA2,i.runB].map(q)});
 delete from public.enrollments where offering_id in (${[i.runA,i.runA2,i.runB].map(q)});
 delete from public.course_offerings where id in (${[i.runA,i.runA2,i.runB].map(q)});
@@ -64,7 +56,7 @@ commit;`;
 }
 async function prepare() {
   assert.ok(!fs.existsSync(manifestPath), 'Existing fixture manifest: clean up before creating another run');
-  const state = { actors: {}, ids: Object.fromEntries(['orgA','orgB','courseA','courseB','moduleA','moduleB','lessonA','lessonB','draft','runA','runA2','runB','assessment','question','option','scheduled'].map(k => [k, crypto.randomUUID()])) };
+  const state = { actors: {}, ids: Object.fromEntries(['orgA','orgB','courseA','courseB','moduleA','moduleB','lessonA','lessonB','draft','runA','runA2','runB'].map(k => [k, crypto.randomUUID()])) };
   save(state);
   const app = initializeApp({ projectId: 'diagonproduction', credential: applicationDefault() });
   try {
@@ -118,8 +110,6 @@ async function browsers() {
   ]) {
     const res = await data(actor,table,query); assert.equal(res.status,200); assert.equal(res.body.length,0); check(`Real JWT RLS: ${actor} denied ${table} outside authorization`);
   }
-  const keys = await data('student','assessment_options',`select=is_correct&question_id=eq.${i.question}`);
-  assert.ok([401,403].includes(keys.status)); check('Real student JWT cannot read answer-key column');
   const write = await data('student','courses',`id=eq.${i.courseA}`, { method: 'PATCH', body: JSON.stringify({title:'Unauthorized overwrite'}) });
   assert.ok([401,403].includes(write.status) || (write.status===200 && write.body.length===0));
   assert.equal((await data('student','courses',`select=title&id=eq.${i.courseA}`)).body[0].title,'Phase1 Course A'); check('Real student JWT cannot modify teacher content');

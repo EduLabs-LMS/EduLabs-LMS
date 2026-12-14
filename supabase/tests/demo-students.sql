@@ -150,10 +150,10 @@ select pg_temp.denied(format('select private.demo_clear_core(%L,%L)',pg_temp.id(
 select pg_temp.ok(pg_temp.leftover(pg_temp.id('org_a'))='2/3/6/1/2/10/0/2/29/29/56/997','a refused Clear removed nothing (the real enrollment is still there too)');
 select pg_temp.ok(exists(select 1 from public.enrollments e join dst_users u on u.id=e.user_id and u.label='student' where e.offering_id=current_setting('dst.a_offering')::uuid),'the real student is untouched');
 delete from public.enrollments e using dst_users u where u.label='student' and u.id=e.user_id and e.offering_id=current_setting('dst.a_offering')::uuid;
--- Content Clear does not remove still refuses (homework would, an exam is enough here), together with the real student.
+-- Content Clear does not remove still refuses (homework would, a lesson part is enough here; the legacy exam blocker is gone, Track 10), together with the real student.
 savepoint blocker;
-insert into public.assessments(course_id,title,type) select row_id,'Teacher added quiz','quiz' from private.demo_seed_rows where organization_id=pg_temp.id('org_a') and table_name='courses' order by id limit 1;
-select pg_temp.ok(pg_temp.refusal(format('select private.demo_clear_core(%L,%L)',pg_temp.id('org_a'),(select id from dst_users where label='admin'))) ilike '%exams%','other content still refuses, by name');
+insert into public.lesson_segments(lesson_id,title,position,status) select l.id,'Teacher added part',99,'draft' from public.lessons l join public.course_modules m on m.id=l.module_id join public.course_offerings o on o.course_id=m.course_id and o.id=current_setting('dst.a_offering')::uuid order by l.id limit 1;
+select pg_temp.ok(pg_temp.refusal(format('select private.demo_clear_core(%L,%L)',pg_temp.id('org_a'),(select id from dst_users where label='admin'))) ilike '%lesson segments%','other content still refuses, by name');
 rollback to savepoint blocker;
 insert into dst_results values('content Clear does not remove still refuses, by name');
 

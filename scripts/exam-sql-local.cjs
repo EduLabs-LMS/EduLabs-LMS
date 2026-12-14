@@ -24,7 +24,7 @@ const { randomUUID, createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const runtime = process.env.LMS_SQL_RUNTIME || path.resolve('.local/step03a/runtime/node_modules');
 
-const SUITES = ['authorization','hardening','firebase-identity','organization-owner-cascade','organization-provisioning','teacher-editor','exam-attempts-results','exam-authoring','exam-completion','direct-access-closed','lessons','homework','groups-attendance','group-course-run','notifications-support','group-notifications','student-administration','lesson-covers','chapter-metadata','group-presentation-summary','account-profiles','academic-programs-stages','teacher-websites','website-domains','settings','platform-admin-provisioning','teacher-invitation-delivery','demo-clear-robust','demo-students','demo-notifications','demo-students-screen','group-summary-performance','listing-performance','teaching-space-name','course-content-tree','homework-rules','homework-reads','demo-homework','lesson-publish','homework-move','homework-correct','exams','exams-demo','exams-student','demo-seed-8','reports','reports-scale','reports-demo','homework-marks','my-scope','my-scope-2b','reports-scope','full-time-rule','lesson-editor','helper','report-reasons-div0','website-off','group-move','live-class'];
+const SUITES = ['authorization','hardening','firebase-identity','organization-owner-cascade','organization-provisioning','teacher-editor','direct-access-closed','lessons','homework','groups-attendance','group-course-run','notifications-support','group-notifications','student-administration','lesson-covers','chapter-metadata','group-presentation-summary','account-profiles','academic-programs-stages','teacher-websites','website-domains','settings','platform-admin-provisioning','teacher-invitation-delivery','demo-clear-robust','demo-students','demo-notifications','demo-students-screen','group-summary-performance','listing-performance','teaching-space-name','course-content-tree','homework-rules','homework-reads','demo-homework','lesson-publish','homework-move','homework-correct','exams','exams-demo','exams-student','demo-seed-8','reports','reports-scale','reports-demo','homework-marks','my-scope','my-scope-2b','reports-scope','full-time-rule','lesson-editor','helper','report-reasons-div0','website-off','legacy-exams-dropped','group-move','live-class'];
 const RACES = ['website-concurrency','domain-concurrency','academic-programs-concurrency','account-concurrency','milestone2-concurrency','group-presentation-concurrency','lesson-concurrency','homework-concurrency','homework-rules-concurrency','group-concurrency','communications-concurrency','group-notification-concurrency','student-administration-concurrency','teacher-invitation-concurrency','course-content-concurrency','lesson-publish-concurrency','homework-move-concurrency','exams-concurrency','teacher-homework-sql','course-content-screen-sql','course-run-concurrency','full-time-rule-concurrency'];
 // Which SQL suites a race or screen-SQL script belongs to (a trailing * matches a prefix). A filtered run takes a script when any
 // selected suite matches.
@@ -38,8 +38,7 @@ const RACE_SUITES = {
  'lesson-publish-concurrency':['lesson-publish'],'homework-move-concurrency':['homework*'],'exams-concurrency':['exams','exams-demo'],'full-time-rule-concurrency':['exams','exams-student','homework-rules','full-time-rule'],
  'teacher-homework-sql':['homework*'],'course-content-screen-sql':['course-content-tree'],'course-run-concurrency':['group-course-run','direct-access-closed'],
 };
-// Track 1: exam-concurrency.cjs and exam-deadline.cjs raced the legacy exam RPCs, which no client can call any more. They are no longer
-// run (the files stay until Track 10 deletes the legacy exam code); the new exams are raced by exams-concurrency.
+// Track 10 deleted the legacy exam scripts (exam-concurrency.cjs, exam-deadline.cjs); the new exams are raced by exams-concurrency.
 // A script that needs another script's fixtures runs right after it, in the same clone (one job).
 const RACE_AFTER = {'domain-concurrency':'website-concurrency'};
 // Peak connections a script opens (measured; unknown scripts count as 14). A SQL suite counts 2 (its clone and the create/drop).
@@ -86,12 +85,12 @@ async function replay(db, log) {
 
 // One SQL suite on db; checks it rolled back.
 async function runSuite(db, name, log) {
- const baseline = (await db.query('select count(*)::int n from public.assessment_attempts')).rows[0].n;
+ const baseline = (await db.query('select count(*)::int n from private.exam_attempts')).rows[0].n;
  try {
   const results=await db.exec(fs.readFileSync(`supabase/tests/${name}.sql`,'utf8'));
   log(`PASS ${name} `+JSON.stringify(results.flatMap(r=>r.rows).filter(r=>r.passed!==undefined || Object.keys(r).some(k=>k.endsWith('_tests')||k.endsWith('_results')))));
  } catch(e) { throw new Error(`Suite ${name}: ${e.message}`,{cause:e}); }
- assert.equal((await db.query('select count(*)::int n from public.assessment_attempts')).rows[0].n,baseline,`${name} rolled back`);
+ assert.equal((await db.query('select count(*)::int n from private.exam_attempts')).rows[0].n,baseline,`${name} rolled back`);
 }
 
 function pgSetup() {

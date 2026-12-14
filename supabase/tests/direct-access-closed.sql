@@ -44,16 +44,7 @@ select pg_temp.ok(not exists(
   where has_table_privilege(r,'public.'||t,p)),'the 11 group and homework tables have no privilege for anon or authenticated');
 select pg_temp.ok(not exists(select 1 from pg_policies where schemaname='public' and tablename in ('study_groups','group_staff','group_memberships','group_schedules','group_sessions','session_attendance','homework_questions','homework_options','homework_submissions','homework_responses','homework_submission_files') and cmd in ('SELECT','ALL') and policyname<>'trusted_identity'),
  'no read policy is left on the 11 group and homework tables');
--- A6b-03/04/05: six legacy tables and 24 legacy RPCs.
-select pg_temp.ok(not exists(
-  select 1 from unnest(array['anon','authenticated','service_role']) r,
-   unnest(array['assessments','offering_assessments','assessment_questions','assessment_options','assessment_attempts','assessment_responses']) t,
-   unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
-  where has_table_privilege(r,'public.'||t,p)),'the six legacy exam tables have no privilege for anon, authenticated or service_role');
-select pg_temp.ok(not exists(
-  select 1 from unnest(array['anon','authenticated','service_role']) r,
-   unnest(array['clone_assessment(uuid,text)','decide_exam_retry(uuid,text,bigint)','finalize_assessment_grade(uuid)','get_assessment_answer_keys(uuid)','get_assessment_results(uuid)','get_exam_attempt_content(uuid)','get_exam_definition(uuid)','get_exam_definition_v2(uuid)','get_exam_grade_changes(uuid)','get_exam_grading_detail(uuid)','get_exam_review(uuid)','get_exam_submission_page(uuid,uuid,integer)','get_exam_summaries(uuid[])','grade_assessment_response(uuid,numeric,text)','grade_exam_paper(uuid,bigint,jsonb,text,text,uuid)','release_exam_result(uuid,uuid,bigint)','release_exam_review(uuid,uuid,bigint)','save_assessment_response(uuid,uuid,jsonb,uuid)','save_exam_answers(uuid,bigint,jsonb)','save_exam_response(uuid,uuid,jsonb,uuid,bigint)','set_assessment_answer_key(uuid,jsonb)','start_assessment_attempt(uuid)','submit_assessment_attempt(uuid)','sync_exam_participation(uuid)']) f
-  where has_function_privilege(r,'public.'||f,'EXECUTE')),'the 24 legacy exam RPCs have no EXECUTE for anon, authenticated or service_role');
+-- A6b-03/04/05: the six legacy tables and the legacy RPCs were dropped (Track 10); legacy-exams-dropped proves they are gone.
 -- The new functions: signed-in people only.
 select pg_temp.ok(has_function_privilege('authenticated','public.course_update(uuid,timestamptz,jsonb)','EXECUTE') and not has_function_privilege('anon','public.course_update(uuid,timestamptz,jsonb)','EXECUTE')
   and has_function_privilege('authenticated','public.course_run(uuid)','EXECUTE') and not has_function_privilege('anon','public.course_run(uuid)','EXECUTE'),'course_update and course_run are for signed-in people only');
@@ -277,22 +268,9 @@ select pg_temp.denied($q$select count(*) from public.study_groups$q$,'42501','an
 select pg_temp.denied($q$select count(*) from public.homework_submissions$q$,'42501','anonymous cannot read homework_submissions');
 reset role;
 
--- ===== 11. A6b-03, A6b-04, A6b-05: the legacy exam system answers 42501 to every client role =====
-set local role authenticated;
-select pg_temp.claim(5);
-select pg_temp.denied($q$select count(*) from public.assessments$q$,'42501','legacy assessments cannot be read');
-select pg_temp.denied($q$select count(*) from public.assessment_attempts$q$,'42501','legacy attempts cannot be read');
-select pg_temp.denied($q$select count(*) from public.assessment_responses$q$,'42501','legacy responses cannot be read');
-select pg_temp.denied($q$insert into public.assessment_attempts(offering_assessment_id,user_id,attempt_number) values(gen_random_uuid(),auth.uid(),1)$q$,'42501','a legacy attempt cannot be written');
-select pg_temp.denied($q$select public.start_assessment_attempt(gen_random_uuid())$q$,'42501','a legacy RPC cannot be called');
-select pg_temp.denied($q$select public.get_exam_summaries(array[gen_random_uuid()])$q$,'42501','a legacy read RPC cannot be called');
-select pg_temp.claim(1);
-select pg_temp.denied($q$select public.get_assessment_answer_keys(gen_random_uuid())$q$,'42501','legacy answer keys cannot be read by a teacher');
-select pg_temp.denied($q$select count(*) from public.assessment_questions$q$,'42501','legacy questions cannot be read by a teacher');
-reset role;
--- Closing the legacy tables must not break the clean-up view or the new exams' own functions.
-select pg_temp.ok((select count(*)>=0 from private.expired_media_uploads),'the expired-upload clean-up view still works (it reads through a definer helper)');
-select pg_temp.ok(not has_function_privilege('authenticated','private.assessment_response_uses_media(uuid)','EXECUTE'),'the helper behind the view is not callable by the browser role');
+-- ===== 11. (A6b-03, A6b-04, A6b-05: the legacy exam tables and functions are dropped, Track 10; legacy-exams-dropped proves it) =====
+-- Dropping the legacy tables must not break the clean-up view.
+select pg_temp.ok((select count(*)>=0 from private.expired_media_uploads),'the expired-upload clean-up view still works');
 
 -- ===== 12. Safety: nothing that other tables or views need was closed under them =====
 -- Functions the app calls as the signed-in person still read the revoked tables (they are definer functions); a sample of them.

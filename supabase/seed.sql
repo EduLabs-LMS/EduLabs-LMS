@@ -49,19 +49,6 @@ insert into public.enrollments(offering_id,user_id,status,enrolled_at) values
  ('60000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000007','active',now()) on conflict(offering_id,user_id) do nothing;
 insert into public.lesson_progress(offering_id,lesson_id,user_id,status,started_at) values
  ('60000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','in_progress',now()) on conflict(offering_id,lesson_id,user_id) do nothing;
-insert into public.assessments(id,course_id,title,type,status,created_by) values
- ('70000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','Electricity Quiz','quiz','published','10000000-0000-0000-0000-000000000001') on conflict(id) do nothing;
--- Avoid touching content when rerunning a seed after attempts exist.
-insert into public.assessment_questions(id,assessment_id,question_type,prompt,points,position)
-select '80000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001','single_choice','What is the unit of resistance?',2,0
-where not exists(select 1 from public.assessment_questions where id='80000000-0000-0000-0000-000000000001');
-insert into public.assessment_options(id,question_id,text,position,is_correct)
-select v.id::uuid,'80000000-0000-0000-0000-000000000001',v.label,v.position,v.correct from (values
- ('90000000-0000-0000-0000-000000000001','Ohm',0,true),('90000000-0000-0000-0000-000000000002','Volt',1,false)) v(id,label,position,correct)
-where not exists(select 1 from public.assessment_options o where o.id=v.id::uuid);
-insert into public.offering_assessments(id,offering_id,assessment_id,max_attempts,time_limit_seconds,published) values
- ('a0000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001',2,1800,true),
- ('a0000000-0000-0000-0000-000000000002','60000000-0000-0000-0000-000000000002','70000000-0000-0000-0000-000000000001',2,1800,true) on conflict(id) do nothing;
 -- Supports both foundation-before-21 upgrade tests and fresh development installs.
 -- Only this seed's known demo lesson is affected; existing delivery/progress wins.
 do $$ begin

@@ -89,7 +89,7 @@ select public.edit_learning_content(current_setting('lessons.course')::uuid,'rem
 select public.archive_unused_lesson_upload(current_setting('lessons.asset')::uuid);
 select pg_temp.ok((select status='archived' from public.media_assets where id=current_setting('lessons.asset')::uuid),'owned unreferenced upload archived');
 select pg_temp.ok(private.can_remove_lesson_upload('lms-course-media','20000000-0000-0000-0000-000000000001/'||current_setting('lessons.asset')||'/notes.pdf'),'owner may remove exact archived object through Storage API');
-select pg_temp.ok(not private.can_remove_lesson_upload('lms-submissions','20000000-0000-0000-0000-000000000001/'||current_setting('lessons.asset')||'/notes.pdf'),'cleanup never grants submission deletion');
+select pg_temp.ok(not private.can_remove_lesson_upload('lms-submissions','20000000-0000-0000-0000-000000000001/'||current_setting('lessons.asset')||'/notes.pdf'),'cleanup never grants deletion in any bucket but lms-course-media (the retired lms-submissions bucket included)');
 select pg_temp.claim(5);
 select pg_temp.ok(not private.can_remove_lesson_upload('lms-course-media','20000000-0000-0000-0000-000000000001/'||current_setting('lessons.asset')||'/notes.pdf'),'student cannot delete teacher archived object');
 reset role;

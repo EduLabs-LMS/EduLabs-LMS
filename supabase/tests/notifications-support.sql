@@ -105,7 +105,7 @@ select pg_temp.ok((select count(*)=0 from public.notifications n where not n.in_
 select public.notification_command('preference','{"event":"support_reply","inApp":false,"push":false}');
 reset role;
 select pg_temp.ok((select count(*)=1 from private.notification_deliveries d join public.notifications n on n.id=d.notification_id join private.notification_events e on e.id=n.event_id where e.event_key='push-only-test' and d.status='cancelled'),'push opt-out cancels queued delivery');
--- Track 1: the legacy exam release (start/save/submit_assessment_attempt) is closed to clients. The release notification of the new exams is tested in exams-demo and exams-student.
+-- The legacy exam release (start/save/submit_assessment_attempt) is gone (Track 10). The release notification of the new exams is tested in exams-demo and exams-student.
 select pg_temp.claim(5);set local role authenticated;
 select pg_temp.claim(2);
 select set_config('ns.group',public.group_command(null,'create',null,'{"offeringId":"60000000-0000-0000-0000-000000000001","name":"Notification test","mode":"online","joinUrl":"https://meet.example.com/room"}')->>'id',true);

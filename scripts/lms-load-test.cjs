@@ -25,9 +25,7 @@ async function main() {
       const client = createClient(url, key, { accessToken: async () => student.accessToken, auth: { persistSession: false, autoRefreshToken: false } });
       const { data: identity, error } = await client.auth.getUser(student.accessToken);
       if (error || identity.user?.id !== student.profileId) throw new Error('Real student identity did not verify');
-      const attempt = await observe('start', () => client.rpc('start_assessment_attempt', { p_offering_assessment_id: student.offeringAssessmentId }));
-      await observe('save', () => client.rpc('save_assessment_response', { p_attempt_id: attempt, p_question_id: student.questionId, p_response: student.response }));
-      await observe('submit', () => client.rpc('submit_assessment_attempt', { p_attempt_id: attempt }));
+      // The legacy exam steps (start, save, submit an attempt) were removed with the legacy exam system (Track 10).
       await observe('progress', () => client.from('lesson_progress').upsert({ offering_id: student.offeringId, lesson_id: student.lessonId, user_id: student.profileId, status: 'in_progress', last_accessed_at: new Date().toISOString() }, { onConflict: 'offering_id,lesson_id,user_id' }));
     }));
     report.runs.push({ concurrency, failedStudents: results.filter(r => r.status==='rejected').length, operations: Object.fromEntries(Object.entries(timings).map(([name, values]) => [name, { requests: values.length, errors: errors[name] || 0, p50ms: percent(values,.5), p95ms: percent(values,.95), maxMs: Math.max(...values) }])) });

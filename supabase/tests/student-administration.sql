@@ -146,14 +146,14 @@ update public.group_memberships set starts_at=now()-interval '10 days' where gro
 set local role authenticated;select pg_temp.claim(2);
 reset role;select set_config('sa.session',public.group_command(current_setting('sa.group')::uuid,'one-off',(select version from public.study_groups where id=current_setting('sa.group')::uuid),jsonb_build_object('title','Synthetic history','startsAt',now()-interval '2 days','endsAt',now()-interval '2 days'+interval '1 hour'))->>'sessionId',true); set local role authenticated;
 select public.group_command(current_setting('sa.group')::uuid,'attendance',null,jsonb_build_object('sessionId',current_setting('sa.session'),'sessionVersion',0,'marks',jsonb_build_array(jsonb_build_object('userId','10000000-0000-0000-0000-000000000031','status','attended'))));
--- The legacy exam RPCs are closed to clients (Track 1), so the exam history row is a fixture made by the owner role.
+-- The exam history row is a fixture made by the owner role: a submitted try of a draft online exam of the new exam system (the legacy exam tables were dropped, Track 10).
 reset role;
-select set_config('sa.part',gen_random_uuid()::text,true);
-insert into private.assessment_participations(id,schedule_id,user_id,max_attempts) values(current_setting('sa.part')::uuid,'a0000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000031',1);
-insert into public.assessment_attempts(offering_assessment_id,user_id,attempt_number,status,submitted_at,score,max_score,participation_id) values('a0000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000031',1,'submitted',now(),1,2,current_setting('sa.part')::uuid);
+select set_config('sa.exam',gen_random_uuid()::text,true);
+insert into private.exams(id,family_id,course_id,offering_id,kind,title,timing,tries_mode,created_by) values(current_setting('sa.exam')::uuid,current_setting('sa.exam')::uuid,'30000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','online','Synthetic history exam','same_time','one_time','10000000-0000-0000-0000-000000000002');
+insert into private.exam_attempts(exam_id,user_id,number,started_at,deadline_at,submitted_at,status) values(current_setting('sa.exam')::uuid,'10000000-0000-0000-0000-000000000031',1,now()-interval '1 hour',now()-interval '30 minutes',now()-interval '40 minutes','submitted');
 create temp view sa_current_history as
 select 'homework' kind,to_jsonb(t) row from public.homework_submissions t where user_id='10000000-0000-0000-0000-000000000031'
-union all select 'exam',to_jsonb(t) from public.assessment_attempts t where user_id='10000000-0000-0000-0000-000000000031'
+union all select 'exam',to_jsonb(t) from private.exam_attempts t where user_id='10000000-0000-0000-0000-000000000031'
 union all select 'progress',to_jsonb(t) from public.lesson_progress t where user_id='10000000-0000-0000-0000-000000000031'
 union all select 'attendance',to_jsonb(t) from public.session_attendance t where user_id='10000000-0000-0000-0000-000000000031';
 create temp table sa_history as select * from sa_current_history;
