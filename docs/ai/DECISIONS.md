@@ -913,3 +913,15 @@ devices and browsers, which a browser-only flag could not.
 - **Storage cleanup runs in the worker** (daily, `WORKER_STORAGE_MODE`: `off`, `report` (default), `apply`), with the exam upload list added; **orphans are only counted, never removed**. The operator script stays for development.
 - **Alerts come from the host monitor only** (e-mail through Brevo, a webhook, or both, set in `/etc/edulabs/monitor.env`); the worker holds no mail or webhook secret. The destination is not decided: until it is set the monitor says "alerts not configured".
 - **Applying it:** the owner's chat reviews the draft, applies it on dev, installs the worker and the monitor as listed in `docs/ai/fixes/TRACK-08a-worker-retention.md`, and runs the checks there. Open owner questions are listed there.
+
+## Support, push ownership, e-mail and the password-reset limit (fix track 8b, 2026-12-15; branch `claude/fix-08b-support-push-email`, migration draft `20261223120000_support_push_email.sql`)
+
+- **Decision (audit, FIX_LIST group 8, part G2; A7-06, A7-07, A7-12, A7-13, A7-14, A7-15, Part 7 decisions of 2026-11-18):** the password-reset limit is keyed by `cf-connecting-ip` (never `x-forwarded-for`, which behind the Cloudflare Tunnel is the tunnel's own
+  address); `infra/deploy.sh` fails when the header is empty or different and when a published port is not on `127.0.0.1`. A refused reset request is not counted and one address gets at most 10 e-mails a day.
+- **A push endpoint is a secret only the browser has:** a different account that shows it takes the row over, and the old owner's unsent deliveries for it are cancelled. Push stays off everywhere.
+- **The space's owners and admins get a bell notice (new type `support_ticket`) when a student opens a ticket or replies;** nobody else, never the writer, a ticket with no space tells nobody. The ticket assignee list is built from operators, the space's owners and
+  admins and its support staff, never from every profile.
+- **Staff reads of another person's ticket are audited** (`get` every time; `list` once per ticket, actor and 10 minutes). Support operators are added and removed by `platform_support_operator`, platform administrators only, with a `platform_audit` row; there is no screen yet.
+- **Brevo 408 and 429 are `unconfirmed`, never "provider refused";** the provider reference may be Brevo's `<id@host>`.
+- `support_command('list')` was broken on the parent (42702 for every caller); fixed with the audit, since the audit sits in it.
+- **Applying it:** the owner's chat reviews the draft, applies it on dev, sets `PASSWORD_RESET_CLIENT_IP_HEADER=cf-connecting-ip` in `/etc/edulabs/web.env`, installs `infra/deploy.sh` and `infra/deploy-check.sh`, and runs the checks listed in `docs/ai/fixes/TRACK-08b-support-push-email.md`.
