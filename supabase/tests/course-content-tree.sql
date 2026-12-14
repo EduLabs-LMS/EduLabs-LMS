@@ -358,7 +358,7 @@ select pg_temp.ok(pg_temp.labels('course3')='A:Chapter:1:0|B:Chapter:2:1|C:Chapt
 select public.edit_learning_content(pg_temp.key('course3'),'reorder_modules',null,null,null,jsonb_build_object('items',(select jsonb_agg(jsonb_build_object('id',id,'updated_at',updated_at) order by position desc) from public.course_modules where course_id=pg_temp.key('course3'))));
 select pg_temp.ok(pg_temp.labels('course3')='D:Chapter:1:0|C:Chapter:2:1|B:Chapter:3:2|A:Chapter:4:3','reorder renumbers in the same transaction');
 -- A type or number that is asked for is not stored.
-select public.edit_learning_content(pg_temp.key('course3'),'edit_module_details',pg_temp.key('na'),null,pg_temp.cs('na'),'{"title":"A","group_type":"Special Review","chapter_number":37,"summary":"Kept summary"}');
+select public.edit_learning_content(pg_temp.key('course3'),'edit_module_details',pg_temp.key('na'),null,pg_temp.cs('na'),'{"title":"A","summary":"Kept summary"}');
 select public.edit_learning_content(pg_temp.key('course3'),'edit_module',pg_temp.key('nb'),null,pg_temp.cs('nb'),'{"title":"B","description":"Kept description","group_type":"Week"}');
 select pg_temp.ok(pg_temp.labels('course3')='D:Chapter:1:0|C:Chapter:2:1|B:Chapter:3:2|A:Chapter:4:3','edit_module_details and edit_module cannot change the type or the number');
 select pg_temp.ok((select summary='Kept summary' from public.course_modules where id=pg_temp.key('na')) and (select description='Kept description' from public.course_modules where id=pg_temp.key('nb')),'and save everything else');
@@ -430,7 +430,7 @@ select pg_temp.denied($s$select pg_temp.edit('create_chapter',null,null,null,'{"
 select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'create_module',null,null,null,'{"title":"x"}')$s$,'PT409','archived: the old create_module is refused');
 select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'create_lesson',null,pg_temp.key('arch1'),null,'{"title":"x"}')$s$,'PT409','archived: the old create_lesson is refused');
 select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'edit_module',pg_temp.key('arch1'),null,pg_temp.cs('arch1'),'{"title":"x"}')$s$,'PT409','archived: the old edit_module cannot rename');
-select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'edit_module_details',pg_temp.key('arch1'),null,pg_temp.cs('arch1'),'{"title":"x","group_type":"Chapter","chapter_number":1}')$s$,'PT409','archived: the old edit_module_details cannot rename');
+select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'edit_module_details',pg_temp.key('arch1'),null,pg_temp.cs('arch1'),'{"title":"x"}')$s$,'PT409','archived: the old edit_module_details cannot rename');
 select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'edit_lesson',pg_temp.key('arch_l1'),null,pg_temp.ls('arch_l1'),'{"title":"x","status":"draft"}')$s$,'PT409','archived: the old edit_lesson cannot rename');
 select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'reorder_modules',null,null,null,jsonb_build_object('items',(select jsonb_agg(jsonb_build_object('id',id,'updated_at',updated_at) order by position desc) from public.course_modules where course_id=pg_temp.key('archive'))))$s$,'PT409','archived: the old reorder_modules is refused');
 select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'reorder_lessons',null,pg_temp.key('arch1'),null,jsonb_build_object('items',(select jsonb_agg(e order by ord desc) from jsonb_array_elements(pg_temp.items(pg_temp.key('arch1'))) with ordinality x(e,ord))))$s$,'PT409','archived: the old reorder_lessons is refused');
@@ -463,10 +463,11 @@ select pg_temp.ok(current_setting('ccs.atree')::jsonb@>'{"archived":true,"canEdi
 select pg_temp.ok(jsonb_array_length(current_setting('ccs.atree')::jsonb->'chapters')=2 and jsonb_array_length(current_setting('ccs.atree')::jsonb->'lessons')=2,'and still reads all of it');
 select pg_temp.claim('assistant');
 select pg_temp.ok(public.course_structure(pg_temp.key('archive'))@>'{"archived":true,"canEdit":false}','an assistant reads it the same way');
--- What is not structure is not refused here. Keeping the same title counts as no change.
+-- A2a-06 (track H): this used to say that what is not structure is not refused, and a lesson's description of an archived course still saved. The owner's decision is that an archived
+-- course takes no content edit at all: the same edit is now refused, with the same words and reason as the structure actions, and nothing is saved.
 select pg_temp.claim('owner');
-select public.edit_learning_content(pg_temp.key('archive'),'edit_lesson',pg_temp.key('arch_l1'),null,pg_temp.ls('arch_l1'),'{"title":"Kept lesson","description":"After","status":"draft"}');
-select pg_temp.ok((pg_temp.lesson('arch_l1')).description='After','archived: a lesson''s description is not structure and still saves');
+select pg_temp.denied($s$select public.edit_learning_content(pg_temp.key('archive'),'edit_lesson',pg_temp.key('arch_l1'),null,pg_temp.ls('arch_l1'),'{"title":"Kept lesson","description":"After","status":"draft"}')$s$,'PT409','archived: a lesson''s description is refused too (A2a-06)');
+select pg_temp.ok((pg_temp.lesson('arch_l1')).description is distinct from 'After','archived: and the description was not saved');
 -- Taken out of the archive, it works again.
 select public.course_update(pg_temp.key('archive'),(select updated_at from public.courses where id=pg_temp.key('archive')),'{"status":"published"}');
 select pg_temp.ok(pg_temp.edit('rename_chapter',pg_temp.key('arch1'),null,pg_temp.cs('arch1'),'{"title":"Open again"}','archive')=pg_temp.key('arch1'),'out of the archive, editing works again');

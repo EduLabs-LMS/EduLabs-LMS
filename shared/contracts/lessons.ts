@@ -27,7 +27,7 @@ export const learningEdit = z.object({
 }).strict().superRefine((value,ctx)=>{
  if(value.action==='set_lesson_cover'&&(!value.id||!value.updatedAt||!Object.prototype.hasOwnProperty.call(value.data,'cover_asset_id')||Object.keys(value.data).some(k=>k!=='cover_asset_id')))ctx.addIssue({code:z.ZodIssueCode.custom,message:'Select a lesson and a cover, or explicitly remove its cover.'});
  if(value.action==='edit_module_details'){
-  if(!value.id||!value.updatedAt||!value.data.group_type||!value.data.chapter_number||!value.data.title||value.data.title.length>120||(value.data.description?.length??0)>2000)ctx.addIssue({code:z.ZodIssueCode.custom,message:'Check the chapter type, number, name and description, then reload before saving.'});
+  if(!value.id||!value.updatedAt||value.data.group_type!==undefined||value.data.chapter_number!==undefined||!value.data.title||value.data.title.length>120||(value.data.description?.length??0)>2000)ctx.addIssue({code:z.ZodIssueCode.custom,message:'Check the chapter name, summary and description, then reload before saving.'});
  }
 });
 export type LearningEdit = z.infer<typeof learningEdit>;
