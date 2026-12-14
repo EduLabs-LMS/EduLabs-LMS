@@ -123,15 +123,15 @@ The new exam system keeps its `exam_*` functions: **59** in `public` and `privat
 
 | Piece | Started from | md5 before (at `7c69c9e`) | md5 after the apply |
 | --- | --- | --- | --- |
-| `private.archive_unused_lesson_upload(uuid)` | `809715c572fc440e4cde06228c85bd72` | `c4214f13c4c1859f1f4e3d65d03671c5` |
-| `private.can_remove_lesson_upload(text,text)` | `5f14f33b02defc723a886e187c96d321` | `a1520a06680f0518586932e24e8abb7e` |
-| `private.can_upload_media(text,text)` | `0edc88138f2aa6f607b3711280857e5d` | `91419828e5ab461f23395eea49c7b7ee` |
-| `private.check_lms_integrity()` | `186c2e346e88bda7d6844b0245bab04e` | `8c901da1027475e82a2694b98d9fa159` |
-| `private.complete_media_upload(uuid)` | `036184d7be34a6fee33b70cbe46a1c13` | `61f0ea84c00e309b045814b09de849b7` |
-| `private.demo_clear_core(uuid,uuid)` | `841b5393cae1890a325a5f4396c38577` | `88e82de824386b50a5f3a34af9eca92f` |
-| `private.notification_business_event()` | `6fc0413ad50c7d66413caa84d20253e5` | `cbffe0ca2a0fd570b937a0be5436f0b4` |
-| `private.notification_link(uuid,uuid)` | `ab74223ba9c7eefb1346c90210814bdb` | `7fa2951a7fcba14999ae30f0379a8a03` |
-| `view private.expired_media_uploads` | `f2c246bf0083892168e04b1c98c99978` | `82cab1f99a704bc14693d5f92ed11b96` |
+| `private.archive_unused_lesson_upload(uuid)` | `20261018091735` | `809715c572fc440e4cde06228c85bd72` | `c4214f13c4c1859f1f4e3d65d03671c5` |
+| `private.can_remove_lesson_upload(text,text)` | `20261018091735` | `5f14f33b02defc723a886e187c96d321` | `a1520a06680f0518586932e24e8abb7e` |
+| `private.can_upload_media(text,text)` | `20261013141230` | `0edc88138f2aa6f607b3711280857e5d` | `91419828e5ab461f23395eea49c7b7ee` |
+| `private.check_lms_integrity()` | `20261001230955` | `186c2e346e88bda7d6844b0245bab04e` | `8c901da1027475e82a2694b98d9fa159` |
+| `private.complete_media_upload(uuid)` | `20261013141230` | `036184d7be34a6fee33b70cbe46a1c13` | `61f0ea84c00e309b045814b09de849b7` |
+| `private.demo_clear_core(uuid,uuid)` | `20261114120000` | `841b5393cae1890a325a5f4396c38577` | `88e82de824386b50a5f3a34af9eca92f` |
+| `private.notification_business_event()` | `20261119120000` | `6fc0413ad50c7d66413caa84d20253e5` | `cbffe0ca2a0fd570b937a0be5436f0b4` |
+| `private.notification_link(uuid,uuid)` | `20261119120000` | `ab74223ba9c7eefb1346c90210814bdb` | `7fa2951a7fcba14999ae30f0379a8a03` |
+| `view private.expired_media_uploads` | `20261124120000` | `f2c246bf0083892168e04b1c98c99978` | `82cab1f99a704bc14693d5f92ed11b96` |
 
 (`pg_get_functiondef` md5; for the view, `pg_get_viewdef`.) Starting migrations: `check_lms_integrity` 20261001230955_lms_verification_fixes;
 `can_upload_media` and `complete_media_upload` 20261013141230_complete_lesson_workflows; `can_remove_lesson_upload` and
