@@ -25,6 +25,8 @@ module.exports=async(makeClient,admin)=>{
   assert.equal((await admin.query("select count(*)::int n from public.group_memberships where offering_id='60000000-0000-0000-0000-000000000001' and user_id='10000000-0000-0000-0000-000000000005' and ends_at is null")).rows[0].n,1);
   await race(a,b,()=>cmd(a,dest1,'add',2,student(6)),()=>cmd(b,dest2,'add',1,student(6)),'23514','parallel different-group additions cannot duplicate offering membership');
   await a.begin();await cmd(a,dest2,'edit',1,{name:'Scheduled race',mode:'online',schedules:[{weekday:6,time:'16:00',durationMinutes:120}]});await a.query('commit');
+  // Track 5 (A4-03): materialize_group locks the Group only when a schedule is due; make it due (the dates before the schedule existed add no session).
+  await admin.query('update public.group_schedules set materialized_through=materialized_through-30 where group_id=$1',[dest2]);
   const baseline=(await admin.query('select count(*)::int n from public.group_sessions where group_id=$1',[dest2])).rows[0].n;
   await race(a,b,()=>view(a,dest2),()=>view(b,dest2),null,'simultaneous session generation is unique and idempotent');
   assert.equal((await admin.query('select count(*)::int n from public.group_sessions where group_id=$1',[dest2])).rows[0].n,baseline);
@@ -51,10 +53,13 @@ module.exports=async(makeClient,admin)=>{
   await a.begin();const ongoing=await cmd(a,lateGroup,'one-off',2,{title:'Historical eligibility boundary',startsAt:cutoff.toISOString(),endsAt:new Date(cutoff.getTime()+3600000).toISOString()});const roster=(await view(a,lateGroup,ongoing.sessionId)).rows[0].value;await a.query('commit');assert.equal(roster.rows.length,0);passed++;console.log('PASS group race: membership effective time after lock wait excludes late joiner from started session');
   await a.begin();await cmd(a,lateGroup,'remove',3,student(6));await a.query('commit');
   const system=await makeClient();clients.push(system);system.pid=(await system.query('select pg_backend_pid() pid')).rows[0].pid;
-  await a.begin();await cmd(a,lateGroup,'one-off',4,{title:'Concurrent suspension boundary',startsAt:new Date(Date.now()+86400000).toISOString(),endsAt:new Date(Date.now()+90000000).toISOString()});
+  // Track 5 (A0-04): a one-off session no longer takes the run; a staff assignment still does, so it holds the run here.
+  await a.begin();await cmd(a,lateGroup,'staff',4,{userId:'10000000-0000-0000-0000-000000000004'});
   await system.query('begin');const suspend=system.query("update public.enrollments set status='suspended' where offering_id='60000000-0000-0000-0000-000000000001' and user_id='10000000-0000-0000-0000-000000000006'");await blocked(system);
   await cmd(a,lateGroup,'add',5,student(6));await a.query('commit');await suspend;await system.query('commit');assert.equal((await admin.query('select count(*)::int n from public.group_memberships where group_id=$1 and ends_at is null',[lateGroup])).rows[0].n,0);passed++;console.log('PASS group race: concurrent enrollment suspension serializes without deadlock and ends the new assignment');
   await admin.query("update public.enrollments set expires_at=clock_timestamp()+interval '1 second' where offering_id='60000000-0000-0000-0000-000000000001' and user_id='10000000-0000-0000-0000-000000000005'");
+  // Track 5 (A4-03): the read waits on the Group only when a schedule is due, so give dest1 one that is.
+  await admin.query("insert into public.group_schedules(group_id,weekday,local_time,duration_minutes,materialized_through) values($1,3,'10:00',60,(clock_timestamp() at time zone 'Africa/Cairo')::date-3)",[dest1]);
   await admin.query('begin');await admin.query('select id from public.study_groups where id=$1 for update',[dest1]);await learner.begin();
   const expiredRead=view(learner,dest1).then(()=>null,e=>e.code);await blocked(learner);await new Promise(r=>setTimeout(r,1100));await admin.query('commit');assert.equal(await expiredRead,'42501');await learner.query('rollback');passed++;console.log('PASS group race: enrollment expiry during materialization lock wait withholds join details');
   await a.begin();const scheduled=await cmd(a,null,'create',null,{offeringId:'60000000-0000-0000-0000-000000000001',name:'Review schedule race',mode:'online',schedules:[{weekday:2,time:'18:00',durationMinutes:120},{weekday:6,time:'16:00',durationMinutes:120}]});await a.query('commit');

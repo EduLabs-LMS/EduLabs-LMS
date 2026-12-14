@@ -14,6 +14,8 @@ module.exports=async(makeClient,admin)=>{
   await a.begin();await b.begin();await command(a,g,'add',1,member(5));const joining=command(b,g,'add',2,member(6));await blocked(b);await a.query('commit');await joining;await b.query('commit');
   assert.equal((await admin.query('select count(*)::int n from private.notification_events where resource_id=$1',[g])).rows[0].n,1);
   assert.equal((await admin.query('select count(*)::int n from public.notifications n join private.notification_events e on e.id=n.event_id where e.resource_id=$1',[g])).rows[0].n,2);passed++;
+  // Track 5 (A4-03): the read locks the Group only when a schedule is due; make it due, so the two reads still race for the materialization.
+  await admin.query('update public.group_schedules set materialized_through=materialized_through-30 where group_id=$1',[g]);
   await a.begin();await b.begin();await a.query("select public.group_view($1,'sessions')",[g]);const materializing=b.query("select public.group_view($1,'sessions')",[g]);await blocked(b);await a.query('commit');await materializing;await b.query('commit');
   assert.equal((await admin.query('select count(*)::int n from private.notification_events where resource_id=$1',[g])).rows[0].n,1);passed++;
   await a.begin();await command(a,g,'remove',3,member(6));await a.query('commit');

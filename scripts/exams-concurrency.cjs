@@ -49,14 +49,15 @@ module.exports = async function (makeClient, admin) {
     const window = await one('select opens_at,closes_at,frozen from private.exam_windows($1) where group_id=$2', [perGroup, group]);
     assert.equal(window.frozen, false);
 
-    // 1. A start holds the linked session: a move waits, then freezes the opened window; the try keeps its deadline.
+    // 1. A start holds the linked session FOR KEY SHARE: a move does not wait for it and freezes the opened window; the try keeps its deadline.
     await s1.claim(); const started = value(await work(s1, perGroup, 'start'));
-    await mover.query('begin'); const move = mover.query("update public.group_sessions set starts_at=now()+interval '3 days',ends_at=now()+interval '3 days 1 hour' where id=$1", [session]);
-    await blocked(mover); await s1.query('commit'); await move; await mover.query('commit');
+    // Track 5 (A6a-11): the start holds the session FOR KEY SHARE, which a move (a non-key update) does not wait for; the freeze trigger keeps the opened times.
+    await mover.query('begin'); await mover.query("update public.group_sessions set starts_at=now()+interval '3 days',ends_at=now()+interval '3 days 1 hour' where id=$1", [session]);
+    await mover.query('commit'); await s1.query('commit');
     const frozen = await one('select opens_at,closes_at,frozen from private.exam_windows($1) where group_id=$2', [perGroup, group]);
     assert.equal(frozen.frozen, true); assert.equal(+frozen.opens_at, +window.opens_at); assert.equal(+frozen.closes_at, +window.closes_at);
     assert.equal(+(await one('select deadline_at from private.exam_attempts where id=$1', [started.id])).deadline_at, +new Date(started.deadlineAt));
-    console.log('PASS exam race: a session move waits for a start, then the opened window keeps its times and the try its deadline');
+    console.log('PASS exam race: a session move does not wait for a start (FOR KEY SHARE); the opened window keeps its times and the try its deadline');
     // The other order: the move holds the session; a start waits, then starts inside the kept (frozen) window.
     await mover.query('begin'); await mover.query("update public.group_sessions set starts_at=now()+interval '4 days',ends_at=now()+interval '4 days 1 hour' where id=$1", [session]);
     await s2.claim(); const start2 = s2.query("select public.exam_work($1,'start',null,'{}') value", [perGroup]);
@@ -84,20 +85,20 @@ module.exports = async function (makeClient, admin) {
     console.log('PASS exam race: Groups created after publishing are linked at their commit (with the session, and when the session comes later), no read');
     const late2 = await one('select starts_at,ends_at from public.group_sessions where id=$1', [lateAs]);
     await s4.claim(); const s4try = value(await work(s4, perGroup, 'start'));
-    await mover.query('begin'); const move2 = mover.query("update public.group_sessions set starts_at=now()+interval '5 days',ends_at=now()+interval '5 days 1 hour' where id=$1", [lateAs]);
-    await blocked(mover); await s4.query('commit'); await move2; await mover.query('commit');
+    await mover.query('begin'); await mover.query("update public.group_sessions set starts_at=now()+interval '5 days',ends_at=now()+interval '5 days 1 hour' where id=$1", [lateAs]);
+    await mover.query('commit'); await s4.query('commit');
     const kept2 = await one('select opens_at,closes_at,frozen from private.exam_windows($1) where group_id=$2', [perGroup, lateA]);
     assert.equal(kept2.frozen, true); assert.equal(+kept2.opens_at, +late2.starts_at); assert.equal(+kept2.closes_at, +late2.ends_at);
     assert.equal(+(await one('select deadline_at from private.exam_attempts where id=$1', [s4try.id])).deadline_at, +new Date(s4try.deadlineAt));
-    console.log('PASS exam race: a late Group\'s session move waits for a start, then the window keeps its opened times and the try its deadline');
+    console.log('PASS exam race: a late Group\'s session move does not wait for a start; the window keeps its opened times and the try its deadline');
     const late3 = await one('select starts_at,ends_at from public.group_sessions where id=$1', [lateBs]);
     await mover.query('begin'); await mover.query("update public.group_sessions set starts_at=now()+interval '6 days',ends_at=now()+interval '6 days 1 hour' where id=$1", [lateBs]);
     await s5.claim(); const start5 = s5.query("select public.exam_work($1,'start',null,'{}') value", [perGroup]);
-    await blocked(s5); await mover.query('commit'); const s5try = value(await start5); await s5.query('commit');
+    const s5try = value(await start5); await mover.query('commit'); await s5.query('commit'); // the start does not wait for the uncommitted move (FOR KEY SHARE)
     const kept3 = await one('select opens_at,closes_at,frozen from private.exam_windows($1) where group_id=$2', [perGroup, lateB]);
     assert.equal(kept3.frozen, true); assert.equal(+kept3.opens_at, +late3.starts_at);
     assert.equal(s5try.status, 'in_progress'); assert.ok(new Date(s5try.deadlineAt) <= new Date(late3.ends_at));
-    console.log('PASS exam race: a start waiting on a late Group\'s session move starts inside the kept window');
+    console.log('PASS exam race: a start beside an uncommitted move of a late Group\'s session starts inside the kept window');
 
     // 2. Two tabs start the same exam: one try. Two tabs hand it in: one hand-in, the other is stale.
     await s3.claim(); const tabB = await tab('s3');
