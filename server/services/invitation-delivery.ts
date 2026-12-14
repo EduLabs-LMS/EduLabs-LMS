@@ -22,6 +22,11 @@ export type MailOutcome = { outcome: 'sent'; providerRef: string | null } | { ou
 export type InvitationMessage = { to: string; link: string; expiresAt: string; idempotencyKey: string };
 export type InvitationMailer = { configured(): boolean; send(message: InvitationMessage): Promise<MailOutcome> };
 
+/**
+ * The provider reference stored with a sent invitation: a plain token, or the shape Brevo documents for a message id, `<201798300811.5787683@relay.domain.com>` (A7-15).
+ * The same rule is the database's (the check constraint and platform_record_invitation_delivery, migration 20261223120000).
+ */
+export const providerReference = /^(?:[A-Za-z0-9_.:-]{1,100}|<[A-Za-z0-9_.+=-]{1,35}@[A-Za-z0-9-]{1,20}(?:\.[A-Za-z0-9-]{1,20}){1,2}>)$/;
 export const mailSender = /^(?:[^<>\r\n@]{1,80} )?<[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+>$|^[^@\s<>\r\n]+@[^@\s<>]+\.[^@\s<>]+$/;
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -93,10 +98,11 @@ export function createInvitationMailer(env: Record<string, string | undefined> =
     if (verdict === 'timeout') return { outcome: 'unconfirmed' };
     if (verdict.error) {
      const status = verdict.error.statusCode;
-     return typeof status === 'number' && status >= 400 && status < 500 ? { outcome: 'rejected' } : { outcome: 'unconfirmed' };
+     // A7-15: 408 and 429 are "try later", not "the provider refused": unconfirmed, never a permanent failure.
+     return typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429 ? { outcome: 'rejected' } : { outcome: 'unconfirmed' };
     }
     const id = verdict.data?.id;
-    return { outcome: 'sent', providerRef: typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(id) ? id : null };
+    return { outcome: 'sent', providerRef: typeof id === 'string' && providerReference.test(id) ? id : null };
    } catch { return { outcome: 'unconfirmed' }; }
   },
  };

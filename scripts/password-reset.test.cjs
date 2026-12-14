@@ -359,6 +359,27 @@ test('source: the new server and client files write only fixed event names and h
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 const goodEnv = { BREVO_API_KEY: 'brevo_test_key', AUTH_EMAIL_FROM: 'EduLabs <accounts@mail.example.test>' };
+test('request: a refused request is not counted, and one address gets 10 emails a day (A7-06)', async () => {
+ const w = world();
+ const ask = (email, address) => service.requestPasswordReset({ email }, { address }, w.deps);
+ // The per-address window refuses the 4th request: the client's own allowance of 20 was not used up by the refusals.
+ for (let i = 0; i < 3; i++) assert.equal((await ask('victim@example.test', '203.0.113.5')).status, 202);
+ for (let i = 0; i < 30; i++) assert.equal((await ask('victim@example.test', '203.0.113.5')).status, 429, 'refused ' + i);
+ for (let i = 0; i < 16; i++) assert.equal((await ask('other' + i + '@example.test', '203.0.113.5')).status, 202, 'the client still has its allowance: ' + i);
+ // 20 requests from the client in 15 minutes were used: 3 + 16 = 19, so exactly one more is allowed and the next is refused.
+ assert.equal((await ask('last@example.test', '203.0.113.5')).status, 202); assert.equal((await ask('past@example.test', '203.0.113.5')).status, 429);
+ // A day: three emails every 15 minutes, never more than 10 in 24 hours (before: 288).
+ const d = world(); let accepted = 0;
+ for (let slot = 0; slot < 96; slot++) { for (let i = 0; i < 4; i++) if ((await service.requestPasswordReset({ email: 'day@example.test' }, { address: '198.51.100.' + (slot % 200) }, d.deps)).status === 202) accepted++; d.now.t += 15 * 60 * 1000 + 1; }
+ assert.equal(accepted, 10, 'at most 10 emails to one address in a day');
+ d.now.t += 24 * 60 * 60 * 1000;
+ assert.equal((await service.requestPasswordReset({ email: 'day@example.test' }, { address: '198.51.100.9' }, d.deps)).status, 202, 'a new day');
+ // The shared bucket (no trusted address) is not used up by refusals either.
+ const s = world();
+ for (let i = 0; i < 3; i++) await service.requestPasswordReset({ email: 'same@example.test' }, { address: null }, s.deps);
+ for (let i = 0; i < 400; i++) assert.equal((await service.requestPasswordReset({ email: 'same@example.test' }, { address: null }, s.deps)).status, 429);
+ assert.equal((await service.requestPasswordReset({ email: 'fresh@example.test' }, { address: null }, s.deps)).status, 202, 'an honest user is not locked out by refused requests');
+});
 test('mailer: not configured sends nothing; outcomes are sent, rejected (4xx) or unconfirmed (5xx, timeout, throw) and never retried', async () => {
  for (const env of [{}, { BREVO_API_KEY: 'k' }, { AUTH_EMAIL_FROM: goodEnv.AUTH_EMAIL_FROM }, { ...goodEnv, AUTH_EMAIL_FROM: 'not an address' }]) {
   let called = false; const m = service.createResetMailer(env, async () => { called = true; return {}; });
@@ -368,7 +389,9 @@ test('mailer: not configured sends nothing; outcomes are sent, rejected (4xx) or
  assert.equal(ok.configured(), true); assert.equal(await ok.send({ to: 'a@example.test', subject: 'S', html: '<p>h</p>', text: 't' }), 'sent');
  assert.equal(sent.length, 1); assert.equal(sent[0].payload.from, goodEnv.AUTH_EMAIL_FROM); assert.equal(sent[0].payload.to, 'a@example.test'); assert.equal(sent[0].payload.tag, 'edulabs-password-reset');
  const status = (code) => service.createResetMailer(goodEnv, async () => ({ error: { statusCode: code } })).send({ to: 'a@example.test', subject: 's', html: 'h', text: 't' });
- assert.equal(await status(400), 'rejected'); assert.equal(await status(401), 'rejected'); assert.equal(await status(429), 'rejected'); assert.equal(await status(500), 'unconfirmed'); assert.equal(await status(503), 'unconfirmed');
+ assert.equal(await status(400), 'rejected'); assert.equal(await status(401), 'rejected'); assert.equal(await status(403), 'rejected'); assert.equal(await status(422), 'rejected');
+ // Track G2 (A7-15): 408 and 429 are "try later", not "the provider refused" (this line used to expect 'rejected' for 429).
+ assert.equal(await status(429), 'unconfirmed'); assert.equal(await status(408), 'unconfirmed'); assert.equal(await status(500), 'unconfirmed'); assert.equal(await status(503), 'unconfirmed');
  assert.equal(await service.createResetMailer(goodEnv, async () => { throw new Error('network'); }).send({ to: 'a@example.test', subject: 's', html: 'h', text: 't' }), 'unconfirmed');
  assert.equal(await service.createResetMailer(goodEnv, () => new Promise(() => {}), 20).send({ to: 'a@example.test', subject: 's', html: 'h', text: 't' }), 'unconfirmed');
  let attempts = 0; await service.createResetMailer(goodEnv, async () => { attempts++; return { error: { statusCode: 503 } }; }).send({ to: 'a@example.test', subject: 's', html: 'h', text: 't' }); assert.equal(attempts, 1, 'never retried');

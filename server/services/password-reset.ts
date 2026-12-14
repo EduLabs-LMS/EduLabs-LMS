@@ -36,10 +36,18 @@ export async function requestPasswordReset(rawBody: unknown, client: { address: 
  if (!parsed.success) return { status: 400, body: { error: 'invalid_request' } };
  const { email, language } = parsed.data;
  // Limits first, for every address the same way. The email bucket counts every request for an address, whether or not it has an account.
- const ip = deps.limiter.take(client.address ? 'ip' : 'shared', client.address ?? 'shared');
- const mail = deps.limiter.take('email', email);
- const refused = [ip, mail].find((v) => !v.allowed);
- if (refused && !refused.allowed) { deps.log('limited'); return { status: 429, body: { error: 'rate_limited', retryAfterSeconds: refused.retryAfterSeconds } }; }
+
+ // A refused request is not counted (A7-06): what it took from the buckets that said yes is given back, so a refusal never uses up anyone's allowance.
+ const checks: { scope: string; key: string }[] = [{ scope: client.address ? 'ip' : 'shared', key: client.address ?? 'shared' }, { scope: 'email', key: email }, { scope: 'emailDay', key: email }];
+ const taken: { scope: string; key: string }[] = [];
+ for (const check of checks) {
+  const verdict = deps.limiter.take(check.scope, check.key);
+  if (!verdict.allowed) {
+   for (const t of taken) deps.limiter.release?.(t.scope, t.key);
+   deps.log('limited'); return { status: 429, body: { error: 'rate_limited', retryAfterSeconds: verdict.retryAfterSeconds } };
+  }
+  taken.push(check);
+ }
  // Not configured means nobody can be sent anything: the same 503 for every address.
  const origin = deps.origin();
  if (!origin || !deps.mailer.configured()) { deps.log('unavailable'); return { status: 503, body: { error: 'unavailable' } }; }
@@ -76,7 +84,7 @@ export async function deliverResetEmail(email: string, language: ResetLanguage |
 
 /**
  * The same Brevo account, key and sender as the teacher invitation (BREVO_API_KEY, AUTH_EMAIL_FROM). Not configured means "not sent". A 4xx from
- * Brevo is `rejected`; a timeout, 5xx or network failure is `unconfirmed` (the provider may still have sent it), and nothing is retried.
+ * Brevo is `rejected`, except 408 and 429 (too slow, too many requests: the provider did not refuse, A7-15), which are `unconfirmed` like a timeout, 5xx or network failure (the provider may still have sent it), and nothing is retried.
  */
 export function createResetMailer(env: Record<string, string | undefined> = process.env, transport?: MailTransport, timeoutMs = 15000): ResetMailer {
  const apiKey = env.BREVO_API_KEY?.trim(), from = env.AUTH_EMAIL_FROM?.trim();
@@ -92,7 +100,7 @@ export function createResetMailer(env: Record<string, string | undefined> = proc
      new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), timeoutMs).unref?.()),
     ]);
     if (verdict === 'timeout') return 'unconfirmed';
-    if (verdict.error) { const status = verdict.error.statusCode; return typeof status === 'number' && status >= 400 && status < 500 ? 'rejected' : 'unconfirmed'; }
+    if (verdict.error) { const status = verdict.error.statusCode; return typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429 ? 'rejected' : 'unconfirmed'; }
     return 'sent';
    } catch { return 'unconfirmed'; }
   },

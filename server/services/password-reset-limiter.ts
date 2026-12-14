@@ -10,7 +10,8 @@ import { isIP } from 'node:net';
 
 export type LimitRule = { limit: number; windowMs: number };
 export type LimitVerdict = { allowed: true } | { allowed: false; retryAfterSeconds: number };
-export type Limiter = { take(scope: string, key: string): LimitVerdict };
+/** `release` gives back one count taken by `take` (A7-06: a request that is refused must not use up the allowance of the other buckets). */
+export type Limiter = { take(scope: string, key: string): LimitVerdict; release?(scope: string, key: string): void };
 
 export function createLimiter(rules: Record<string, LimitRule>, now: () => number = Date.now, maxKeys = 20000): Limiter {
  const buckets = new Map<string, { windowStart: number; count: number }>();
@@ -31,12 +32,20 @@ export function createLimiter(rules: Record<string, LimitRule>, now: () => numbe
   bucket.count++;
   return { allowed: true };
   },
+  release(scope, key) {
+  const bucket = buckets.get(scope + ':' + createHash('sha256').update(key).digest('base64url'));
+  if (bucket && bucket.count > 0) bucket.count--;
+  },
  };
 }
 
-/** 3 emails per address and 20 requests per client address in 15 minutes; one shared bucket of 200 when no client address can be trusted. */
+/**
+ * 3 emails per address in 15 minutes and 10 a day (A7-06: one victim could be sent 288 a day), and 20 requests per client address in 15 minutes; one shared
+ * bucket of 200 when no client address can be trusted (the deploy check makes sure the address header is set, so that bucket is not the normal case).
+ */
 export const passwordResetRules: Record<string, LimitRule> = {
  email: { limit: 3, windowMs: 15 * 60 * 1000 },
+ emailDay: { limit: 10, windowMs: 24 * 60 * 60 * 1000 },
  ip: { limit: 20, windowMs: 15 * 60 * 1000 },
  shared: { limit: 200, windowMs: 15 * 60 * 1000 },
 };

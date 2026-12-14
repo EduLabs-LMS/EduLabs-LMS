@@ -58,8 +58,9 @@ test('mailer: outcomes are classified honestly (sent, rejected, unconfirmed) and
  assert.deepEqual(JSON.parse(JSON.stringify(out)), { outcome: 'sent', providerRef: 'msg_123' });
  assert.equal(sentPayloads.length, 1); assert.equal(sentPayloads[0].key, 'teacher-invitation-' + uuid(9)); assert.equal(sentPayloads[0].payload.to, 'teacher@example.test'); assert.equal(sentPayloads[0].payload.from, goodEnv.AUTH_EMAIL_FROM);
  assert.deepEqual(JSON.parse(JSON.stringify(await delivery(goodEnv, async () => ({ data: { id: 'bad id with spaces' } })).mailer.send(message()))), { outcome: 'sent', providerRef: null });
- for (const statusCode of [400, 401, 403, 422, 429]) assert.equal((await delivery(goodEnv, async () => ({ error: { statusCode } })).mailer.send(message())).outcome, 'rejected', String(statusCode));
- for (const statusCode of [500, 502, 503, null, undefined]) assert.equal((await delivery(goodEnv, async () => ({ error: { statusCode } })).mailer.send(message())).outcome, 'unconfirmed', String(statusCode));
+ // Track G2 (A7-15): 408 and 429 moved from 'rejected' to 'unconfirmed' ("try later", not "the provider refused"); a refusal is still 400, 401, 403, 422.
+ for (const statusCode of [400, 401, 403, 422]) assert.equal((await delivery(goodEnv, async () => ({ error: { statusCode } })).mailer.send(message())).outcome, 'rejected', String(statusCode));
+ for (const statusCode of [408, 429, 500, 502, 503, null, undefined]) assert.equal((await delivery(goodEnv, async () => ({ error: { statusCode } })).mailer.send(message())).outcome, 'unconfirmed', String(statusCode));
  let attempts = 0;
  assert.equal((await delivery(goodEnv, async () => { attempts++; throw Error('socket hang up'); }).mailer.send(message())).outcome, 'unconfirmed'); assert.equal(attempts, 1, 'a thrown call is not retried');
  assert.equal((await delivery(goodEnv, () => new Promise(() => {}), 20).mailer.send(message())).outcome, 'unconfirmed', 'no verdict inside the deadline');
@@ -86,8 +87,11 @@ test('mailer: the Brevo transport posts one request with the key only in the hea
  await brevo(reply(201, { messageId: 'abc123' }), { ...goodEnv, AUTH_EMAIL_FROM: 'EduLabs <a@b.test>' }).send(message());
  assert.deepEqual(JSON.parse(calls[0].init.body).sender, { name: 'EduLabs', email: 'a@b.test' });
  assert.deepEqual(JSON.parse(JSON.stringify(await brevo(reply(201, { messageId: 'abc123' })).send(message()))), { outcome: 'sent', providerRef: 'abc123' });
- for (const status of [400, 401, 403, 429]) { assert.equal((await brevo(reply(status, {})).send(message())).outcome, 'rejected', String(status)); assert.equal(calls.length, 1, 'one request per send'); }
- for (const status of [500, 502, 503]) { assert.equal((await brevo(reply(status, {})).send(message())).outcome, 'unconfirmed', String(status)); assert.equal(calls.length, 1, 'one request per send'); }
+ // Track G2 (A7-15): Brevo's documented message id shape is <id@host>; it is stored (it used to be dropped as null), and a shape that is not a message id still is not.
+ for (const id of ['<201798300811.5787683@relay.domain.com>', '<202401011200.12345678901@smtp-relay.mailin.fr>']) assert.deepEqual(JSON.parse(JSON.stringify(await brevo(reply(201, { messageId: id })).send(message()))), { outcome: 'sent', providerRef: id });
+ for (const id of ['<a b@c.d>', '<x@y>z>', '<>', '<' + 'a'.repeat(60) + '@example.test>', 'a@b.c']) assert.deepEqual(JSON.parse(JSON.stringify(await brevo(reply(201, { messageId: id })).send(message()))), { outcome: 'sent', providerRef: null }, id);
+ for (const status of [400, 401, 403]) { assert.equal((await brevo(reply(status, {})).send(message())).outcome, 'rejected', String(status)); assert.equal(calls.length, 1, 'one request per send'); }
+ for (const status of [408, 429, 500, 502, 503]) { assert.equal((await brevo(reply(status, {})).send(message())).outcome, 'unconfirmed', String(status)); assert.equal(calls.length, 1, 'one request per send'); }
  assert.equal((await brevo(() => { throw Error('network down'); }).send(message())).outcome, 'unconfirmed'); assert.equal(calls.length, 1, 'a thrown fetch is not retried');
 });
 test('mailer: the message carries the link only in the body, escapes it, and never leaves the secret in a subject', () => {
