@@ -899,3 +899,17 @@ devices and browsers, which a browser-only flag could not.
 - **Link secrets are made in the database (A3-10)**, 32 random bytes as 43 characters, returned once; only the hash is stored; a client-chosen token is refused; the course must be published. Server, screens and migration deploy together.
 - **Students beyond 1,000 (A3-08):** a `student` read by id and keyset paging by (name, id); the 1,000 cap is gone.
 - **Applying it:** the owner's chat reviews the draft, applies it on dev, and runs the checks listed in `docs/ai/fixes/TRACK-07-enrollment-reports.md`.
+
+## The worker, the poll and retention (fix track 8a, 2026-12-15; branch `claude/fix-08a-worker`, migration draft `20261222120000_worker_retention.sql`)
+
+- **Decision (audit, FIX_LIST group 8, part G1; A7-03, A7-04, A7-05, A7-08, A7-09, A7-10, A7-16, Part 7 decisions of 2026-11-18):** the worker is required for V1 and is monitored, restarted when unhealthy and tells a person; push stays off
+  until it is checked on staging (`NOTIFICATION_WORKER_PUSH` is `false` in every env example). The 30-second poll asks a `count` action, not a page of rows. A notice that opens nothing (a lesson no longer published or no longer reachable, a suspended or
+  expired enrollment, a homework, exam or support notice without a link) is neither listed nor counted; `account_approved` is informational and still counts. A session notice is "closed" by a stored flag once its session has started
+  (a class-started notice a day after it ended).
+- **A 401 or 403 from the push provider means "stop and alert", never a failed row.** The worker stops sending, gives the unsent jobs back with `release` (the attempt stays counted, so a bad subscription still ends after 8 tries), pauses push for 15 minutes
+  (`WORKER_PUSH_HALT_MINUTES`), and the host monitor tells a person. The database no longer treats 401 or 403 as permanent.
+- **Retention** (weekly, batched, bounded, logged with counts, one worker at a time): deliveries 14 days after their notice; read notices over 90 days, any notice over 365 days, notices of revoked or closed events a day after; `support_requests` over 1 day; inactive
+  subscriptions over 30 days with no delivery. **Notification events, tickets, messages and audit rows are never deleted** (events are the "announced once" memory of A7-02). Questions on the 365-day bound are in the track write-up.
+- **Storage cleanup runs in the worker** (daily, `WORKER_STORAGE_MODE`: `off`, `report` (default), `apply`), with the exam upload list added; **orphans are only counted, never removed**. The operator script stays for development.
+- **Alerts come from the host monitor only** (e-mail through Brevo, a webhook, or both, set in `/etc/edulabs/monitor.env`); the worker holds no mail or webhook secret. The destination is not decided: until it is set the monitor says "alerts not configured".
+- **Applying it:** the owner's chat reviews the draft, applies it on dev, installs the worker and the monitor as listed in `docs/ai/fixes/TRACK-08a-worker-retention.md`, and runs the checks there. Open owner questions are listed there.

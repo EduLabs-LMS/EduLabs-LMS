@@ -656,3 +656,12 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   and the node tests that pin the contract, the runner lists, `READS` and the Track 06 hash pin (now `track07`).
 - A test that builds enrollments with triggers off (`reports-scope.sql`) must insert the `private.enrollment_periods` rows itself.
 - Run: `LMS_SQL_ONLY=enrollment-reports,student-administration,lock-set-run,reports,reports-scope,group-move,demo-students-screen,time-limits-fanout`, then the races by name.
+
+## The worker, the poll and retention (`claude/fix-08a-worker`, migration draft `20261222120000_worker_retention.sql`)
+
+- Proof: `supabase/tests/worker-retention.sql` (95 checks, registered before `live-class`; rolls back; synthetic data only: the pins, a notice that opens nothing, the `count` action, the closed flag, a 200 claim and `release`, retention, the Storage list, the stats); the races
+  `scripts/notification-bell-proof.cjs` (the Part 7 poll timing at 292 and 1,168 rows and on page 6; `LMS_BELL_MEASURE=1` prints and asserts nothing, which is how the "before" numbers were taken) and `scripts/worker-retention-concurrency.cjs` (two workers claim 200 and 200 with no job twice, two
+  workers start retention, a student's row held while retention runs, 12,000 old notices in bounded calls), both in `RACES` and mapped in `RACE_SUITES`; and `node --test scripts/worker.test.cjs` (25 tests, in `npm test`: the loop and its 200 and 20, the 401 and 403 rule, retention and Storage from the loop,
+  the status file, the watchdog, and `infra/monitor.sh` and `infra/alert.sh` with stand-in `docker` and `curl`; the shell tests skip where bash is missing and use no git).
+- Existing tests changed (each listed in `docs/ai/fixes/TRACK-08a-worker-retention.md`): `time-limits-fanout.sql` (74 functions carry `lock_timeout`, the new worker md5), the suite-order regular expressions of `content-locks.test.cjs`, `run-locks.test.cjs` and `time-limits.test.cjs`, and the `track08a` pins of `teacher-foundation.test.cjs`.
+- A migration that replaces `notification_command` or `notification_worker` must set `lock_timeout` again and move the md5 pins of `worker-retention.sql` and `time-limits-fanout.sql`. Run `LMS_SQL_ONLY=worker-retention,time-limits-fanout,notifications-support,group-notifications,live-class,demo-notifications`, then the races by name.
