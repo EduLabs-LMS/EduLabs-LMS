@@ -1,6 +1,12 @@
 // Native local PostgreSQL only; invoked after existing website-concurrency fixtures.
 const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 module.exports=async(makeClient,admin)=>{
+ // A2b-10 (20261216120000_website_off.sql) revoked these functions from every client role; this script tests their BODIES, so it restores the old grants in its own throwaway clone (the migration header's restore list).
+ await admin.query(`grant usage on schema website_public to anon,authenticated;
+  grant execute on function website_public.catalog(text,uuid,uuid,integer,uuid),website_public.domain_lookup(text),website_public.asset(text,uuid) to anon,authenticated;
+  grant execute on function public.public_teacher_catalog(text,uuid,uuid,integer,uuid),public.resolve_teacher_website(text),public.public_teacher_asset(text,uuid) to anon,authenticated;
+  grant execute on function private.website_command(text,uuid,bigint,jsonb),private.set_student_stage_preference(uuid,uuid,bigint) to authenticated;
+  grant execute on function public.teacher_website_command(text,uuid,bigint,jsonb),public.set_student_stage_preference(uuid,uuid,bigint) to authenticated`);
  const clients=[],org='20000000-0000-0000-0000-000000000001';
  async function actor(role){const c=await makeClient();clients.push(c);c.pid=(await c.query('select pg_backend_pid() pid')).rows[0].pid;c.begin=async()=>{await c.query("begin;set local lock_timeout='5s';set local role "+role);if(role==='authenticated')await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({iss:'https://gmvouqgjbtbkbhrdruzu.supabase.co/auth/v1',aud:'authenticated',role,sub:'10000000-0000-0000-0000-000000000001'})]);};return c;}
  const rev=async()=>(await admin.query('select revision from public.organization_websites where organization_id=$1',[org])).rows[0].revision;

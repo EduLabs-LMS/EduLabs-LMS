@@ -1,5 +1,8 @@
 -- Disposable local PostgreSQL only. Every fixture and existing-row change rolls back.
 begin;
+-- A2b-10 (20261216120000_website_off.sql) revoked set_student_stage_preference from every client role. This suite tests its BODY, so it restores the old
+-- grant inside its own transaction (rolled back at the end). supabase/tests/website-off.sql proves the revoked state.
+grant execute on function private.set_student_stage_preference(uuid,uuid,bigint),public.set_student_stage_preference(uuid,uuid,bigint) to authenticated;
 create temp table academic_results(name text primary key);
 grant select,insert on academic_results to authenticated,anon;
 create function pg_temp.ok(v boolean,label text) returns void language plpgsql as $$begin

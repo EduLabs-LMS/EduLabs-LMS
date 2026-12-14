@@ -1,5 +1,12 @@
 -- Local synthetic rollback only. No connected identities or Storage API calls.
 begin;
+-- A2b-10 (20261216120000_website_off.sql) revoked the website and stage-selector functions from every client role. This suite tests their BODIES,
+-- so it restores the old grants inside its own transaction (the migration header's restore list; rolled back at the end). supabase/tests/website-off.sql proves the revoked state.
+grant usage on schema website_public to anon,authenticated;
+grant execute on function website_public.catalog(text,uuid,uuid,integer,uuid),website_public.domain_lookup(text),website_public.asset(text,uuid) to anon,authenticated;
+grant execute on function public.public_teacher_catalog(text,uuid,uuid,integer,uuid),public.resolve_teacher_website(text),public.public_teacher_asset(text,uuid) to anon,authenticated;
+grant execute on function private.website_command(text,uuid,bigint,jsonb),private.set_student_stage_preference(uuid,uuid,bigint) to authenticated;
+grant execute on function public.teacher_website_command(text,uuid,bigint,jsonb),public.set_student_stage_preference(uuid,uuid,bigint) to authenticated;
 create temp table domain_results(name text primary key);grant select,insert on domain_results to anon,authenticated,service_role;
 create function pg_temp.ok(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'FAILED %',label;end if;insert into pg_temp.domain_results values(label);end$$;
 create function pg_temp.denied(sql text,code text,label text) returns void language plpgsql as $$declare caught text;msg text;begin begin execute sql;exception when others then get stacked diagnostics caught=returned_sqlstate,msg=message_text;end;if caught is distinct from code then raise exception 'FAILED % expected % got % (%)',label,code,caught,msg;end if;insert into pg_temp.domain_results values(label);end$$;

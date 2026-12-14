@@ -1,6 +1,9 @@
 -- Disposable local PostgreSQL only. Synthetic verified-gateway claims exercise database
 -- authorization, not token signatures. Every change rolls back; no real account exists.
 begin;
+-- A2b-10 (20261216120000_website_off.sql) revoked set_student_stage_preference from every client role. This suite tests its BODY, so it restores the old
+-- grant inside its own transaction (rolled back at the end). supabase/tests/website-off.sql proves the revoked state.
+grant execute on function private.set_student_stage_preference(uuid,uuid,bigint),public.set_student_stage_preference(uuid,uuid,bigint) to authenticated;
 create temp table pap_results(name text primary key);
 create temp table pap_users(label text primary key,id uuid not null);
 grant select,insert on pap_results,pap_users to authenticated,anon;
