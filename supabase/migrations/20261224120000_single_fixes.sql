@@ -395,6 +395,229 @@ begin
  end loop;
 end$function$;
 
+-- ---------------------------------------------------------------------------------------
+-- A5-05 and A5-06: private.homework_work.
+--   A5-05: a save with a null or incomplete payload is refused at the top (23514 'Invalid answer snapshot'), before anything is deleted.
+--   A5-06: an essay answer may be 20,000 characters in Arabic as in English. The table limit was 30,000 bytes (about 15,000 Arabic letters, two bytes each, and a raw table
+--   error beyond it). Option taken: the table limit is raised to 80,000 bytes, which holds 20,000 Arabic letters (40,000 bytes) with room for the option list; the function checks
+--   the stored size itself and answers the existing 'Invalid question answer' (23514) for anything that would not fit (for example 20,000 four-byte characters), so a raw
+--   table error never reaches a student. The character limit (20,000) is unchanged. The other option (counting bytes in the function) would have kept Arabic at about 15,000.
+--   starts from its latest definition (20261218120000_run_locks, track D1, which carries the A5-10 order; 20261220120000_time_limits_fanout set lock_timeout with alter function).
+-- ---------------------------------------------------------------------------------------
+alter table public.homework_responses drop constraint homework_responses_response_check;
+alter table public.homework_responses add constraint homework_responses_response_check check (octet_length(response::text)<=80000) not valid;
+alter table public.homework_responses validate constraint homework_responses_response_check;
+create or replace function private.homework_work(p_assignment uuid, p_action text, p_submission uuid DEFAULT NULL::uuid, p_revision bigint DEFAULT NULL::bigint, p_data jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+#variable_conflict use_column
+declare a public.homework_assignments;s public.homework_submissions;c private.homework_corrections;u uuid:=(select private.current_app_user_id());
+ q public.homework_questions;r jsonb;f jsonb;asset uuid;ids uuid[];keys uuid[];points numeric;total numeric;previous jsonb;annotation private.homework_annotations;ordinal integer;
+ latest public.homework_submissions;at_ timestamptz;stored jsonb;note text;keep_ boolean;
+begin
+ if u is null or not private.is_active_user() or octet_length(p_data::text)>500000 then raise exception 'Authentication or payload invalid' using errcode='42501';end if;
+ -- A5-05: a save needs a complete snapshot (answers and fileIds, both lists). A null or incomplete payload used to pass the checks below (a null comparison is not a refusal) and
+ -- then deleted the draft's answers. Refused first, with the words the later check has always used.
+ if p_action='save' and (p_data is null or jsonb_typeof(p_data->'answers') is distinct from 'array' or jsonb_typeof(p_data->'fileIds') is distinct from 'array') then raise exception 'Invalid answer snapshot' using errcode='23514';end if;
+ -- Authoring/unpublication take an exclusive root lock. Student work holds a shared
+ -- root lock and serializes only the exact student's submission/correction rows.
+ select * into a from public.homework_assignments where id=p_assignment for share;
+ if a.id is null then raise exception 'Homework unavailable' using errcode='42501';end if;
+ if p_action in ('start','retry','save','submit') then perform 1 from public.enrollments e where e.offering_id=a.offering_id and e.user_id=u for share;end if;
+ if p_action='start' then
+  if not private.homework_enrolled(a.id) then raise exception 'Active enrollment required' using errcode='42501';end if;
+  perform pg_advisory_xact_lock(hashtextextended(a.id::text||u::text,0));
+  select * into s from public.homework_submissions where assignment_id=a.id and user_id=u order by number desc limit 1 for update;
+  if not private.homework_enrolled(a.id) then raise exception 'Enrollment expired during start' using errcode='42501';end if;
+  if s.status='draft' then return private.homework_submission_json(s.id);end if;
+  if a.workflow='questions' then
+   if s.id is not null then return private.homework_submission_json(s.id);end if;
+   if exists(select 1 from private.homework_solutions_seen x where x.assignment_id=a.id and x.user_id=u) then raise exception 'No tries left' using errcode='PT409',detail='{"reason":"no_tries_left"}';end if;
+   at_:=clock_timestamp();
+   if private.homework_is_late(at_,a.deadline_at) and not a.late_allowed then raise exception 'Deadline passed' using errcode='PT409',detail='{"reason":"deadline_passed"}';end if;
+   insert into public.homework_submissions(assignment_id,user_id,number,created_at) values(a.id,u,1,at_) returning * into s;
+   return private.homework_submission_json(s.id);
+  end if;
+  if s.id is not null and not exists(select 1 from private.homework_corrections where submission_id=s.id and status='resubmit_required' and released_at is not null) then return private.homework_submission_json(s.id);end if;
+  ordinal:=coalesce(s.number,0)+1;
+  insert into public.homework_submissions(assignment_id,user_id,number) values(a.id,u,ordinal) returning * into s;
+  return private.homework_submission_json(s.id);
+ end if;
+ if p_action='stop' then
+  if a.workflow<>'questions' then raise exception 'Tries are not available for this homework' using errcode='23514';end if;
+  if not private.homework_enrolled(a.id) then raise exception 'Active enrollment required' using errcode='42501';end if;
+  perform pg_advisory_xact_lock(hashtextextended(a.id::text||u::text,0));
+  select * into latest from public.homework_submissions where assignment_id=a.id and user_id=u order by number desc limit 1 for update;
+  select * into s from public.homework_submissions where id=p_submission and assignment_id=a.id and user_id=u;
+  if s.id is null or latest.id is null then raise exception 'Submission unavailable' using errcode='42501';end if;
+  if latest.id<>s.id or s.status<>'submitted' or p_revision is null or s.revision<>p_revision then raise exception 'Homework changed; reload' using errcode='PT409';end if;
+  if not private.homework_enrolled(a.id) then raise exception 'Enrollment expired during work' using errcode='42501';end if;
+  if private.homework_solutions_rule(a.id,u) or exists(select 1 from private.homework_solutions_seen x where x.assignment_id=a.id and x.user_id=u) then return private.homework_submission_json(s.id);end if;
+  insert into private.homework_solutions_seen(assignment_id,user_id,opened_at,deadline_at,reason) values(a.id,u,clock_timestamp(),a.deadline_at,'stopped');
+  insert into private.homework_audit(assignment_id,submission_id,actor,action) values(a.id,s.id,u,'stopped');
+  return private.homework_submission_json(s.id);
+ end if;
+ if p_action='retry' then
+  if a.workflow<>'questions' then raise exception 'Tries are not available for this homework' using errcode='23514';end if;
+  if not private.homework_enrolled(a.id) then raise exception 'Active enrollment required' using errcode='42501';end if;
+  perform pg_advisory_xact_lock(hashtextextended(a.id::text||u::text,0));
+  select * into latest from public.homework_submissions where assignment_id=a.id and user_id=u order by number desc limit 1 for update;
+  select * into s from public.homework_submissions where id=p_submission and assignment_id=a.id and user_id=u;
+  if s.id is null or latest.id is null then raise exception 'Submission unavailable' using errcode='42501';end if;
+  -- A second tab asking for the same next try gets it.
+  if latest.status='draft' and latest.number=s.number+1 then return private.homework_submission_json(latest.id);end if;
+  if latest.id<>s.id or s.status<>'submitted' then raise exception 'Homework changed; reload' using errcode='PT409';end if;
+  -- The solutions were open for this student when the deadline changed: the tries ended then.
+  if exists(select 1 from private.homework_solutions_seen x where x.assignment_id=a.id and x.user_id=u) then raise exception 'No tries left' using errcode='PT409',detail='{"reason":"no_tries_left"}';end if;
+  at_:=clock_timestamp();
+  if private.homework_is_late(at_,a.deadline_at) then raise exception 'Deadline passed' using errcode='PT409',detail='{"reason":"deadline_passed"}';end if;
+  if s.number>=a.max_tries then raise exception 'No tries left' using errcode='PT409',detail='{"reason":"no_tries_left"}';end if;
+  if not private.homework_enrolled(a.id) then raise exception 'Enrollment expired during retry' using errcode='42501';end if;
+  insert into public.homework_submissions(assignment_id,user_id,number,created_at) values(a.id,u,s.number+1,at_) returning * into latest;
+  if a.tries_mode='fix_mistakes' then
+   for q in select * from public.homework_questions where assignment_id=a.id order by position loop
+    keep_:=case when q.type='essay' then q.points>0
+      and exists(select 1 from private.homework_marks m where m.submission_id=s.id and m.question_id=q.id and m.points is not null and m.points>=q.points)
+      and exists(select 1 from private.homework_corrections hc where hc.submission_id=s.id and hc.released_at is not null)
+     else exists(select 1 from public.homework_responses hr join private.homework_keys hk on hk.question_id=hr.question_id where hr.submission_id=s.id and hr.question_id=q.id and cardinality(hk.correct_ids)>0
+      and array(select x::uuid from jsonb_array_elements_text(hr.response->'optionIds') x order by 1)=array(select y from unnest(hk.correct_ids) y order by 1)) end;
+    if keep_ then
+     insert into public.homework_responses(submission_id,question_id,response) select latest.id,q.id,hr.response from public.homework_responses hr where hr.submission_id=s.id and hr.question_id=q.id;
+     insert into public.homework_submission_files(submission_id,question_id,upload_id) select latest.id,q.id,hf.upload_id from public.homework_submission_files hf where hf.submission_id=s.id and hf.question_id=q.id;
+     insert into private.homework_carried(submission_id,question_id,source_submission_id)
+      values(latest.id,q.id,coalesce((select k.source_submission_id from private.homework_carried k where k.submission_id=s.id and k.question_id=q.id),s.id));
+    end if;
+   end loop;
+  end if;
+  insert into private.homework_audit(assignment_id,submission_id,actor,action) values(a.id,latest.id,u,'retry');
+  return private.homework_submission_json(latest.id);
+ end if;
+ -- A5-10: the caller's right to this submission is checked on an unlocked read BEFORE the row is locked, so a person who only knows a submission id
+ -- cannot make its owner's save wait. The same refusals, with the same words, are made again under the lock below, as before.
+ select * into s from public.homework_submissions where id=p_submission and assignment_id=a.id;
+ if s.id is null then raise exception 'Submission unavailable' using errcode='42501';end if;
+ if p_action in ('save','submit') then
+  if s.user_id<>u or not private.homework_enrolled(a.id) then raise exception 'Student work denied' using errcode='42501';end if;
+ elsif p_action not in ('grade','release','annotate') or not private.homework_staff(a.id,case when p_action='release' then 'release' else 'correct' end) then raise exception 'Correction denied' using errcode='42501';end if;
+ select * into s from public.homework_submissions where id=p_submission and assignment_id=a.id for update;
+ if s.id is null then raise exception 'Submission unavailable' using errcode='42501';end if;
+ if p_action in ('save','submit') then
+  if s.user_id<>u or not private.homework_enrolled(a.id) then raise exception 'Student work denied' using errcode='42501';end if;
+  if p_action='submit' and s.status='submitted' then return private.homework_submission_json(s.id);end if;
+  if s.status<>'draft' then raise exception 'Submitted work is immutable' using errcode='PT409';end if;
+  if p_revision is null or s.revision<>p_revision then raise exception 'Answers changed; reload' using errcode='PT409';end if;
+  if a.workflow='questions' and exists(select 1 from private.homework_solutions_seen x where x.assignment_id=a.id and x.user_id=u) then raise exception 'No tries left' using errcode='PT409',detail='{"reason":"no_tries_left"}';end if;
+  at_:=clock_timestamp();
+  if a.workflow='questions' and private.homework_is_late(at_,a.deadline_at,s.created_at) and (not a.late_allowed or s.number>1
+   or exists(select 1 from public.homework_submissions x where x.assignment_id=a.id and x.user_id=u and x.status='submitted')) then
+   raise exception 'Deadline passed' using errcode='PT409',detail='{"reason":"deadline_passed"}';end if;
+  if p_action='save' then
+   if jsonb_typeof(p_data->'answers')<>'array' or jsonb_array_length(p_data->'answers')>100 or jsonb_typeof(p_data->'fileIds')<>'array' or jsonb_array_length(p_data->'fileIds')>10 then raise exception 'Invalid answer snapshot' using errcode='23514';end if;
+   if (a.mode='FILE_UPLOAD' and jsonb_array_length(p_data->'answers')<>0) or (a.mode='PLATFORM_QUESTIONS' and jsonb_array_length(p_data->'fileIds')<>0) then raise exception 'Wrong submission mode' using errcode='23514';end if;
+   if (select count(distinct value->>'questionId') from jsonb_array_elements(p_data->'answers'))<>jsonb_array_length(p_data->'answers') then raise exception 'Duplicate question' using errcode='23514';end if;
+   -- Kept answers stay exactly as they are.
+   delete from public.homework_responses x where x.submission_id=s.id and not exists(select 1 from private.homework_carried k where k.submission_id=s.id and k.question_id=x.question_id);
+   delete from public.homework_submission_files x where x.submission_id=s.id and (x.question_id is null or not exists(select 1 from private.homework_carried k where k.submission_id=s.id and k.question_id=x.question_id));
+   for r in select value from jsonb_array_elements(p_data->'answers') loop
+    select * into q from public.homework_questions where id=(r->>'questionId')::uuid and assignment_id=a.id;
+    if q.id is null or jsonb_typeof(r->'optionIds')<>'array' or jsonb_typeof(r->'fileIds')<>'array' or jsonb_typeof(r->'text')<>'string' or length(r->>'text')>20000 then raise exception 'Invalid question answer' using errcode='23514';end if;
+    ids:=array(select value::uuid from jsonb_array_elements_text(r->'optionIds'));
+    -- A5-06: the table keeps an answer to 80,000 bytes. 20,000 characters is the limit for every language; this refuses what could not be stored, in the same words, before the table does.
+    if octet_length(jsonb_build_object('optionIds',to_jsonb(ids),'text',r->>'text')::text)>80000 then raise exception 'Invalid question answer' using errcode='23514';end if;
+    if cardinality(ids)<>(select count(distinct v) from unnest(ids) v) or (q.type='single_choice' and cardinality(ids)>1) or exists(select 1 from unnest(ids) v where not exists(select 1 from public.homework_options where id=v and question_id=q.id)) then raise exception 'Invalid answer choices' using errcode='23514';end if;
+    if exists(select 1 from private.homework_carried k where k.submission_id=s.id and k.question_id=q.id) then
+     select response into stored from public.homework_responses where submission_id=s.id and question_id=q.id;
+     if array(select x from unnest(ids) x order by 1) is distinct from array(select y::uuid from jsonb_array_elements_text(stored->'optionIds') y order by 1)
+      or (r->>'text') is distinct from coalesce(stored->>'text','')
+      or array(select z::uuid from jsonb_array_elements_text(r->'fileIds') z order by 1) is distinct from array(select hf.upload_id from public.homework_submission_files hf where hf.submission_id=s.id and hf.question_id=q.id order by 1) then
+      raise exception 'A right answer from your last try cannot change' using errcode='23514';end if;
+     continue;
+    end if;
+    if q.type='essay' then
+     ordinal:=case when a.workflow='questions' then 1 else 4 end;
+     if cardinality(ids)<>0 or jsonb_array_length(r->'fileIds')>ordinal or (q.response_mode='text' and jsonb_array_length(r->'fileIds')>0) or (q.response_mode='photo' and length(r->>'text')>0) then raise exception 'Wrong written answer format' using errcode='23514';end if;
+    elsif jsonb_array_length(r->'fileIds')>0 or length(r->>'text')>0 then raise exception 'Choice answers cannot contain files/text' using errcode='23514';end if;
+    insert into public.homework_responses(submission_id,question_id,response) values(s.id,q.id,jsonb_build_object('optionIds',to_jsonb(ids),'text',r->>'text'));
+    for f in select value from jsonb_array_elements(r->'fileIds') loop
+     asset:=(f#>>'{}')::uuid;perform private.homework_asset(a.id,asset,'submission',s.id);
+     if a.workflow='questions' and not exists(select 1 from private.homework_uploads x where x.id=asset and x.mime in ('image/png','image/jpeg','image/webp')) then raise exception 'Photo answers are images only' using errcode='23514';end if;
+     insert into public.homework_submission_files(submission_id,question_id,upload_id) values(s.id,q.id,asset);
+    end loop;
+   end loop;
+   for f in select value from jsonb_array_elements(p_data->'fileIds') loop
+    asset:=(f#>>'{}')::uuid;perform private.homework_asset(a.id,asset,'submission',s.id);insert into public.homework_submission_files(submission_id,upload_id) values(s.id,asset);
+   end loop;
+   if (select count(*) from public.homework_submission_files where submission_id=s.id)>10 then raise exception 'Maximum ten files per submission' using errcode='23514';end if;
+  else
+   if a.mode='FILE_UPLOAD' and not exists(select 1 from public.homework_submission_files where submission_id=s.id) then raise exception 'Upload your completed work before submitting' using errcode='23514';end if;
+   -- A completely empty online draft is not a successful submission/unlock event.
+   if a.mode='PLATFORM_QUESTIONS' and not exists(select 1 from public.homework_responses where submission_id=s.id and (jsonb_array_length(response->'optionIds')>0 or length(trim(response->>'text'))>0)) and not exists(select 1 from public.homework_submission_files where submission_id=s.id) then raise exception 'Answer at least one question before submitting' using errcode='23514';end if;
+   for q in select * from public.homework_questions where assignment_id=a.id order by position loop
+    -- A kept answer keeps the mark it earned.
+    select m.points,m.feedback into points,note from private.homework_carried k join private.homework_marks m on m.submission_id=k.source_submission_id and m.question_id=k.question_id where k.submission_id=s.id and k.question_id=q.id;
+    if found then insert into private.homework_marks(submission_id,question_id,points,feedback) values(s.id,q.id,points,note);continue;end if;
+    select response into r from public.homework_responses where submission_id=s.id and question_id=q.id;
+    if q.type='essay' then points:=null;else
+     ids:=coalesce(array(select value::uuid from jsonb_array_elements_text(r->'optionIds')),'{}');select correct_ids into keys from private.homework_keys where question_id=q.id;
+     if cardinality(keys)=0 then raise exception 'Published key is invalid' using errcode='23514';end if;
+     points:=case when cardinality(ids)=cardinality(keys) and ids@>keys and keys@>ids then q.points else 0 end;
+    end if;
+    insert into private.homework_marks(submission_id,question_id,points) values(s.id,q.id,points);
+   end loop;
+   -- Nothing left for a teacher (every mark is set): the result is released now, by the rule (released_by null, so no notice).
+   keep_:=a.mode='PLATFORM_QUESTIONS' and not exists(select 1 from private.homework_marks where submission_id=s.id and points is null);
+   insert into private.homework_corrections(submission_id,status,score,released_at) values(s.id,case when keep_ then 'corrected' else 'under_correction' end,
+    case when keep_ then (select sum(m.points) from private.homework_marks m where m.submission_id=s.id) end,case when keep_ then at_ end);
+   update public.homework_submissions set status='submitted',submitted_at=at_,missed_deadline=case when a.workflow='questions' then private.homework_is_late(at_,a.deadline_at,s.created_at) else private.homework_is_late(at_,a.deadline_at) end where id=s.id;
+   insert into private.homework_audit(assignment_id,submission_id,actor,action) values(a.id,s.id,u,'submitted');
+  end if;
+  if not private.homework_enrolled(a.id) then raise exception 'Enrollment expired during work' using errcode='42501';end if;
+  update public.homework_submissions set revision=revision+1,updated_at=clock_timestamp() where id=s.id;
+  return private.homework_submission_json(s.id);
+ end if;
+ if p_action not in ('grade','release','annotate') or not private.homework_staff(a.id,case when p_action='release' then 'release' else 'correct' end) or s.status<>'submitted' then raise exception 'Correction denied' using errcode='42501';end if;
+ if a.workflow='questions' and p_action='annotate' then raise exception 'Student images are never edited' using errcode='23514';end if;
+ if a.workflow='questions' and p_action='release' and p_data->>'status'='resubmit_required' then raise exception 'Tries replace the resubmit request for this homework' using errcode='23514';end if;
+ select * into c from private.homework_corrections where submission_id=s.id for update;
+ if p_revision is null or c.revision<>p_revision then raise exception 'Correction changed; reload' using errcode='PT409';end if;
+ if c.released_at is not null and length(trim(coalesce(p_data->>'reason','')))<3 then raise exception 'Released correction requires an audit reason' using errcode='23514';end if;
+ previous:=to_jsonb(c)||jsonb_build_object('marks',(select jsonb_agg(to_jsonb(m)) from private.homework_marks m where m.submission_id=s.id),'annotations',(select jsonb_agg(to_jsonb(n)) from private.homework_annotations n where n.submission_id=s.id));
+ if p_action='grade' then
+  if a.mode='FILE_UPLOAD' then total:=(p_data->>'score')::numeric;if a.uses_marks and (total is null or total<0 or total>a.file_points) then raise exception 'Invalid file marks' using errcode='23514';end if;
+  else
+   if jsonb_typeof(p_data->'marks')<>'array' or jsonb_array_length(p_data->'marks')>100 or (select count(distinct value->>'questionId') from jsonb_array_elements(p_data->'marks'))<>jsonb_array_length(p_data->'marks') then raise exception 'Invalid mark set' using errcode='23514';end if;
+   for r in select value from jsonb_array_elements(p_data->'marks') loop
+    select * into q from public.homework_questions where id=(r->>'questionId')::uuid and assignment_id=a.id and type='essay';points:=(r->>'points')::numeric;
+    if q.id is null or points is null or points<0 or points>q.points then raise exception 'Invalid written marks' using errcode='23514';end if;
+    update private.homework_marks set points=(r->>'points')::numeric,feedback=coalesce(r->>'feedback','') where submission_id=s.id and question_id=q.id;
+   end loop;
+   total:=case when not exists(select 1 from private.homework_marks where submission_id=s.id and points is null) then (select sum(m.points) from private.homework_marks m where m.submission_id=s.id) end;
+  end if;
+  update private.homework_corrections set score=total,feedback=coalesce(p_data->>'feedback',''),status=case when total is null and a.uses_marks then 'under_correction' else 'corrected' end,corrected_by=u,corrected_at=clock_timestamp() where submission_id=s.id;
+ elsif p_action='annotate' then
+  asset:=(p_data->>'fileId')::uuid;if not exists(select 1 from public.homework_submission_files where submission_id=s.id and upload_id=asset) then raise exception 'Annotation file is not this submission' using errcode='42501';end if;
+  if not exists(select 1 from private.homework_uploads where id=asset and (p_data->>'page')::int between 1 and pages) then raise exception 'Annotation page does not exist' using errcode='23514';end if;
+  if p_data->>'id' is not null then
+   select * into annotation from private.homework_annotations where id=(p_data->>'id')::uuid and submission_id=s.id for update;
+   if annotation.id is null or annotation.revision<>(p_data->>'annotationRevision')::bigint then raise exception 'Annotation changed' using errcode='PT409';end if;
+   insert into private.homework_audit(assignment_id,submission_id,actor,action,reason,before_value) values(a.id,s.id,u,'annotation_previous',coalesce(p_data->>'reason',''),to_jsonb(annotation));
+   update private.homework_annotations set page=(p_data->>'page')::int,x=(p_data->>'x')::numeric,y=(p_data->>'y')::numeric,width=(p_data->>'width')::numeric,height=(p_data->>'height')::numeric,note=p_data->>'note',revision=revision+1,author=u,updated_at=clock_timestamp() where id=annotation.id;
+  else
+   insert into private.homework_annotations(submission_id,upload_id,page,x,y,width,height,note,author) values(s.id,asset,(p_data->>'page')::int,(p_data->>'x')::numeric,(p_data->>'y')::numeric,(p_data->>'width')::numeric,(p_data->>'height')::numeric,p_data->>'note',u);
+  end if;
+ else
+  if p_data->>'status' not in ('corrected','approved','resubmit_required') or (p_data->>'status'<>'resubmit_required' and ((a.uses_marks and c.score is null) or exists(select 1 from private.homework_marks where submission_id=s.id and points is null))) then raise exception 'Finish correction before release' using errcode='23514';end if;
+  update private.homework_corrections set status=p_data->>'status',released_at=clock_timestamp(),released_by=u where submission_id=s.id;
+ end if;
+ -- Editing an already released correction withdraws it until authorized re-release.
+ update private.homework_corrections set revision=revision+1,released_at=case when p_action='release' then released_at end,released_by=case when p_action='release' then released_by end where submission_id=s.id returning * into c;
+ insert into private.homework_audit(assignment_id,submission_id,actor,action,reason,before_value,after_value) values(a.id,s.id,u,p_action,coalesce(p_data->>'reason',''),previous,to_jsonb(c)||jsonb_build_object('marks',(select jsonb_agg(to_jsonb(m)) from private.homework_marks m where m.submission_id=s.id),'annotations',(select jsonb_agg(to_jsonb(n)) from private.homework_annotations n where n.submission_id=s.id)));
+ return private.homework_submission_json(s.id);
+end $function$;
+
 -- @@SECTIONS-END@@
 
 -- ---------------------------------------------------------------------------------------
@@ -404,6 +627,7 @@ alter function private.protect_last_owner() set lock_timeout = '3s';
 alter function private.platform_provision_teacher(jsonb,text) set lock_timeout = '3s';
 alter function private.edit_learning_content(uuid,text,uuid,uuid,timestamptz,jsonb) set lock_timeout = '3s';
 alter function private.materialize_group(uuid) set lock_timeout = '3s';
+alter function private.homework_work(uuid,text,uuid,bigint,jsonb) set lock_timeout = '3s';
 -- @@ALTERS-END@@
 
 notify pgrst,'reload schema';
