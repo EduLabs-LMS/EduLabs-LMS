@@ -925,3 +925,18 @@ devices and browsers, which a browser-only flag could not.
 - **Brevo 408 and 429 are `unconfirmed`, never "provider refused";** the provider reference may be Brevo's `<id@host>`.
 - `support_command('list')` was broken on the parent (42702 for every caller); fixed with the audit, since the audit sits in it.
 - **Applying it:** the owner's chat reviews the draft, applies it on dev, sets `PASSWORD_RESET_CLIENT_IP_HEADER=cf-connecting-ip` in `/etc/edulabs/web.env`, installs `infra/deploy.sh` and `infra/deploy-check.sh`, and runs the checks listed in `docs/ai/fixes/TRACK-08b-support-push-email.md`.
+
+## Other single fixes (fix track 12, audit track H, 2026-12-15; branch `claude/fix-12-single-fixes`, migration draft `20261224120000_single_fixes.sql`)
+
+- **Decisions applied as recorded in the FIX_LIST rows (A0-09, A0-12, A0-14, A1-06, A1-07, A2a-06, A2a-10, A4-05, A5-05 to A5-07, A6a-07 to A6a-09, A8-09).** Nothing here changes authorization.
+- **A5-06 (my choice, the row left two options):** the homework answer table limit is raised from 30,000 to **80,000 bytes**, and the 20,000-character limit is unchanged for every language. 20,000 Arabic letters are 40,000 bytes, so measuring bytes in the function
+  would have kept Arabic at about 15,000 characters, not "the same length as English". The function also checks the stored size itself and answers the existing 'Invalid question answer' (23514), so a raw table error never reaches a student.
+- **A0-09:** only an answer **save** moves to `FOR KEY SHARE`; a start, a retry and a hand-in stay `FOR SHARE`, because `exam_settle`'s release check skips an exam a start holds `FOR SHARE`. A save only has to keep the exam from being deleted or re-keyed.
+- **A6a-07:** the row says "as `exam_save` does", but `exam_save` has no past-day check; the check is added to Reschedule only (a published exam's times move with Reschedule).
+- **A6a-08:** the length checks live in `exam_save`, before the first write; `exam_check` runs after the write, on rows the tables have already accepted, so it cannot be where they are.
+- **A6a-09:** a refused late save or hand-in **returns** `{refused, reason: deadline_passed, message: 'Time is up'}` (the web route answers the same 409 as before) instead of raising, because a raise rolled back the auto-submit it had just made. A try the student handed in themselves is still refused as stale.
+- **A4-05:** a slot in the skipped hour is created at the first local minute that exists (01:00), by `private.group_slot_time`; a time that happens twice (the hour when summer time ends) is unchanged.
+- **A5-07:** a version is "old" when a later version of the same family is published; students with any submission on it keep it (read, save, hand in, retry); unpublishing the newer version opens the old one again.
+- **A1-07:** an expired, never-accepted invitation blocks a second provisioning for the same email (23505, the words say to Reissue). A revoked one does not. The admin screen has words for it (`pa.err.expired_exists`, en and ar).
+- **Won't fix, recommended (rows stay open):** A8-13, A8-14, A9-09, A9-10, A9-12 (reasons in the FIX_LIST). A0-13 is fixed by `claude/fix-10-legacy-exams`; A3-12 goes to track J.
+- **Applying it:** the owner's chat reviews the draft, applies it on dev, and runs the checks in `docs/ai/fixes/TRACK-12-single-fixes.md`, "What the owner's chat checks on dev".

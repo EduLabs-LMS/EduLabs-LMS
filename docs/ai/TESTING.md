@@ -678,3 +678,13 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   the suite-order regular expressions, and the `track08b` pins of `teacher-foundation.test.cjs`.
 - A migration that replaces `support_command`, `notification_command`, `notification_link`, `notification_opens` or `platform_record_invitation_delivery` must set `lock_timeout` again (where listed) and move the md5 pins of `support-push-email.sql` and `worker-retention.sql`.
   Run `LMS_SQL_ONLY=support-push-email,notifications-support,worker-retention,time-limits-fanout,teacher-invitation-delivery,live-class,group-notifications`, then `support-proof` by name.
+
+## Other single fixes (`claude/fix-12-single-fixes`, migration draft `20261224120000_single_fixes.sql`)
+
+- Proof: `supabase/tests/single-fixes.sql` (93 checks, one labelled line per finding in a temp table, registered last in `SUITES`; rolls back; synthetic data only), the race `scripts/single-fixes-proof.cjs` (A0-09: a student's answer save behind a held rename, and eight students saving while the teacher renames; it prints
+  `PROOF ...` lines and asserts the fixed behaviour only when the fix is in place), in `RACES` and mapped in `RACE_SUITES`; `node --test scripts/single-fixes.test.cjs` (the runner is UTC, the migration shape).
+- **The "before" column** is taken on the parent's migrations with `LMS_SF_OBSERVE=1 LMS_SQL_ONLY=single-fixes-proof node scripts/exam-sql-local.cjs --postgres`: the race then runs the suite with every difference recorded (`OBSERVE label | got | want | ok or DIFFERENT`) and stops nothing.
+- Existing tests changed (each listed in `docs/ai/fixes/TRACK-12-single-fixes.md`): `course-content-tree.sql` (an archived course's lesson edit is now refused), `chapter-metadata.sql`, `milestone2-concurrency.cjs` (no chapter type or number in the request), `exams.sql` (the late save is returned), `my-scope-2b.sql` (the old copy of
+  `homework_enrolled` carries the A5-07 rule), the md5 and lock pins of `legacy-exams-dropped.sql`, `lock-set-run.sql` and `lock-set-content.sql`, and the `track12` pins of `teacher-foundation.test.cjs`.
+- A migration that replaces `exam_save`, `exam_work`, `exam_lifecycle` or `edit_learning_content` must move those pins and set `lock_timeout` again. `listing-performance` already failed on the parent (its check that `student_administration` has only `search_path` in `proconfig`, since track E) and stays out of the full run.
+  Run `LMS_SQL_ONLY=single-fixes,exams,exams-student,homework,homework-rules,lessons,groups-attendance,lock-set-run,lock-set-content,legacy-exams-dropped,time-limits-fanout,my-scope-2b,course-content-tree,chapter-metadata`, then `single-fixes-proof` by name.
