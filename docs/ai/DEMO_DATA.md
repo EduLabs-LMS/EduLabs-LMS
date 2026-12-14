@@ -165,6 +165,7 @@ The same migration also lets a DRAFT exam keep unfinished questions (see DECISIO
 - The dated history agrees with the move: the student's two marks on Group 1's past Sessions (one finalized, one draft) are on Group 2's
   instead, and their Magnetism unit test try counts for Group 2 (both Groups' windows were the same hours). Student 14 is the one Group 1
   student with no other try after that day. Group 1 now has 13 students and Group 2 has 15; the totals are unchanged (28 students).
+  Group 1's report keeps Demo Student 14 in its history but never in its Needs attention list (moved out; owner, 2026-12-13).
 - **Clear** is not replaced. It removes every membership and history row of the demo Groups, so it removes the move too.
 - `demo_fill_core` is the seed 10 body (`20261213120000`) with that one block before the version is stored, and stores, reports and audits
   version 11; `platform_demo_status` reports 11 as the latest. Fill reports the same counts as version 10.

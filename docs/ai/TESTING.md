@@ -556,14 +556,17 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 
 ## Moving a student (`claude/student-move-01`, draft migration `20261214120000_student_move.sql`)
 
-- `supabase/tests/group-move.sql` (71 checks, rolled back, every identity a Firebase identity), registered as `group-move` before
+- `supabase/tests/group-move.sql` (82 checks, rolled back, every identity a Firebase identity), registered as `group-move` before
   `live-class`: the read's privileges and settings; what it lists (the run's other Groups the caller manages, counts, the next Session,
   canMove and its reason) and whom it refuses; every refusal of a move (SQLSTATE and message); the move (both versions, both history rows,
   the reason); a repeated move; past attendance, upcoming Sessions, a Session in progress, Take attendance, the live class, a per-Group exam
-  window and a try in progress, homework, reports, notices and capacity after a move; demo seed 11 Fill and Clear.
+  window and a try in progress, homework, reports, notices and capacity after a move; demo seed 11 Fill and Clear; the exam warning's
+  data; a moved-out student leaves the old Group's Needs attention list and the Groups list's count, keeps its history (owner, 2026-12-13).
+- `reports.sql`: its moved student C now leaves the Saturday group's Needs attention (2, not 3). `reports-scope.sql`: the two reference
+  copies (`report_group_before`, `report_groups_before`) get the same one condition, so the comparison still checks only the scope change.
 - The demo suites' seed-version pins moved 10 → 11; Clear removes one more recorded row (the moved student's new membership); the
   demo Groups' past Sessions list 13 and 15 students.
-- Run: `LMS_SQL_ONLY=group-move,groups-attendance,helper,live-class,reports-demo,demo-students,demo-homework node scripts/exam-sql-local.cjs --postgres`
+- Run: `LMS_SQL_ONLY=group-move,groups-attendance,helper,live-class,reports,reports-scope,reports-demo,demo-students,demo-homework node scripts/exam-sql-local.cjs --postgres`
   while working, then once, at the end, the full run.
 - `node --test scripts/student-move.test.cjs` (part of `npm test`; static, no git): the migration's registry line, LF, one transaction,
   only the read and the two demo functions change (`group_command` untouched), the read's privileges; `demo_fill_core` and

@@ -148,6 +148,9 @@ What the later screen offers, on top of the backend that exists now (draft migra
   in Cairo (or "No upcoming Session"), and how full it is ("12 of 20", or "12 students" with no limit). A full or archived Group is shown
   disabled with its reason ("Full", "Archived"). Groups the teacher does not manage are not listed (the same rule as the Groups list);
   when none is left the dialog says so. If the student has lost access, the dialog says so before anything is tried.
+- **Exam warning** (the read's `exams` and each row's `examOpen`): when an exam window is open now in this Group, or the student has a
+  try in progress, the dialog names the exam and says what happens: a try in progress keeps its own deadline; a student who has not started
+  takes the new Group's window. A target whose window is open now is marked. The warning never blocks the move.
 - **Reason** (optional, up to 1000 characters), kept in both Groups' history like the reason of an add or a remove.
 - **Confirm** sends the move with the version the list gave. A double tap, or a second teacher moving the same student to the same Group,
   answers "already moved" (`{moved:true, already:true}`), shown as success ("{name} is already in that Group.").
@@ -159,6 +162,15 @@ What the later screen offers, on top of the backend that exists now (draft migra
   an exam try already in progress keeps its own deadline; homework is per course and does not change; reports keep the old Group's history
   and count the student in the new Group from now on. No notice is sent to the student, except the joining details a Group with its own
   meeting link sends to anyone who joins it (as for an add).
+
+**Owner decisions (2026-12-13), for the partner:**
+
+1. **No move notice for now.** The student is not told about the move (apart from the joining details above). Don't add a notice.
+2. **Needs attention:** a student moved out of a Group stays in that Group's history (the Report tab's summary and its Everyone list for
+   the month) but leaves its Needs attention list and the Groups list's Needs attention count. Done in the backend (`report_group`,
+   `report_groups`); the screens need no change.
+3. **Only Groups the teacher manages are listed** as targets. Don't show the others, not even disabled.
+4. **The move dialog warns when an exam window is open,** as described under "Exam warning" above.
 
 Every teacher screen is built on `frontend/components/design` in both looks. Targets are 44 px and the minimum text is 12 px; where this file says 48 px or 16 px, this replaces it. Invite students is its own page at `/teacher/students/invite`, reached from the Students header and an empty Group's Students tab. See "Every teacher screen on the component system" in DECISIONS.md.
 
