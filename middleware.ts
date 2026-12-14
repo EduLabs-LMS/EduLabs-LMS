@@ -1,4 +1,3 @@
-import { publicWebsiteRoute } from '@/shared/public-website';
 import { isPhaseOneRoute } from '@/shared/website-routes';
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server';
@@ -17,11 +16,11 @@ const legacyMiddleware = clerkMiddleware(async (auth, request) => {
 
 export default function middleware(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
-  if (path === '/t' || path.startsWith('/t/')) {
-    const route=publicWebsiteRoute(path);
-    if(!route || !isFirebaseStaging())return new NextResponse('Not found',{status:404,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}});
-    return NextResponse.next();
-  }
+  // Teacher websites, custom domains and the student stage selector are OFF in V1 (owner, 2026-11-16; FIX_LIST A2b-10). Like the retired exam runner below,
+  // these answer before any sign-in check, in every mode and for every method. The route files answer the same 404 themselves (a second lock), and
+  // scripts/website-off.test.cjs keeps both. The handler modules stay in the repository for when the feature returns.
+  if (path === '/t' || path.startsWith('/t/')) return new NextResponse('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (path === '/api/teacher/website' || path.startsWith('/api/teacher/website/') || path === '/api/student-academics' || path.startsWith('/api/student-academics/')) return NextResponse.json({ error: 'Not found.' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   if (path === '/api/health') return NextResponse.next();
   // The legacy secure exam runner is retired (fix-01-direct-access): every method and path answers 410 Gone, in every mode, before any sign-in check.
   if (path === '/api/secure-exams' || path.startsWith('/api/secure-exams/')) return NextResponse.json({ error: 'This exam route has been retired.' }, { status: 410, headers: { 'Cache-Control': 'no-store' } });
@@ -43,13 +42,12 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   // Students: the list, Invite students and one student page, exact paths only. Names are on these pages, so they are kept out of caches and referrers.
   if (path === '/teacher/students' || path === '/teacher/students/invite' || /^\/teacher\/students\/[0-9a-f-]{36}$/.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
   if (path === '/api/personalization') return NextResponse.next();
-  if (path === '/api/student-academics') return NextResponse.next();
   if (path === '/api/learning-overview') return NextResponse.next();
   // A student's lesson page addressed by the lesson id (a lesson with homework and no part). Exact path only.
   if (/^\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) return NextResponse.next();
   // One lesson's editor: exactly /teacher/settings/courses/<uuid>/lessons/<uuid>, nothing beside or under it. Its titles, notes and files stay out of caches and referrers.
   if (/^\/teacher\/settings\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
-  if (/^\/api\/teacher\/(website|academics|organizations|space|courses(?:\/[0-9a-f-]{36}(?:\/content)?)?)$/.test(path)) return NextResponse.next();
+  if (/^\/api\/teacher\/(academics|organizations|space|courses(?:\/[0-9a-f-]{36}(?:\/content)?)?)$/.test(path)) return NextResponse.next();
   // The Helper: the caller's own first-run walkthrough outcome (done, skipped, or cleared to see it again). Exact path only.
   if (path === '/api/teacher/walkthrough') return NextResponse.next();
   // The lesson editor's read and write (one lesson). Exact path only.

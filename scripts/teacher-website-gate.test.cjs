@@ -29,8 +29,9 @@ test('middleware: the neighbours it must not disturb still behave', () => {
   assert.equal(run(true, '/teacher/students').kind, 'next');
   assert.equal(run(true, '/teacher/settings/account').kind, 'next');
   assert.equal(run(true, '/teacher/programs').kind, 'next', 'not part of this change');
-  assert.equal(run(true, '/api/teacher/website').kind, 'next', 'the API is authorized in the database and is not this change');
-  assert.equal(run(true, '/t/curiosity-classroom').kind, 'next', 'public pages are not teacher pages');
+  // A2b-10 (claude/fix-11-website-off): the website editor API and the public pages are closed in V1 (scripts/website-off.test.cjs).
+  assert.equal(run(true, '/api/teacher/website').kind, 'json'); assert.equal(run(true, '/api/teacher/website').status, 404, 'the editor API is closed in V1');
+  assert.equal(run(true, '/t/curiosity-classroom').kind, 'Not found', 'the public pages are closed in V1: a plain 404');
 });
 test('routes: no route helper lists the page', () => {
   const { isPhaseOneRoute } = load('shared/website-routes.ts');

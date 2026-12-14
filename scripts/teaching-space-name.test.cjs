@@ -70,5 +70,5 @@ test('screens: Rename only for an owner; the picker is hidden for one space; no 
  assert.match(read('app/(dashboard)/(routes)/teacher/settings/account/page.tsx'), /owner: m\.role === 'owner'/);
 });
 test('middleware: the rename route is reachable', () => {
- assert.match(read('middleware.ts'), /teacher\\\/\(website\|academics\|organizations\|space\|courses/);
+ assert.match(read('middleware.ts'), /teacher\\\/\(academics\|organizations\|space\|courses/);
 });

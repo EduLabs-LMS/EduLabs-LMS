@@ -64,7 +64,8 @@ test('middleware allows only exact public paths and preserves private API gating
  class NextResponse{constructor(body,options={}){this.status=options.status??200;this.headers=new Map(Object.entries(options.headers??{}));}static next(){return new NextResponse('');}static json(body,options){return new NextResponse('',options);}static redirect(){return new NextResponse('',{status:307});}}
  function middleware(mode){return load('middleware.ts',{'@/shared/public-website':c,'@/shared/website-routes':load('shared/website-routes.ts'),'@clerk/nextjs/server':{clerkMiddleware:()=>()=>new NextResponse('',{status:401}),createRouteMatcher:()=>()=>false},'@/shared/auth-config':{isFirebaseStaging:()=>mode},'next/server':{NextResponse}}).default;}
  const req=path=>({nextUrl:new URL('https://platform.example'+path),url:'https://platform.example'+path});
- assert.equal(middleware(true)(req('/t/fictional-academy'),{}).status,200);assert.equal(middleware(true)(req('/t/fictional-academy/sitemap.xml'),{}).status,200);
+ // A2b-10 (claude/fix-11-website-off): the public pages are closed in V1, in every mode (scripts/website-off.test.cjs); before, these two answered 200 with Firebase staging on.
+ assert.equal(middleware(true)(req('/t/fictional-academy'),{}).status,404);assert.equal(middleware(true)(req('/t/fictional-academy/sitemap.xml'),{}).status,404);
  for(const p of ['/t','/t/fictional-academy/private','/t/fictional-academy/courses/bad'])assert.equal(middleware(true)(req(p),{}).status,404);
  assert.equal(middleware(false)(req('/t/fictional-academy'),{}).status,404);assert.equal(middleware(true)(req('/api/unmigrated'),{}).status,503);assert.equal(middleware(true)(req('/teacher/website'),{}).status,307,'the teacher website is not reachable until its own feature exists (scripts/teacher-website-gate.test.cjs)');
 });

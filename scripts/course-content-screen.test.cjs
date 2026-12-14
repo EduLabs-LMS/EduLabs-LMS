@@ -158,7 +158,7 @@ test('server: the route is a one-line adapter, signed in, same origin, capped, r
  assert.doesNotMatch(http + service, /service[_-]?role|supabaseAdmin|\.from\(/i, 'only the two functions, under the teacher\'s own identity');
 });
 test('middleware: the content endpoint passes, nothing next to it does', () => {
- const m = read('middleware.ts').match(/if \(\/\^\\\/api\\\/teacher\\\/\(website[^\n]*\.test\(path\)\)/)[0];
+ const m = read('middleware.ts').match(/if \(\/\^\\\/api\\\/teacher\\\/\(academics[^\n]*\.test\(path\)\)/)[0];
  const pattern = new RegExp(m.slice(m.indexOf('/^') + 1, m.lastIndexOf('/.test')));
  const id = uuid(1);
  for (const good of [`/api/teacher/courses/${id}`, `/api/teacher/courses/${id}/content`, '/api/teacher/courses']) assert.ok(pattern.test(good), good);
