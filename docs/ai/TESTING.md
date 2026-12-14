@@ -614,3 +614,13 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - Run: `LMS_SQL_ONLY=legacy-exams-dropped,authorization,hardening,direct-access-closed,exams,lessons,notifications-support,student-administration,teacher-websites,firebase-identity,demo-clear-robust,demo-students`.
 - `shared/contracts/database.types.ts` was edited by hand (CLI unavailable); `teacher-foundation.test.cjs` pins it by hash in `track10`.
 
+## The lock set of the course-run row and the Group rows, part D1 (`claude/fix-05a-run-locks`, migration draft `20261218120000_run_locks.sql`)
+
+- Proof: `supabase/tests/lock-set-run.sql` (52 checks, registered after `group-move`, before `live-class`; rolls back; pins each function's ordered lock statements and
+  the eleven grants, then behaviour), the race `scripts/run-locks-concurrency.cjs` (24 two-connection proofs with measured waits; in `RACES`; mapped by `RACE_SUITES` to
+  `lock-set-run`, `groups-attendance`, `student-administration`, `group-move`, `live-class`) and `node --test scripts/run-locks.test.cjs` (9 static tests, no git, in `npm test`).
+  `LMS_LOCKS_MEASURE=1` makes the race print the waits and assert nothing (this is how the "before" numbers were taken on the previous migrations).
+- Existing tests changed, each because a wait was deliberately removed: `exams-concurrency` (a session move no longer waits for an exam start), `group-concurrency` and
+  `group-notification-concurrency` (a Group read locks the Group only when a schedule is due, so the test makes one due; the suspension test holds the run with `staff`, as a one-off no
+  longer takes the run), `legacy-exams-dropped` (two `exam_*` md5 pins). `group-move` is not edited. Details: `docs/ai/fixes/TRACK-05-locks.md`.
+- Run: `LMS_SQL_ONLY=lock-set-run,groups-attendance,group-course-run,group-notifications,student-administration,group-move,live-class,homework,homework-rules,homework-move,exams,exams-student,full-time-rule,legacy-exams-dropped,exams-concurrency,group-concurrency,group-notification-concurrency`.

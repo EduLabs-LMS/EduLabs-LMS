@@ -850,3 +850,14 @@ devices and browsers, which a browser-only flag could not.
   link, `demo_clear_core`, `expired_media_uploads`) keep every other branch; the diff of each is in `docs/ai/fixes/TRACK-10-legacy-exams.md`.
 - The older step documents that describe the legacy exams (`EXAMS_DB_AUDIT.md`, `database-architecture.md`, the Part 6b report) are historical.
 
+## Weaker row locks for the course run and the Group rows (fix track 5, part D1, 2026-12-14; branch `claude/fix-05a-run-locks`, migration draft `20261218120000_run_locks.sql`)
+
+- **Decision (audit, FIX_LIST group 5):** the run row is no longer locked `FOR UPDATE` by attendance, join requests, the capacity and enrollment triggers or `save_homework`.
+  Attendance, finalize, reopen, session, one-off, edit and archive take no run lock; add, remove, transfer, staff and unarchive take it `FOR NO KEY UPDATE`; a join request takes it
+  `FOR KEY SHARE`. The strengths only work as a set (A0-04 + A3-02), so they ship together.
+- **Group and session rows in `group_command` are `FOR NO KEY UPDATE`**, so a student's foreign-key check (an exam attempt, a join) does not wait behind a teacher's edit; the enrollment
+  trigger takes the memberships the same way, which keeps the no-run-lock attendance from forming a deadlock cycle with it (proven).
+- **Only locks changed.** No answer, error text, grant or table changed; the one new message is a `WARNING` when an exam is published in a run with more than 100 active Groups. A refusal there would change behaviour
+  and is the owner's decision. The course and space rows (a lesson save, `FOR UPDATE` until part D2), `lock_timeout` (A0-06, A6a-12) and the 3.4 s first check of a new Group are not changed here.
+- **The student stage pick** (A0-03, A0-08, A2b-06) is deferred with the website/stage feature: Track B made `set_student_stage_preference` unreachable from every client role (owner's chat note, 2026-12-14).
+- **Applying it:** the owner's chat reviews the draft, applies it on dev, and checks the md5 of the eleven functions against `docs/ai/fixes/TRACK-05-locks.md`.
