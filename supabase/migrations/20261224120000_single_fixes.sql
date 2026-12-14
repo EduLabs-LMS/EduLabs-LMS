@@ -348,6 +348,53 @@ begin
  return p_id;
 end $function$;
 
+-- ---------------------------------------------------------------------------------------
+-- A4-05: a weekly slot whose local time does not exist on its day (the hour skipped when Cairo's summer time starts, 2027-04-30 from 00:00 to 01:00) used to be skipped: that week
+-- had no session. It is now created at the first local minute that exists (01:00). The conversion is one small stable helper so that it can be proved on its own (the Group
+-- timezone is Africa/Cairo only, and that day is beyond the 90-day horizon today). A time that happens twice (the hour when summer time ends) is unchanged: one session, at the
+-- instant PostgreSQL has always chosen for it (the standard-time one).
+--   private.materialize_group starts from its latest definition (20261014054726, the A4-03 top-up check; 20261220120000 set lock_timeout with alter function).
+-- ---------------------------------------------------------------------------------------
+create or replace function private.group_slot_time(p_day date,p_time time,p_timezone text) returns timestamptz language plpgsql stable set search_path='' as $$
+declare local_t timestamp:=p_day+p_time; t timestamptz;
+begin
+ t:=local_t at time zone p_timezone;
+ -- a local time that does not exist comes back as a different local time: step forward a minute at a time to the first one that does (at most the length of the gap, an hour)
+ while (t at time zone p_timezone)<>local_t loop local_t:=local_t+interval '1 minute'; t:=local_t at time zone p_timezone; end loop;
+ return t;
+end$$;
+revoke all on function private.group_slot_time(date,time,text) from public, anon, authenticated;
+create or replace function private.materialize_group(p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare g public.study_groups; r public.group_schedules; d date; t timestamptz; first_day date; last_day date;
+begin
+ -- A4-03: a read of a Group page, Home or a sheet calls this on every open and used to lock the Group each time, though a schedule is topped up only
+ -- once a day. Look without a lock first and leave when nothing is due (the loop below skips a schedule whose first day is past today+90).
+ select * into g from public.study_groups where id=p_group;
+ if g.id is null or g.status<>'active' then return; end if;
+ if not exists(select 1 from public.group_schedules x where x.group_id=g.id and x.active and x.materialized_through<(clock_timestamp() at time zone g.timezone)::date+90) then return; end if;
+ select * into g from public.study_groups where id=p_group for update;
+ if g.status<>'active' then return; end if;
+ for r in select * from public.group_schedules where group_id=g.id and active loop
+  first_day:=r.materialized_through+1;
+  last_day:=least(first_day+90,(clock_timestamp() at time zone g.timezone)::date+90);
+  if first_day>last_day then continue; end if;
+  for d in select x::date from generate_series(first_day::timestamp,last_day::timestamp,interval '1 day') x loop
+   if extract(dow from d)::int<>r.weekday then continue; end if;
+   t:=private.group_slot_time(d,r.local_time,g.timezone);
+   if t<r.created_at then continue; end if;
+   insert into public.group_sessions(group_id,schedule_id,occurrence_date,title,starts_at,ends_at,original_starts_at,original_ends_at,mode,location,join_url,instructions,created_by,updated_by)
+   values(g.id,r.id,d,g.name,t,t+make_interval(mins=>r.duration_minutes),t,t+make_interval(mins=>r.duration_minutes),g.mode,g.location,g.join_url,g.instructions,g.created_by,g.created_by)
+   on conflict(schedule_id,occurrence_date) do nothing;
+  end loop;
+  update public.group_schedules set materialized_through=last_day where id=r.id;
+ end loop;
+end$function$;
+
 -- @@SECTIONS-END@@
 
 -- ---------------------------------------------------------------------------------------
@@ -356,6 +403,7 @@ end $function$;
 alter function private.protect_last_owner() set lock_timeout = '3s';
 alter function private.platform_provision_teacher(jsonb,text) set lock_timeout = '3s';
 alter function private.edit_learning_content(uuid,text,uuid,uuid,timestamptz,jsonb) set lock_timeout = '3s';
+alter function private.materialize_group(uuid) set lock_timeout = '3s';
 -- @@ALTERS-END@@
 
 notify pgrst,'reload schema';
