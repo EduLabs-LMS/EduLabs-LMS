@@ -554,7 +554,7 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   target on screen, focus in the box, the page inert, Arabic button order, 48 px buttons, and that the box never covers the target (a
   target taller than the screen keeps its top in view). 73 steps. Screenshots: `docs/design/screenshots/helper/`.
 
-## Moving a student (`claude/student-move-01`, draft migration `20261214120000_student_move.sql`)
+## Moving a student (`claude/student-move-01`, migration `20261214120000_student_move.sql`, applied on dev)
 
 - `supabase/tests/group-move.sql` (82 checks, rolled back, every identity a Firebase identity), registered as `group-move` before
   `live-class`: the read's privileges and settings; what it lists (the run's other Groups the caller manages, counts, the next Session,
@@ -579,7 +579,7 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - Counts after the rebase: `npm run check` 981 tests, 981 pass, 0 fail, 0 skipped, lint 0 errors and 3 warnings; the staging-layout run
   (`git archive HEAD`, no `.git`, no git on PATH) has 0 failures.
 
-## Website, custom domains and the stage selector are off (`claude/fix-11-website-off`, draft migration `20261216120000_website_off.sql`)
+## Website, custom domains and the stage selector are off (`claude/fix-11-website-off`, migration `20261216120000_website_off.sql`, applied on dev)
 
 - A2b-10: `/t/...`, `/api/teacher/website` and `/api/student-academics` answer 404 in every mode (middleware and the route files);
   the migration revokes ten functions and `USAGE` on `website_public` from the client roles. Details and the restore list:
@@ -592,7 +592,7 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   functions as a client role must do the same; `website-off` proves the closed state.
 - Run: `LMS_SQL_ONLY=website-off,teacher-websites,website-domains,academic-programs-stages,platform-admin-provisioning` (the races follow their suites).
 
-## Reports never divide by zero (`claude/fix-report-reasons-div0`, draft migration `20261215120000_report_reasons_div0.sql`)
+## Reports never divide by zero (`claude/fix-report-reasons-div0`, migration `20261215120000_report_reasons_div0.sql`, applied on dev)
 
 - PostgreSQL 18 (the in-memory runner, PGlite 0.5.8) plans a SQL function's body with its argument values as constants, so
   `private.report_reasons` folded `round(100.0*ex_score/ex_max)` before its `where ex_max>0`: every student with no marked exam raised

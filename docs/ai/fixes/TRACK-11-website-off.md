@@ -1,6 +1,7 @@
 # Fix track 11: teacher websites, custom domains and the stage selector are off in V1 (A2b-10)
 
-Branch `claude/fix-11-website-off` (from `claude/student-move-01` at `f04cac0`). Status: **done in the branch, draft migration awaiting dev**.
+Branch `claude/fix-11-website-off` (from `claude/student-move-01` at `f04cac0`). Status: **done in the branch; migration applied on dev (2026-12-14), not merged**. The owner confirmed dev's grants before the apply
+matched the brief, and that the sub-paths `/api/teacher/website/*` and `/api/student-academics/*` stay closed.
 Nothing was applied to any hosted project, merged or deployed. Finding: **A2b-10** (FIX_LIST group 11). The owner's decision (2026-11-16):
 teacher websites, custom domains and the student stage selector have no screen in V1, so their live surface is closed instead of fixing unused
 code. **The code stays**: A2b-02 to A2b-05 and A2b-07 to A2b-09 stay "deferred, must be fixed before the feature returns".
@@ -21,7 +22,7 @@ code. **The code stays**: A2b-02 to A2b-05 and A2b-07 to A2b-09 stay "deferred, 
   sitemap or fetch from a rendered screen names a closed route (the only files that do are the closed route files, the editor client and the
   selector that nothing renders, and the closed `/t` renderer).
 
-### Database: draft migration `20261216120000_website_off.sql`
+### Database: migration `20261216120000_website_off.sql` (applied on dev 2026-12-14)
 
 One transaction, only `revoke` statements and `notify pgrst,'reload schema'`. Revoked from `public`, `anon` and `authenticated`:
 
