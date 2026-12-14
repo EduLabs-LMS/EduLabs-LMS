@@ -56,3 +56,4 @@ supabase/migrations/20261218120000_run_locks.sql -text
 # The Jitsi web build: patch files are hashed into the build stamp, so their bytes must never change on checkout.
 infra/jitsi/web-build/patches/** -text
 infra/jitsi/web-build/pin.env text eol=lf
+supabase/migrations/20261219120000_content_locks.sql -text
