@@ -82,7 +82,11 @@ insert into tl_listed values
 -- ===== 1. The time limit: exactly these 70 carry lock_timeout 3s, each with the empty search path and nothing else =====
 select pg_temp.ok((select count(*)=70 from tl_listed),'70 functions are listed');
 select pg_temp.ok((select count(*)=70 from tl_listed l join pg_proc p on p.oid=to_regprocedure(l.sig) where p.proconfig=array['search_path=""','lock_timeout=3s']),'all 70 exist with proconfig {search_path="",lock_timeout=3s}');
-select pg_temp.ok((select count(*)=70 from pg_proc p where p.proconfig::text ~ 'lock_timeout'),'no other function in the database carries a lock_timeout');
+-- Track G1 (worker-retention) adds exactly four functions that write, each with the same 3 s: nothing else carries one.
+create temp table tl_g1(sig text primary key);
+insert into tl_g1 values('private.notification_events_close(integer)'),('private.worker_retention(boolean)'),('private.worker_storage(text,boolean)'),('private.worker_task(text,jsonb)');
+select pg_temp.ok((select count(*)=4 from tl_g1 l join pg_proc p on p.oid=to_regprocedure(l.sig) where p.proconfig=array['search_path=""','lock_timeout=3s']),'the four functions of track G1 that write carry search_path and lock_timeout 3s');
+select pg_temp.ok((select count(*)=74 from pg_proc p where p.proconfig::text ~ 'lock_timeout') and not exists(select 1 from pg_proc p where p.proconfig::text ~ 'lock_timeout' and p.oid not in (select to_regprocedure(sig) from tl_listed union all select to_regprocedure(sig) from tl_g1)),'no other function in the database carries a lock_timeout: the 70 of this track and the 4 of track G1');
 select pg_temp.ok((select bool_and(p.prosecdef) from tl_listed l join pg_proc p on p.oid=to_regprocedure(l.sig)),'all 70 are security definer');
 select pg_temp.ok((select count(*)=0 from pg_proc p where p.proname in ('set_student_stage_preference','website_command','review_website_resource') and p.proconfig::text ~ 'lock_timeout'),'the three closed stage and website functions are left for the stage feature');
 select pg_temp.ok((select count(*)=0 from pg_proc p where p.pronamespace='public'::regnamespace and p.proconfig::text ~ 'lock_timeout'),'no public wrapper carries it: the private function it calls does the waiting');
@@ -102,7 +106,7 @@ insert into tl_md5 values
   ('private.notification_fanout_large(text,uuid)','1ecf414856be6a9c61c719e8b9e537d1'),
   ('private.notification_fanout_limit()','fa4a3889248a06a13f3146862482d217'),
   ('private.notification_release_pushes(integer)','afb337edc641ef3695b4336d9ac2560a'),
-  ('private.notification_worker(text,jsonb)','77b117040b625955d3f011197418bea0');
+  ('private.notification_worker(text,jsonb)','448dc799b9ad006679c2be45655733f2'); -- replaced by track G1 (20261222120000_worker_retention.sql; supabase/tests/worker-retention.sql pins it too); this track's own md5 was 77b117040b625955d3f011197418bea0
 select pg_temp.ok((select count(*)=11 from tl_md5 t where t.md5=(select md5(replace(pg_get_functiondef(to_regprocedure(t.sig)),chr(13),'')))),'the eleven new or replaced functions have exactly their pinned md5');
 
 -- ===== 3. Closed: the job table, the new functions =====
