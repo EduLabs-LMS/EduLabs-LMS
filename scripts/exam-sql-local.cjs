@@ -103,7 +103,8 @@ function pgSetup() {
  const {Client}=require(path.join(runtime,'pg'));
  const port=Number(fs.readFileSync('.local/step03a/pg-port.txt','utf8').trim());
  assert.ok(Number.isInteger(port)&&port>1024&&port<65536);
- return {Client,options:{host:'127.0.0.1',port,user:'postgres',database:'postgres'}};
+ // A0-12: every client asks for timezone=UTC, so the tests run in UTC like hosted Supabase whatever the local server is set to.
+ return {Client,options:{host:'127.0.0.1',port,user:'postgres',database:'postgres',options:'-c timezone=UTC'}};
 }
 const wrap = c => ({postgres:true,exec:async sql=>{const r=await c.query(sql);return Array.isArray(r)?r:[r];},query:(...args)=>c.query(...args),close:()=>c.end()});
 
@@ -157,6 +158,7 @@ async function ensureTemplate(Client, options, admin) {
   await admin.query(`create database ${build}`);
   const lines=[],started=Date.now();
   const c=new Client({...options,database:build});await c.connect();
+  assert.equal((await c.query('show timezone')).rows[0].TimeZone,'UTC','the template is built in UTC like hosted Supabase (A0-12)');
   try { await replay(wrap(c), s=>{lines.push(s);console.log(s);}); }
   catch(e) { await c.end(); await admin.query(`drop database ${build}`); throw e; }
   await c.end();
@@ -181,6 +183,7 @@ async function child() {
  let open=1,peak=1;
  const makeClient=async()=>{const c=new Client({...options,database});await c.connect();open++;peak=Math.max(peak,open);const end=c.end.bind(c);c.end=async(...a)=>{open--;return end(...a);};return c;};
  const c=new Client({...options,database});await c.connect();const db=wrap(c);
+ assert.equal((await c.query('show timezone')).rows[0].TimeZone,'UTC','the test sessions run in UTC like hosted Supabase (A0-12)');
  try {
   if(kind==='suite') await runSuite(db,name,s=>console.log(s));
   else for(const script of name.split('+')) await require(`./${script}.cjs`)(makeClient,db);

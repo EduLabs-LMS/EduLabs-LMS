@@ -323,6 +323,9 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   itself and `--fresh-install`. The 8 preservation fingerprint passes and the course-content rewrite checks run only while it is built;
   their PASS lines are stored in the template's comment and printed on every later run. A changed input rebuilds it automatically,
   `--rebuild` forces it, older `edulabs_tmpl_*` templates are dropped. Building takes a few seconds.
+- **Time zone (A0-12).** Every client of the runner connects with `options: '-c timezone=UTC'`, and the template build and every job assert
+  `show timezone` = `UTC`, so the tests run in UTC like hosted Supabase whatever the local server is set to. Start a local server with
+  `-c timezone=UTC` as well (the audit servers did). The full set passed in UTC with no test changed: none had relied on Cairo time.
 - **Isolation.** Every SQL suite and every race or screen-SQL script runs in its own database made with
   `CREATE DATABASE ... TEMPLATE` (a child process per job), so nothing runs on another job's leftovers. Each suite is still checked to
   have rolled back (`assessment_attempts` unchanged). `domain-concurrency` needs the fixtures of `website-concurrency`, so the two run
