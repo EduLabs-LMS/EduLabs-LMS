@@ -57,3 +57,4 @@ supabase/migrations/20261218120000_run_locks.sql -text
 infra/jitsi/web-build/patches/** -text
 infra/jitsi/web-build/pin.env text eol=lf
 supabase/migrations/20261219120000_content_locks.sql -text
+supabase/migrations/20261220120000_time_limits_fanout.sql -text
