@@ -233,6 +233,7 @@ test('examReply: every database code and reason becomes one plain status and rea
   [{ code: '23514', message: 'Some questions are unfinished', details: '{"reason":"unfinished_questions","questions":[1,2,3]}' }, 400, { kind: 'invalid', reason: 'unfinished_questions', questions: [1, 2, 3] }],
   [{ code: '23514', message: 'Some questions are unfinished', details: '{"reason":"unfinished_questions","questions":["x",0]}' }, 400, { kind: 'invalid', reason: 'unfinished_questions' }],
   [{ code: '23514', message: 'Auto-release needs an exam without essays' }, 400, { kind: 'invalid', reason: 'auto_release' }], [{ code: '23514', message: 'Something else' }, 400, { kind: 'invalid' }],
+  [{ code: '23514', message: 'The title is too long', details: '{"reason":"too_long","field":"title","max":200}' }, 400, { kind: 'invalid', reason: 'too_long' }], [{ code: '23514', message: 'The new day has passed' }, 400, { kind: 'invalid', reason: 'time_passed' }],
   [{ code: '22P02', message: 'Invalid exam' }, 400, { kind: 'invalid', reason: 'shape' }], [{ code: '23505', message: 'A student is listed twice' }, 400, { kind: 'invalid', reason: 'duplicate' }],
   [{ code: '22007', message: 'Times need an explicit offset' }, 400, { kind: 'invalid', reason: 'times' }], [{ code: '22008', message: 'Invalid time' }, 400, { kind: 'invalid', reason: 'times' }],
   [{ code: 'PT413' }, 413, { kind: 'too_large' }], [{ code: 'XX000', message: 'internal' }, 503, { kind: 'failed' }], [{}, 503, { kind: 'failed' }],

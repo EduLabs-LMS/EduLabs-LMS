@@ -667,8 +667,9 @@ AS $function$
 $function$;
 
 -- ---------------------------------------------------------------------------------------
--- A0-09: a detail-only exam save (private.exam_save) locks the exam FOR NO KEY UPDATE, and a student's answer save (private.exam_work, action save) takes it FOR KEY SHARE, so a
+-- A0-09 and A6a-08: a detail-only exam save (private.exam_save) locks the exam FOR NO KEY UPDATE, and a student's answer save (private.exam_work, action save) takes it FOR KEY SHARE, so a
 --   teacher renaming a live exam no longer pauses every student's answer saves (and the saves no longer pause the rename). Proof: scripts/single-fixes-proof.cjs, before and after.
+--   A6a-08 (the length checks, in exam_save) is below in the same function.
 --   private.exam_save and private.exam_lifecycle start from 20261128140000_full_time_rule; private.exam_work from 20261218120000_run_locks (track D1); lock_timeout is set again below.
 -- ---------------------------------------------------------------------------------------
 create or replace function private.exam_save(p_exam uuid, p_offering uuid, p_revision bigint, p_definition jsonb)
@@ -691,6 +692,22 @@ begin
   or exists(select 1 from unnest(array['heldOn','startingFrom']) k where d ? k and coalesce(jsonb_typeof(d->k),'')<>'null' and (coalesce(jsonb_typeof(d->k),'')<>'string' or d->>k !~ '^\d{4}-\d{2}-\d{2}$'))
   or (d ? 'timing' and d->>'timing' is distinct from 'per_group' and d->>'timing' is distinct from 'same_time')
   or (d ? 'tries' and coalesce(d->>'tries','') not in ('one_time','fix_mistakes','from_zero')) then raise exception 'Invalid exam' using errcode='23514';end if;
+ -- A6a-08: the lengths the tables keep (title 200, notes 8,000, a question 10,000, an option 500, a model answer 10,000 characters) are checked here, before anything is written, and answered
+ -- as 23514 with a plain message and a detail naming the field. Before this, a text over the limit reached the table's own check and came back as a raw constraint error.
+ if length(btrim(coalesce(d->>'title','')))>200 then raise exception 'The title is too long' using errcode='23514',detail='{"reason":"too_long","field":"title","max":200}';end if;
+ if length(coalesce(d->>'description',''))>8000 then raise exception 'The notes are too long' using errcode='23514',detail='{"reason":"too_long","field":"description","max":8000}';end if;
+ if d ? 'questions' then
+  qi:=0;
+  for q in select x from jsonb_array_elements(d->'questions') x loop
+   qi:=qi+1;
+   if coalesce(jsonb_typeof(q),'')<>'object' then continue;end if;
+   if coalesce(jsonb_typeof(q->'text'),'')='string' and length(q->>'text')>10000 then raise exception 'Question % is too long',qi using errcode='23514',detail='{"reason":"too_long","field":"question","max":10000}';end if;
+   if coalesce(jsonb_typeof(q->'options'),'')='array' and exists(select 1 from jsonb_array_elements(q->'options') x where coalesce(jsonb_typeof(x),'')='string' and length(x#>>'{}')>500) then
+    raise exception 'An option of question % is too long',qi using errcode='23514',detail='{"reason":"too_long","field":"option","max":500}';end if;
+   if coalesce(jsonb_typeof(q->'modelText'),'')='string' and length(q->>'modelText')>10000 then raise exception 'The model answer of question % is too long',qi using errcode='23514',detail='{"reason":"too_long","field":"model_answer","max":10000}';end if;
+  end loop;
+  qi:=0;
+ end if;
  if p_exam is null then
   select o.course_id into course from public.course_offerings o where o.id=p_offering;
   if course is null or not private.can_edit_course(course) then raise exception 'Exam denied' using errcode='42501';end if;

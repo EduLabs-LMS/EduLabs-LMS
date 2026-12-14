@@ -2422,6 +2422,7 @@ export const en = {
   "ex.fail.archived": "Archived exams are read only.",
   "ex.fail.times": "Check the times.",
   "ex.fail.time_passed": "That time has passed. Choose a coming one.",
+  "ex.fail.too_long": "Something you typed is too long for the exam: the name (200 characters), the notes (8,000), a question or a model answer (10,000) or an option (500). Shorten it and save again.",
   "ex.fail.session": "Choose a coming session of this Group.",
   "ex.fail.not_draft": "Only a draft is published.",
   "ex.fail.not_published": "Only a published exam can do that.",

@@ -24,7 +24,7 @@ const reasonByMessage: [RegExp, string][] = [
   [/^Add a question first/, 'no_questions'], [/^Auto-release needs an exam without essays/, 'auto_release'], [/^Photo answers are off/, 'photos_off'],
   [/^Choose when the exam opens and closes/, 'no_times'], [/^Choose the starting day/, 'no_start'], [/^Choose online or paper/, 'kind'],
   [/^An exam keeps its run/, 'run'], [/^An exam keeps its kind/, 'kind_fixed'], [/^Archived exams are read only/, 'archived'], [/^Already archived/, 'archived'],
-  [/^Times need an explicit offset/, 'times'], [/^Invalid time/, 'times'], [/^The new time has passed/, 'time_passed'], [/^Choose a coming time/, 'time_passed'],
+  [/^Times need an explicit offset/, 'times'], [/^Invalid time/, 'times'], [/^The new time has passed/, 'time_passed'], [/^The new day has passed/, 'time_passed'], [/^Choose a coming time/, 'time_passed'],
   [/^Choose a coming session of this Group/, 'session'], [/^Only a draft is published/, 'not_draft'], [/^Only a published/, 'not_published'],
   [/^Publish the exam first/, 'publish_first'], [/^A released mark cannot be cleared/, 'cannot_clear'], [/^(A mark is 0 to|Marks are 0 to)/, 'mark_range'],
   [/^Finish the pending uploads/, 'uploads_pending'], [/^(At most 500|Send 1 to 500)/, 'too_many'], [/^A (grade|student) is listed twice/, 'duplicate'],
@@ -63,7 +63,7 @@ export function examReply(error: DatabaseError): { status: number; body: { kind:
 /** Every reason the routes can answer with, for the words table and its test (each one has words on screen). */
 export const EXAM_REASONS = [
   'started', 'needs_time', 'reason_required', 'window_open', 'still_open', 'students_writing', 'already_released', 'unfinished', 'unfinished_questions', 'no_window', 'not_open', 'deadline_passed', 'no_tries_left',
-  ...Array.from(new Set(reasonByMessage.map(([, r]) => r))), 'in_use', 'other_space',
+  ...Array.from(new Set(reasonByMessage.map(([, r]) => r))), 'in_use', 'other_space', 'too_long',
 ] as const;
 
 // ---------------------------------------------------------------------------------------------------------------------------------

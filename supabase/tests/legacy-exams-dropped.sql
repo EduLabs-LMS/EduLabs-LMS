@@ -162,7 +162,7 @@ insert into lea_exam_md5 values
  ('private.exam_result_notice()','50239997f0fdbefb325bd395b8e1426d'),
  ('private.exam_review_open(uuid)','8e343ae9f65620b91c6be3d8c7b33caf'),
  ('private.exam_row_integrity()','ae09554d9089910878ce14c11213da28'),
- ('private.exam_save(uuid,uuid,bigint,jsonb)','35762a646537496b700d3dd270339fa2'),
+ ('private.exam_save(uuid,uuid,bigint,jsonb)','44463f9917d98924d66f35fb79fee960'),
  ('private.exam_settings_json(uuid)','ab2b8a4b44356f326a0613f9d20957b7'),
  ('private.exam_settle(uuid,uuid)','2d75a83eae907232cae97229aec5285f'),
  ('private.exam_set_window(uuid,uuid,bigint,jsonb)','7f270eae62f7e0ee774792993cb7f661'),
