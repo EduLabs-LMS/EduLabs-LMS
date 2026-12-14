@@ -1,13 +1,13 @@
 'use client';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { communicate } from '@/frontend/lib/communications';
-import type { NotificationPage } from '@/shared/contracts/communications';
+import type { NotificationCount } from '@/shared/contracts/communications';
 
 const UnreadContext = createContext<number | null>(null);
 const POLL_MS = 30000;
 const TIMEOUT_MS = 15000;
 
-/** The unread count of the teacher frame: one read and one 30-second poll, however many places show it (sidebar, phone bell). Null means not known, and then no count is shown. */
+/** The unread count of the teacher frame: one read and one 30-second poll (the `count` action: a number, not a page of rows, A7-03), however many places show it (sidebar, phone bell). Null means not known, and then no count is shown. */
 export function UnreadProvider({ children }: { children: React.ReactNode }) {
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
@@ -19,8 +19,8 @@ export function UnreadProvider({ children }: { children: React.ReactNode }) {
       current = controller;
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
-        const page = await communicate<NotificationPage>('notifications', 'list', { filter: 'unread', page: 0 }, undefined, { signal: controller.signal });
-        if (alive) setCount(page.unread);
+        const result = await communicate<NotificationCount>('notifications', 'count', {}, undefined, { signal: controller.signal });
+        if (alive) setCount(typeof result.unread === 'number' ? result.unread : null);
       } catch { if (alive) setCount(null); }
       finally { clearTimeout(timer); if (current === controller) current = null; }
     };

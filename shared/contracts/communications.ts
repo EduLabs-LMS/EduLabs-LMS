@@ -13,7 +13,7 @@ export const communicationRequest=z.object({
 export function validateCommunication(domain:string,action:string,data:unknown){
  const page=z.number().int().min(0).max(100000).default(0);
  const schemes:Record<string,z.ZodTypeAny>=domain==='notifications'?{
-  list:z.object({page,filter:z.enum(['all','read','unread']).default('all')}),read:z.object({id:uuid}),unread:z.object({id:uuid}),'read-all':z.object({}),preferences:z.object({}),'push-config':z.object({}),
+  list:z.object({page,filter:z.enum(['all','read','unread']).default('all')}),read:z.object({id:uuid}),unread:z.object({id:uuid}),'read-all':z.object({}),count:z.object({}),preferences:z.object({}),'push-config':z.object({}),
   preference:z.object({event:z.enum(notificationEvents),inApp:z.boolean(),push:z.boolean()}),
   subscribe:z.object({endpoint:z.string().url().max(2048),p256dh:z.string().regex(/^[A-Za-z0-9_-]{87}=?$/),auth:z.string().regex(/^[A-Za-z0-9_-]{22}={0,2}$/)}),
   unsubscribe:z.object({endpoint:z.string().url().max(2048)}),
@@ -26,6 +26,8 @@ export function validateCommunication(domain:string,action:string,data:unknown){
 }
 export interface NotificationRow {id:string;event_type:NotificationEvent;created_at:string;read_at:string|null;link:string|null}
 export interface NotificationPage {rows:NotificationRow[];page:number;unread:number}
+/** The answer of the cheap poll (A7-03): only the number of unread notices that still open something. */
+export interface NotificationCount {unread:number}
 export interface NotificationPreference {event_type:NotificationEvent;in_app:boolean;push:boolean}
 export interface SupportTicket {id:string;subject:string;category:string;organization_id:string|null;status:'OPEN'|'IN_PROGRESS'|'RESOLVED';version:number;created_at:string;updated_at:string;last_message_at:string;response_due_at:string|null;first_staff_response_at:string|null;assigned_to:string|null;staff?:boolean}
 export interface SupportDetail {ticket:SupportTicket;staff:boolean;page:number;assignees:{id:string;name:string}[];messages:{id:string;body:string;created_at:string;staff:boolean;mine:boolean;sender_name:string}[]}

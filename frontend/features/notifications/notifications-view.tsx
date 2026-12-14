@@ -9,7 +9,7 @@ import { Switch } from '@/frontend/components/design/controls';
 import { Button } from '@/frontend/components/ui/button';
 import { Popover,PopoverContent,PopoverTrigger } from '@/frontend/components/ui/popover';
 import { communicate } from '@/frontend/lib/communications';
-import { eventLabels,notificationEvents,type NotificationPage,type NotificationPreference } from '@/shared/contracts/communications';
+import { eventLabels,notificationEvents,type NotificationCount,type NotificationPage,type NotificationPreference } from '@/shared/contracts/communications';
 const panel='rounded-2xl border-2 border-black bg-white p-5 shadow-hard-sm';
 export function NotificationBell({onNavigate}:{onNavigate?:()=>void}={}){
  const { t, language, number } = useLanguage();
@@ -25,9 +25,18 @@ export function NotificationBell({onNavigate}:{onNavigate?:()=>void}={}){
   catch{if(request===sequence.current){setData(null);setCount(null);setError('Notifications could not be loaded. Please retry.');}}
   finally{clearTimeout(timer);if(request===sequence.current){pending.current=null;setLoading(false);}}
  },[]);
- useEffect(()=>{const requests=sequence,controller=pending;void load();const refresh=()=>{if(document.visibilityState==='visible')void load(true);};const timer=setInterval(refresh,30000);window.addEventListener('edulabs-notifications-changed',refresh);return()=>{requests.current++;controller.current?.abort();clearInterval(timer);window.removeEventListener('edulabs-notifications-changed',refresh);};},[load]);
- const navigate=()=>{setOpen(false);onNavigate?.();};
- return <Popover open={open} onOpenChange={value=>{setOpen(value);if(value)void load();}}>
+ // The 30-second poll asks only for the number (A7-03: the `count` action); the rows are read when the panel is opened, and refreshed by the poll only while it is open.
+ const openRef=useRef(false);
+ const poll=useCallback(async()=>{
+  if(pending.current)return;
+  const controller=new AbortController();pending.current=controller;const timer=setTimeout(()=>controller.abort(),15000);
+  try{const result=await communicate<NotificationCount>('notifications','count',{},undefined,{signal:controller.signal});if(pending.current===controller)setCount(typeof result.unread==='number'?result.unread:null);}
+  catch{if(pending.current===controller)setCount(null);}
+  finally{clearTimeout(timer);if(pending.current===controller)pending.current=null;}
+ },[]);
+ useEffect(()=>{const requests=sequence,controller=pending;void load();const refresh=()=>{if(document.visibilityState!=='visible')return;if(openRef.current)void load(true);else void poll();};const timer=setInterval(refresh,30000);window.addEventListener('edulabs-notifications-changed',refresh);return()=>{requests.current++;controller.current?.abort();clearInterval(timer);window.removeEventListener('edulabs-notifications-changed',refresh);};},[load,poll]);
+ const navigate=()=>{openRef.current=false;setOpen(false);onNavigate?.();};
+ return <Popover open={open} onOpenChange={value=>{openRef.current=value;setOpen(value);if(value)void load();}}>
   <PopoverTrigger asChild><button type="button" className="relative shrink-0 rounded-lg border-2 border-black bg-white p-2 shadow-hard-sm hover:bg-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black" aria-label={count===null?t('settings.notifications'):t('notifications.bell',{count:number(count)})}><Bell aria-hidden className="h-5 w-5"/>{count!==null&&count>0&&<span aria-hidden className="absolute -right-2 -top-2 rounded-full border border-black bg-primary px-1 text-xs font-bold">{count>99?'99+':count}</span>}</button></PopoverTrigger>
   <Localized as={PopoverContent} labels={{"aria-label":"notifications.notification_preview"}} side="top" align="end" collisionPadding={12} className="z-[100] flex w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(32rem,var(--radix-popover-content-available-height))] flex-col bg-white p-4">
    <div className="shrink-0"><h2 className="font-display text-xl"><L id="settings.notifications"/></h2>
