@@ -411,299 +411,6 @@ export type Database = {
       }
 
 
-      assessment_attempts: {
-        Row: {
-          attempt_number: number
-          created_at: string
-          deadline_at: string | null
-          graded_at: string | null
-          graded_by: string | null
-          id: string
-          max_score: number | null
-          offering_assessment_id: string
-          participation_id: string | null
-          score: number | null
-          started_at: string
-          status: string
-          submitted_at: string | null
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          attempt_number: number
-          created_at?: string
-          deadline_at?: string | null
-          graded_at?: string | null
-          graded_by?: string | null
-          id?: string
-          max_score?: number | null
-          offering_assessment_id: string
-          participation_id?: string | null
-          score?: number | null
-          started_at?: string
-          status?: string
-          submitted_at?: string | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          attempt_number?: number
-          created_at?: string
-          deadline_at?: string | null
-          graded_at?: string | null
-          graded_by?: string | null
-          id?: string
-          max_score?: number | null
-          offering_assessment_id?: string
-          participation_id?: string | null
-          score?: number | null
-          started_at?: string
-          status?: string
-          submitted_at?: string | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "assessment_attempts_graded_by_fkey"
-            columns: ["graded_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assessment_attempts_offering_assessment_id_fkey"
-            columns: ["offering_assessment_id"]
-            isOneToOne: false
-            referencedRelation: "offering_assessments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assessment_attempts_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      assessment_options: {
-        Row: {
-          created_at: string
-          id: string
-          is_correct: boolean
-          position: number
-          question_id: string
-          text: string
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          is_correct?: boolean
-          position: number
-          question_id: string
-          text: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          is_correct?: boolean
-          position?: number
-          question_id?: string
-          text?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "assessment_options_question_id_fkey"
-            columns: ["question_id"]
-            isOneToOne: false
-            referencedRelation: "assessment_questions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      assessment_questions: {
-        Row: {
-          assessment_id: string
-          created_at: string
-          id: string
-          points: number
-          position: number
-          prompt: string
-          question_type: string
-          settings: Json
-          updated_at: string
-        }
-        Insert: {
-          assessment_id: string
-          created_at?: string
-          id?: string
-          points?: number
-          position: number
-          prompt: string
-          question_type: string
-          settings?: Json
-          updated_at?: string
-        }
-        Update: {
-          assessment_id?: string
-          created_at?: string
-          id?: string
-          points?: number
-          position?: number
-          prompt?: string
-          question_type?: string
-          settings?: Json
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "assessment_questions_assessment_id_fkey"
-            columns: ["assessment_id"]
-            isOneToOne: false
-            referencedRelation: "assessments"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      assessment_responses: {
-        Row: {
-          attempt_id: string
-          awarded_points: number | null
-          created_at: string
-          feedback: string | null
-          graded_at: string | null
-          graded_by: string | null
-          id: string
-          media_asset_id: string | null
-          question_id: string
-          response: Json
-          updated_at: string
-        }
-        Insert: {
-          attempt_id: string
-          awarded_points?: number | null
-          created_at?: string
-          feedback?: string | null
-          graded_at?: string | null
-          graded_by?: string | null
-          id?: string
-          media_asset_id?: string | null
-          question_id: string
-          response?: Json
-          updated_at?: string
-        }
-        Update: {
-          attempt_id?: string
-          awarded_points?: number | null
-          created_at?: string
-          feedback?: string | null
-          graded_at?: string | null
-          graded_by?: string | null
-          id?: string
-          media_asset_id?: string | null
-          question_id?: string
-          response?: Json
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "assessment_responses_attempt_id_fkey"
-            columns: ["attempt_id"]
-            isOneToOne: false
-            referencedRelation: "assessment_attempts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assessment_responses_graded_by_fkey"
-            columns: ["graded_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assessment_responses_media_asset_id_fkey"
-            columns: ["media_asset_id"]
-            isOneToOne: false
-            referencedRelation: "media_assets"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assessment_responses_question_id_fkey"
-            columns: ["question_id"]
-            isOneToOne: false
-            referencedRelation: "assessment_questions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      assessments: {
-        Row: {
-          course_id: string
-          created_at: string
-          created_by: string | null
-          id: string
-          instructions: string | null
-          status: string
-          supersedes_assessment_id: string | null
-          title: string
-          type: string
-          updated_at: string
-          version: number
-        }
-        Insert: {
-          course_id: string
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          instructions?: string | null
-          status?: string
-          supersedes_assessment_id?: string | null
-          title: string
-          type: string
-          updated_at?: string
-          version?: number
-        }
-        Update: {
-          course_id?: string
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          instructions?: string | null
-          status?: string
-          supersedes_assessment_id?: string | null
-          title?: string
-          type?: string
-          updated_at?: string
-          version?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "assessments_course_id_fkey"
-            columns: ["course_id"]
-            isOneToOne: false
-            referencedRelation: "courses"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assessments_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "assessments_supersedes_assessment_id_fkey"
-            columns: ["supersedes_assessment_id"]
-            isOneToOne: false
-            referencedRelation: "assessments"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       course_modules: {
         Row: {
           chapter_number: number | null
@@ -1944,66 +1651,6 @@ export type Database = {
           },
         ]
       }
-      offering_assessments: {
-        Row: {
-          assessment_id: string
-          closes_at: string | null
-          created_at: string
-          id: string
-          max_attempts: number | null
-          offering_id: string
-          opens_at: string | null
-          published: boolean
-          shuffle_options: boolean
-          shuffle_questions: boolean
-          time_limit_seconds: number | null
-          updated_at: string
-        }
-        Insert: {
-          assessment_id: string
-          closes_at?: string | null
-          created_at?: string
-          id?: string
-          max_attempts?: number | null
-          offering_id: string
-          opens_at?: string | null
-          published?: boolean
-          shuffle_options?: boolean
-          shuffle_questions?: boolean
-          time_limit_seconds?: number | null
-          updated_at?: string
-        }
-        Update: {
-          assessment_id?: string
-          closes_at?: string | null
-          created_at?: string
-          id?: string
-          max_attempts?: number | null
-          offering_id?: string
-          opens_at?: string | null
-          published?: boolean
-          shuffle_options?: boolean
-          shuffle_questions?: boolean
-          time_limit_seconds?: number | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "offering_assessments_assessment_id_fkey"
-            columns: ["assessment_id"]
-            isOneToOne: false
-            referencedRelation: "assessments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "offering_assessments_offering_id_fkey"
-            columns: ["offering_id"]
-            isOneToOne: false
-            referencedRelation: "course_offerings"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       offering_staff: {
         Row: {
           created_at: string
@@ -2361,11 +2008,6 @@ export type Database = {
         Args: { p_asset_id: string }
         Returns: undefined
       }
-      clone_assessment: {
-        Args: { p_assessment_id: string; p_title?: string }
-        Returns: string
-      }
-      clone_exam_schedule: { Args: { p_schedule_id: string }; Returns: string }
       complete_media_upload: {
         Args: { p_asset_id: string }
         Returns: undefined
@@ -2384,14 +2026,6 @@ export type Database = {
         Returns: string
       }
       current_profile_id: { Args: never; Returns: string }
-      decide_exam_retry: {
-        Args: {
-          p_decision: string
-          p_expected_revision: number
-          p_schedule_id: string
-        }
-        Returns: Json
-      }
       course_structure: { Args: { p_course_id: string }; Returns: Json }
       edit_course_structure: {
         Args: {
@@ -2415,50 +2049,12 @@ export type Database = {
         }
         Returns: string
       }
-      finalize_assessment_grade: {
-        Args: { p_attempt_id: string }
-        Returns: undefined
-      }
-      get_assessment_answer_keys: {
-        Args: { p_assessment_id: string }
-        Returns: Json
-      }
-      get_assessment_results: { Args: { p_attempt_id: string }; Returns: Json }
-      get_exam_attempt_content: {
-        Args: { p_attempt_id: string }
-        Returns: Json
-      }
-      get_exam_definition: { Args: { p_schedule_id: string }; Returns: Json }
-      get_exam_definition_v2: { Args: { p_schedule_id: string }; Returns: Json }
-      get_exam_grade_changes: { Args: { p_attempt_id: string }; Returns: Json }
-      get_exam_grading_detail: { Args: { p_attempt_id: string }; Returns: Json }
-      get_exam_review: { Args: { p_schedule_id: string }; Returns: Json }
-      get_exam_submission_page: {
-        Args: { p_after?: string | null; p_limit?: number; p_schedule_id: string }
-        Returns: Json
-      }
-      get_exam_summaries: { Args: { p_schedule_ids: string[] }; Returns: Json }
       get_homework: {
         Args: { p_assignment: string; p_submission?: string | null }
         Returns: Json
       }
       get_lesson_upload: {
         Args: { p_asset_id: string; p_course_id: string }
-        Returns: Json
-      }
-      grade_assessment_response: {
-        Args: { p_feedback?: string; p_points: number; p_response_id: string }
-        Returns: undefined
-      }
-      grade_exam_paper: {
-        Args: {
-          p_attempt_id: string
-          p_expected_revision: number
-          p_feedback: string
-          p_reason: string | null
-          p_request_id: string
-          p_scores: Json
-        }
         Returns: Json
       }
       group_command: {
@@ -2531,68 +2127,7 @@ export type Database = {
         Args: { p_course_id: string; p_filename: string; p_mime: string }
         Returns: Json
       }
-      release_exam_result: {
-        Args: {
-          p_expected_revision: number
-          p_schedule_id: string
-          p_user_id: string
-        }
-        Returns: Json
-      }
-      release_exam_review: {
-        Args: {
-          p_expected_revision: number
-          p_schedule_id: string
-          p_user_id: string
-        }
-        Returns: Json
-      }
       revoke_my_firebase_identity: { Args: never; Returns: undefined }
-      save_assessment_response: {
-        Args: {
-          p_attempt_id: string
-          p_media_asset_id?: string
-          p_question_id: string
-          p_response: Json
-        }
-        Returns: string
-      }
-      save_exam_answers: {
-        Args: {
-          p_answers: Json
-          p_attempt_id: string
-          p_expected_revision: number
-        }
-        Returns: Json
-      }
-      save_exam_definition: {
-        Args: {
-          p_definition: Json
-          p_expected_updated_at: string | null
-          p_offering_id: string
-          p_schedule_id: string | null
-        }
-        Returns: string
-      }
-      save_exam_definition_v2: {
-        Args: {
-          p_definition: Json
-          p_expected_updated_at: string | null
-          p_offering_id: string
-          p_schedule_id: string | null
-        }
-        Returns: string
-      }
-      save_exam_response: {
-        Args: {
-          p_attempt_id: string
-          p_expected_revision: number
-          p_media_asset_id: string | null
-          p_question_id: string
-          p_response: Json | null
-        }
-        Returns: Json
-      }
       save_homework: {
         Args: {
           p_assignment: string | null
@@ -2613,22 +2148,6 @@ export type Database = {
           p_revision: number
           p_segment_id: string
         }
-        Returns: Json
-      }
-      set_assessment_answer_key: {
-        Args: { p_answer: Json; p_question_id: string }
-        Returns: undefined
-      }
-      start_assessment_attempt: {
-        Args: { p_offering_assessment_id: string }
-        Returns: string
-      }
-      submit_assessment_attempt: {
-        Args: { p_attempt_id: string }
-        Returns: undefined
-      }
-      sync_exam_participation: {
-        Args: { p_schedule_id: string }
         Returns: Json
       }
     }

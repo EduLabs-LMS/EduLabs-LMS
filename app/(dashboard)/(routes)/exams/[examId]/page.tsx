@@ -1,21 +1,12 @@
-import { isFirebaseStaging } from '@/shared/auth-config';
-import { auth } from '@clerk/nextjs/server';
-import { redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
-import { ExamRunner } from '@/frontend/features/exams/exam-runner';
-import { isAdminOrTeacher } from '@/server/services/teacher';
+import { isFirebaseStaging } from '@/shared/auth-config';
 import { WebsiteExam } from '../../../_components/website-exams';
 
+// The legacy (non-Firebase) exam runner is gone with the legacy exam system (Track 10); the only exam screen is the new one.
 const ExamPage = async ({ params }: { params: Promise<{ examId: string }> }) => {
-	if (isFirebaseStaging()) return <WebsiteExam examId={(await params).examId} />;
-	const { userId, sessionClaims } = await auth();
-	if (!userId) return redirect('/');
-
-	// Staff manage exams from /exams; only students take them.
-	if (await isAdminOrTeacher(userId, sessionClaims)) return redirect('/exams');
-
-	const { examId } = await params;
-	return <ExamRunner examId={examId} />;
+	if (!isFirebaseStaging()) notFound();
+	return <WebsiteExam examId={(await params).examId} />;
 };
 
 export default ExamPage;
