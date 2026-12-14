@@ -168,6 +168,12 @@ select pg_temp.school('S',2,3,8,14,9,6,120);
 select pg_temp.school('S2',1,2,5,6,6,4,60);
 -- 30 Groups in one space: the owner's Groups list takes two pages of 25.
 select pg_temp.school('S3',3,10,1,4,3,2,60);
+-- Track 7 (A3-04, A8-01, A8-05): the school builder inserts enrollments with triggers off, so it writes no enrollment periods; the reports read them.
+-- Each school enrollment gets the one period the trigger would write (from enrolled_at; the suspended student's runs on, so this suite still compares
+-- only the scope change; the stop-at-suspension rule is proved in enrollment-reports.sql).
+insert into private.enrollment_periods(enrollment_id,starts_at,ends_at)
+ select e.id,coalesce(e.enrolled_at,'-infinity'),case when e.status='suspended' then now()+interval '100 years' end from public.enrollments e
+ where not exists(select 1 from private.enrollment_periods p where p.enrollment_id=e.id);
 analyze;
 
 -- The old functions, side by side.
@@ -275,7 +281,7 @@ language sql stable security definer set search_path='' as $$
  with f as materialized (select * from private.report_facts_before(p_offerings,p_lo,p_hi))
  select f.offering_id,case when p_by_group then f.group_id end,f.user_id,coalesce(bool_or(e.status='active'),false),
   (count(*) filter(where f.kind='session'))::integer,(count(*) filter(where f.kind='session' and f.state='present'))::integer,
-  (count(*) filter(where f.kind='homework' and f.state in ('done','missing')))::integer,(count(*) filter(where f.kind='homework' and f.state='done'))::integer,(count(*) filter(where f.kind='homework' and f.state='missing'))::integer,
+  (count(*) filter(where f.kind='homework'))::integer,(count(*) filter(where f.kind='homework' and f.state='done'))::integer,(count(*) filter(where f.kind='homework' and f.state='missing'))::integer,
   coalesce(sum(f.score) filter(where f.kind='homework'),0),coalesce(sum(f.maxv) filter(where f.kind='homework'),0),
   (count(*) filter(where f.kind='exam' and f.state='marked'))::integer,coalesce(sum(f.score) filter(where f.kind='exam' and f.state='marked'),0),coalesce(sum(f.maxv) filter(where f.kind='exam' and f.state='marked'),0),
   (count(*) filter(where f.kind='exam' and f.state='absent'))::integer,coalesce(array_agg(f.title order by f.ref_at,f.item_id) filter(where f.kind='exam' and f.state='absent'),'{}')
@@ -283,6 +289,7 @@ language sql stable security definer set search_path='' as $$
  group by f.offering_id,case when p_by_group then f.group_id end,f.user_id
 $$;
 
+-- Track 7 (A8-03): report_stats_before above counts every homework a student was given (also one not due yet) as given: the one condition the new report_stats changes.
 -- Student move (owner, 2026-12-13; draft migration 20261214120000_student_move.sql): the two reference copies below get the same one condition
 -- the new report_group and report_groups get (a student moved out of a Group leaves its Needs attention), so the comparison still checks
 -- only the scope change.
@@ -304,7 +311,7 @@ begin
    'attention',x.attention) order by x.gid),'[]'::jsonb)) into res
  from (select gid,
    (select count(distinct f.item_id) from f where f.group_id=gid and f.kind='session') sessions,
-   (select count(distinct f.item_id) from f where f.group_id=gid and f.kind='homework' and f.state<>'open') hw,
+   (select count(distinct f.item_id) from f where f.group_id=gid and f.kind='homework') hw,
    (select count(distinct f.item_id) from f where f.group_id=gid and f.kind='exam' and f.state<>'pending') exams,
    coalesce((select sum(s.att_present) from st s where s.group_id=gid),0)::integer present,coalesce((select sum(s.att_total) from st s where s.group_id=gid),0)::integer att_total,
    coalesce((select sum(s.hw_done) from st s where s.group_id=gid),0)::integer hw_done,coalesce((select sum(s.hw_given) from st s where s.group_id=gid),0)::integer hw_given,
@@ -328,7 +335,9 @@ begin
     where m.group_id=p_group and m.starts_at<b.hi and (m.ends_at is null or m.ends_at>b.lo)),
   per as materialized (
    select r.user_id,p.display_name,coalesce(s.active,exists(select 1 from public.enrollments e where e.offering_id=g.offering_id and e.user_id=r.user_id and e.status='active'))
-     and not private.report_moved_out(p_group,r.user_id) active, -- student move
+     and not private.report_moved_out(p_group,r.user_id) active, -- student move: moved out of this Group, so not in its Needs attention
+    -- A8-05 (track 7): the label of the row.
+    (select case when e.status='cancelled' then 'removed' when e.status='suspended' then 'suspended' else 'active' end from public.enrollments e where e.offering_id=g.offering_id and e.user_id=r.user_id) enrollment_state,
     coalesce(s.att_total,0) att_total,coalesce(s.att_present,0) att_present,coalesce(s.hw_given,0) hw_given,coalesce(s.hw_done,0) hw_done,coalesce(s.hw_missing,0) hw_missing,
     coalesce(s.hw_score,0) hw_score,coalesce(s.hw_max,0) hw_max,coalesce(s.ex_count,0) ex_count,coalesce(s.ex_score,0) ex_score,coalesce(s.ex_max,0) ex_max,coalesce(s.ex_absent,0) ex_absent,
     coalesce(s.absent_titles,'{}') titles
@@ -337,7 +346,7 @@ begin
    select pr.*,private.report_reason_count(pr.att_total,pr.att_present,pr.hw_missing,pr.ex_max,pr.ex_score,pr.ex_absent) n,
     coalesce(least(private.report_pct(pr.att_present,pr.att_total),private.report_pct(pr.ex_score,pr.ex_max),private.report_pct(pr.hw_done,pr.hw_given)),100) worst
    from per pr),
-  one as (select jsonb_build_object('userId',r.user_id,'name',r.display_name,
+  one as (select jsonb_build_object('userId',r.user_id,'name',r.display_name,'status',coalesce(r.enrollment_state,'active'),
      'attendance',jsonb_build_object('pct',private.report_pct(r.att_present,r.att_total),'present',r.att_present,'total',r.att_total),
      'homework',jsonb_build_object('done',r.hw_done,'given',r.hw_given,'missing',r.hw_missing),
      'exams',jsonb_build_object('pct',private.report_pct(r.ex_score,r.ex_max),'count',r.ex_count,'absent',r.ex_absent),
@@ -347,7 +356,7 @@ begin
    'group',jsonb_build_object('id',g.id,'name',g.name),
    'summary',jsonb_build_object(
     'attendance',jsonb_build_object('pct',private.report_pct((select coalesce(sum(att_present),0) from per),(select coalesce(sum(att_total),0) from per)),'sessions',(select count(distinct item_id) from f where kind='session')),
-    'homework',jsonb_build_object('pct',private.report_pct((select coalesce(sum(hw_done),0) from per),(select coalesce(sum(hw_given),0) from per)),'given',(select count(distinct item_id) from f where kind='homework' and state<>'open')),
+    'homework',jsonb_build_object('pct',private.report_pct((select coalesce(sum(hw_done),0) from per),(select coalesce(sum(hw_given),0) from per)),'given',(select count(distinct item_id) from f where kind='homework')),
     'exams',jsonb_build_object('pct',private.report_pct((select coalesce(sum(ex_score),0) from per),(select coalesce(sum(ex_max),0) from per)),'count',(select count(distinct item_id) from f where kind='exam' and state<>'pending'))),
    'attentionTotal',(select count(*) from one where active and n>0),
    'attention',coalesce((select jsonb_agg(x.j order by x.n desc,x.worst,x.display_name,x.user_id) from (select * from one where active and n>0 order by n desc,worst,display_name,user_id limit 200) x),'[]'::jsonb),
@@ -375,13 +384,19 @@ begin
     coalesce(least(private.report_pct(s.att_present,s.att_total),private.report_pct(s.ex_score,s.ex_max),private.report_pct(s.hw_done,s.hw_given)),100) worst
    from st s),
   hit as materialized (select f.*,p.display_name from flagged f join public.profiles p on p.id=f.user_id where f.n>0),
-  pg as materialized (select h.* from hit h order by h.n desc,h.worst,h.display_name,h.user_id limit 25 offset p_page*25)
+  pg as materialized (select h.* from hit h order by h.n desc,h.worst,h.display_name,h.user_id limit 25 offset p_page*25),
+  -- A8-06 (track 7): the missed sessions of the page's students by Group, the one key the new report_attention adds.
+  miss as materialized (
+   select h.user_id,h.offering_id,jsonb_agg(jsonb_build_object('id',x.group_id,'name',g.name,'n',x.n) order by g.name,x.group_id) groups
+   from pg h cross join lateral (select s.group_id,count(*)::integer n from private.report_sessions_before(array[h.offering_id],b.lo,b.hi) s where s.user_id=h.user_id and s.state='absent' group by s.group_id) x
+    join public.study_groups g on g.id=x.group_id group by h.user_id,h.offering_id)
  select jsonb_build_object('month',b.label,'timezone','Africa/Cairo','from',b.lo,'to',b.hi,'page',p_page,'pageSize',25,'total',(select count(*) from hit),
   'rows',coalesce((select jsonb_agg(jsonb_build_object('userId',h.user_id,'name',h.display_name,'offeringId',h.offering_id,'courseTitle',c.title,
      'group',(select jsonb_build_object('id',g.id,'name',g.name) from public.group_memberships m join public.study_groups g on g.id=m.group_id
         where m.offering_id=h.offering_id and m.user_id=h.user_id and (m.ends_at is null or m.ends_at>b.lo) and m.starts_at<b.hi order by (m.ends_at is null) desc,m.starts_at desc limit 1),
-     'reasons',private.report_reasons(h.att_total,h.att_present,h.hw_missing,h.ex_max,h.ex_score,h.ex_absent,h.absent_titles)) order by h.n desc,h.worst,h.display_name,h.user_id)
-    from pg h join public.course_offerings o on o.id=h.offering_id join public.courses c on c.id=o.course_id),'[]'::jsonb)) into res;
+     'reasons',private.report_reasons(h.att_total,h.att_present,h.hw_missing,h.ex_max,h.ex_score,h.ex_absent,h.absent_titles),
+     'missedByGroup',coalesce(m.groups,'[]'::jsonb)) order by h.n desc,h.worst,h.display_name,h.user_id)
+    from pg h join public.course_offerings o on o.id=h.offering_id join public.courses c on c.id=o.course_id left join miss m on m.user_id=h.user_id and m.offering_id=h.offering_id),'[]'::jsonb)) into res;
  return res;
 end $$;
 
@@ -389,7 +404,7 @@ create or replace function private.report_student_before(p_student uuid,p_offeri
 declare u uuid:=private.report_caller();b record;res jsonb;
 begin
  if p_student is null or p_offering is null or not private.can_support_offering(p_offering)
-  or not exists(select 1 from public.enrollments e where e.offering_id=p_offering and e.user_id=p_student and e.status in ('active','completed','suspended')) then
+  or not exists(select 1 from public.enrollments e where e.offering_id=p_offering and e.user_id=p_student and e.status in ('active','completed','suspended','cancelled')) then
   raise exception 'Student unavailable' using errcode='42501'; end if;
  select * into b from private.report_bounds(p_month);
  with f as materialized (select * from private.report_facts_before(array[p_offering],b.lo,b.hi) where user_id=p_student),
@@ -398,10 +413,11 @@ begin
   hw as materialized (select * from f where kind='homework' order by ref_at,item_id),
   ex as materialized (select * from f where kind='exam' and state<>'pending' order by ref_at,item_id)
  select jsonb_build_object('month',b.label,'timezone','Africa/Cairo','from',b.lo,'to',b.hi,
+  'status',(select case when e.status='cancelled' then 'removed' when e.status='suspended' then 'suspended' else 'active' end from public.enrollments e where e.offering_id=p_offering and e.user_id=p_student),
   'firstMonth',(select to_char(min(e.created_at) at time zone 'Africa/Cairo','YYYY-MM') from public.enrollments e where e.offering_id=p_offering and e.user_id=p_student),
   'groups',coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name) order by name,id) from gn),'[]'::jsonb),
   'attendance',jsonb_build_object('pct',private.report_pct((select count(*) from se where state='present'),(select count(*) from se)),'present',(select count(*) from se where state='present'),'total',(select count(*) from se)),
-  'homework',jsonb_build_object('done',(select count(*) from hw where state='done'),'given',(select count(*) from hw where state<>'open'),'missing',(select count(*) from hw where state='missing'),
+  'homework',jsonb_build_object('done',(select count(*) from hw where state='done'),'given',(select count(*) from hw),'missing',(select count(*) from hw where state='missing'),
     'avgPct',private.report_pct((select coalesce(sum(score),0) from hw),(select coalesce(sum(maxv),0) from hw))),
   'exams',jsonb_build_object('pct',private.report_pct((select coalesce(sum(score),0) from ex where state='marked'),(select coalesce(sum(maxv),0) from ex where state='marked')),
     'count',(select count(*) from ex where state='marked'),'absent',(select count(*) from ex where state='absent')),

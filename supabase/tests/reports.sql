@@ -237,7 +237,7 @@ select pg_temp.ok((pg_temp.g('gp')->'summary'->'exams'->>'count')='1' and (pg_te
 select pg_temp.ok((pg_temp.g('gp')->'summary'->'homework'->>'given')='1','last month homework: H5');
 select set_config('rp.sall',public.report_student(pg_temp.uid('a'),pg_temp.key('off'),'all')::text,true);
 select pg_temp.ok((pg_temp.g('sall')->>'month')='all' and (pg_temp.g('sall')->'attendance'->>'present')='3' and (pg_temp.g('sall')->'attendance'->>'total')='4','Whole course: A attended 3 of 4 finalized sessions (cancelled and unsaved still excluded)');
-select pg_temp.ok((pg_temp.g('sall')->'homework'->>'given')='5' and (pg_temp.g('sall')->'homework'->>'done')='4' and (pg_temp.g('sall')->'homework'->>'missing')='1','Whole course: A has 5 homework given, 4 done, 1 missing; the one not due yet is open, not given and not missing');
+select pg_temp.ok((pg_temp.g('sall')->'homework'->>'given')='6' and (pg_temp.g('sall')->'homework'->>'done')='4' and (pg_temp.g('sall')->'homework'->>'missing')='1','Whole course: A has 6 homework given, 4 done, 1 missing; the one not due yet is open (not yet): given, but not missing (A8-03)');
 select pg_temp.ok((select x->>'state' from jsonb_array_elements(pg_temp.g('sall')->'homeworkList') x where x->>'title'='Not due yet')='open','Whole course: homework not due yet is listed as Open');
 select set_config('rp.call',public.report_group(pg_temp.key('g1'),'all')::text,true);
 select pg_temp.ok((pg_temp.g('call')->'summary'->'exams'->>'count')='3','Whole course: three exams in the Saturday group');
@@ -314,11 +314,11 @@ select pg_temp.ok((pg_temp.g('s4b')->'attendance'->>'present')='1' and (pg_temp.
 select pg_temp.ok(jsonb_array_length(pg_temp.g('s4b')->'sessions')=1 and (pg_temp.g('s4a')->'attendance'->>'total')='2','the not_marked session is not in the student session boxes');
 -- 2. homework of a lesson that is not published is not given
 select pg_temp.ok(not exists(select 1 from jsonb_array_elements(pg_temp.g('s4a')->'homeworkList') x where x->>'title'='Homework in a draft lesson') and not exists(select 1 from jsonb_array_elements(pg_temp.g('s4b')->'homeworkList') x where x->>'title'='Homework in a draft lesson'),'published homework in a draft lesson counts for nobody');
-select pg_temp.ok((pg_temp.g('g4')->'summary'->'homework'->>'given')='1','the Group has one homework given (the published lesson), not the draft lesson one');
--- 3. open homework is not counted yet
-select pg_temp.ok((pg_temp.g('s4a')->'homework'->>'given')='1' and (pg_temp.g('s4a')->'homework'->>'done')='1' and (pg_temp.g('s4b')->'homework'->>'missing')='1' and (pg_temp.g('s4b')->'homework'->>'given')='1','homework due at the end of the month and not handed in is left out of given and of missing');
+select pg_temp.ok((pg_temp.g('g4')->'summary'->'homework'->>'given')='2','the Group has two homework given (the published lesson and the open one), not the draft lesson one (A8-03: an open homework counts)');
+-- 3. open homework counts everyone it was given to (A8-03) and is never missing
+select pg_temp.ok((pg_temp.g('s4a')->'homework'->>'given')='2' and (pg_temp.g('s4a')->'homework'->>'done')='1' and (pg_temp.g('s4a')->'homework'->>'missing')='0' and (pg_temp.g('s4b')->'homework'->>'missing')='1' and (pg_temp.g('s4b')->'homework'->>'given')='2','homework due at the end of the month and not handed in is given to the student but not missing (A8-03)');
 select pg_temp.ok((select x->>'state' from jsonb_array_elements(pg_temp.g('s4b')->'homeworkList') x where x->>'title'='Still open')='open','it is listed as Open on the Student page');
-select pg_temp.ok((pg_temp.g('g4')->'summary'->'homework'->>'pct')='50','the Group homework % ignores the open homework (1 of 2 students handed in the due one)');
+select pg_temp.ok((pg_temp.g('g4')->'summary'->'homework'->>'pct')='25','the Group homework % counts everyone the open homework was given to (1 hand-in of 4 given: 25%; A8-03)');
 -- the Group report has no Pace
 select pg_temp.ok(not (pg_temp.g('g4') ? 'pace'),'the Group report carries no Pace');
 -- 5a. a student in no Group could take the per-Group exam: the no-show is Absent

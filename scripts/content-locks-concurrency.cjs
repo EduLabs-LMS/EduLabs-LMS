@@ -54,9 +54,9 @@ module.exports = async function (makeClient, admin) {
     };
     const request = (c, token) => c.query("select public.student_administration('request',$1,null,null,$2,$3) value", [off, randomUUID(), { token }]);
     const link = async () => {
-      const token = randomBytes(32).toString('base64url');
-      await a.as('teacher'); await a.query("select public.student_administration('link',$1,null,null,$2,$3)", [off, randomUUID(), { token, kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]); await a.query('commit');
-      return token;
+      // A3-10: the database makes the secret and returns it once.
+      await a.as('teacher'); const made = await a.query("select public.student_administration('link',$1,null,null,$2,$3) value", [off, randomUUID(), { kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]); await a.query('commit');
+      return made.rows[0].value.token;
     };
 
     // ---- the harness: A holds, B probes ----
@@ -210,7 +210,7 @@ module.exports = async function (makeClient, admin) {
       await a.as('teacher'); const pa = refused(assign(a));
       for (let i = 0; i < 300; i++) { if ((await admin.query('select cardinality(pg_blocking_pids($1)) n', [a.pid])).rows[0].n > 0) break; await sleep(10); }
       await b.as('teacher2'); const t0 = Date.now();
-      const pb = refused(b.query("select public.student_administration('link',$1,null,null,$2,$3)", [off, randomUUID(), { token: randomBytes(32).toString('base64url'), kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]));
+      const pb = refused(b.query("select public.student_administration('link',$1,null,null,$2,$3)", [off, randomUUID(), { kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]));
       await sleep(300); await reader.query('commit');
       const done = async (p, c) => { const e = await p; await c.query(e ? 'rollback' : 'commit'); return e; };
       const [ra, rb] = await Promise.all([done(pa, a), done(pb, b)]);

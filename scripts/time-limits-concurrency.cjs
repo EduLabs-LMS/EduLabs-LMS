@@ -54,9 +54,9 @@ module.exports = async function (makeClient, admin) {
     const exam = value(await b.query('select public.exam_save(null,$1,null,$2) value', [off, { kind: 'online', title: 'Time limit exam', startingFrom: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10), timeLimitMinutes: 60, questions }])).id;
     await b.query("select public.exam_lifecycle($1,'publish',1)", [exam]); await b.query('commit');
     const link = async () => {
-      const token = randomBytes(32).toString('base64url');
-      await b.as('teacher'); await b.query("select public.student_administration('link',$1,null,null,$2,$3)", [off, randomUUID(), { token, kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]); await b.query('commit');
-      return token;
+      // A3-10: the database makes the secret and returns it once.
+      await b.as('teacher'); const made = await b.query("select public.student_administration('link',$1,null,null,$2,$3) value", [off, randomUUID(), { kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]); await b.query('commit');
+      return made.rows[0].value.token;
     };
     const token = await link();
     const stamp = async (table, id) => (await one(`select updated_at::text s from public.${table} where id=$1`, [id])).s;

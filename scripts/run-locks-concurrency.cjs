@@ -52,9 +52,9 @@ module.exports = async function (makeClient, admin) {
     const attend = async (c, label, who = 's1', status = 'attended') => cmd(c, G[label], 'attendance', null, { sessionId: S[label], sessionVersion: await sver(S[label]), marks: [{ userId: ids[who], status }] });
     const request = (c, token) => c.query("select public.student_administration('request',$1,null,null,$2,$3) value", [off, randomUUID(), { token }]);
     const link = async () => {
-      const token = randomBytes(32).toString('base64url');
-      await a.as('teacher'); await a.query("select public.student_administration('link',$1,null,null,$2,$3)", [off, randomUUID(), { token, kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]); await a.query('commit');
-      return token;
+      // A3-10: the database makes the secret and returns it once.
+      await a.as('teacher'); const made = await a.query("select public.student_administration('link',$1,null,null,$2,$3) value", [off, randomUUID(), { kind: 'request', expiresAt: iso(86400000), enrollmentExpiresAt: null }]); await a.query('commit');
+      return made.rows[0].value.token;
     };
     const definition = () => {
       const q = { q1: randomUUID(), A: randomUUID(), B: randomUUID() };
