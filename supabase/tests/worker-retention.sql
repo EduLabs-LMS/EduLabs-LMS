@@ -26,7 +26,7 @@ insert into wr_md5 values
   ('private.notification_link(uuid,uuid)','8ff8fe4d1c7ea9de4731f69aae9e9d4c'),
   ('private.notification_opens(uuid,uuid)','de177c3e0e49e16a0a7fce3dac212c5f'),
   ('private.notification_visible(uuid,uuid)','a2178500c099f6b012f27d520159b34e'),
-  ('private.notification_worker(text,jsonb)','448dc799b9ad006679c2be45655733f2'),
+  ('private.notification_worker(text,jsonb)','372d2ad72475166f66e19c9c6c25256f'),
   ('private.worker_retention(boolean)','cece9c5877dc4f93f04c7d30d4617cd3'),
   ('private.worker_stats()','bde006a2e3c06c17ff0b59bf9d92315b'),
   ('private.worker_storage(text,boolean)','d78928d127f5aa78171f84510dc1f4ae'),
@@ -194,7 +194,7 @@ set local role service_role;
 create temp table wr_rel as select public.notification_worker('release',jsonb_build_object('seconds',120,'items',(select jsonb_agg(jsonb_build_object('id',id,'lease',lease_token)) from wr_three))) r;
 reset role;
 select pg_temp.ok((select (r->>'released')::int=3 from wr_rel),'release gives three deliveries back');
-select pg_temp.ok((select count(*)=3 and min(d.attempts)=0 and max(d.attempts)=0 and bool_and(d.lease_token is null) and bool_and(d.status='pending') and bool_and(d.next_attempt_at>clock_timestamp()+interval '100 seconds' and d.next_attempt_at<clock_timestamp()+interval '140 seconds') from private.notification_deliveries d join wr_three t on t.id=d.id),'they are pending again, the attempt is not counted, due in 120 seconds');
+select pg_temp.ok((select count(*)=3 and min(d.attempts)=1 and max(d.attempts)=1 and bool_and(d.lease_token is null) and bool_and(d.status='pending') and bool_and(d.next_attempt_at>clock_timestamp()+interval '100 seconds' and d.next_attempt_at<clock_timestamp()+interval '140 seconds') from private.notification_deliveries d join wr_three t on t.id=d.id),'they are pending again, the attempt stays counted, due in 120 seconds');
 set local role service_role;
 select pg_temp.ok((public.notification_worker('release',jsonb_build_object('items',(select jsonb_agg(jsonb_build_object('id',id,'lease',lease_token)) from wr_three)))->>'released')::int=0,'a lease that was already given back releases nothing');
 select pg_temp.denied($q$select public.notification_worker('release','{"items":"x"}')$q$,'23514','release: items must be a list');

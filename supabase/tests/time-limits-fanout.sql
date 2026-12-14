@@ -106,7 +106,7 @@ insert into tl_md5 values
   ('private.notification_fanout_large(text,uuid)','1ecf414856be6a9c61c719e8b9e537d1'),
   ('private.notification_fanout_limit()','fa4a3889248a06a13f3146862482d217'),
   ('private.notification_release_pushes(integer)','afb337edc641ef3695b4336d9ac2560a'),
-  ('private.notification_worker(text,jsonb)','448dc799b9ad006679c2be45655733f2'); -- replaced by track G1 (20261222120000_worker_retention.sql; supabase/tests/worker-retention.sql pins it too); this track's own md5 was 77b117040b625955d3f011197418bea0
+  ('private.notification_worker(text,jsonb)','372d2ad72475166f66e19c9c6c25256f'); -- replaced by track G1 (20261222120000_worker_retention.sql; supabase/tests/worker-retention.sql pins it too); this track's own md5 was 77b117040b625955d3f011197418bea0
 select pg_temp.ok((select count(*)=11 from tl_md5 t where t.md5=(select md5(replace(pg_get_functiondef(to_regprocedure(t.sig)),chr(13),'')))),'the eleven new or replaced functions have exactly their pinned md5');
 
 -- ===== 3. Closed: the job table, the new functions =====

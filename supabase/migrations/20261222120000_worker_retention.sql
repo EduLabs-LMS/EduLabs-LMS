@@ -237,10 +237,10 @@ begin
   if (p_data->>'status')::int in (404,410) then update private.push_subscriptions set active=false where id=d.subscription_id;end if;
   update private.notification_deliveries set status=case when (p_data->>'status')::int between 200 and 299 then 'sent' when (p_data->>'status')::int in (400,404,410,413) or attempts>=8 then 'failed' else 'pending' end,last_status=(p_data->>'status')::int,sent_at=case when (p_data->>'status')::int between 200 and 299 then clock_timestamp() end,next_attempt_at=clock_timestamp()+make_interval(secs=>least(3600,(power(2,attempts)*30)::int)),lease_token=null,lease_until=null where id=d.id;return jsonb_build_object('ok',true);
   -- A7-08: a 401 or 403 from the push provider is not the delivery's fault (the key is wrong or rotated). The worker stops, alerts, and gives the deliveries back: pending again,
-  -- the attempt not counted, due again after p_data.seconds (60 s to 1 hour, 15 minutes if absent). p_data.items is a list of {id,lease}, at most 200; a lease that expired is skipped.
+  -- the attempt stays counted (so one bad subscription still ends after 8 tries), due again after p_data.seconds (60 s to 1 hour, 15 minutes if absent). p_data.items is a list of {id,lease}, at most 200; a lease that expired is skipped.
  elsif p_action='release' then
   if jsonb_typeof(p_data->'items')<>'array' or jsonb_array_length(p_data->'items')>200 then raise exception 'Invalid input' using errcode='23514';end if;
-  update private.notification_deliveries x set status='pending',attempts=greatest(x.attempts-1,0),lease_token=null,lease_until=null,
+  update private.notification_deliveries x set status='pending',lease_token=null,lease_until=null,
    next_attempt_at=clock_timestamp()+make_interval(secs=>least(3600,greatest(60,coalesce(nullif(p_data->>'seconds','')::integer,900))))
    from jsonb_to_recordset(p_data->'items') as i(id uuid,lease uuid) where x.id=i.id and x.status='leased' and x.lease_token=i.lease and x.lease_until>clock_timestamp();
   get diagnostics n=row_count;return jsonb_build_object('ok',true,'released',n);
