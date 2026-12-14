@@ -28,6 +28,9 @@ module.exports=async(makeClient,admin)=>{
   await admin.query("insert into public.notification_preferences(user_id,event_type,push) values($1,'session_details',true) on conflict(user_id,event_type) do update set push=true,in_app=true",[member(5).userId]);
   // A meaningful reschedule queues a fresh, opted-in job for the current snapshot.
   await a.begin();await command(a,g,'session',7,{sessionId:session,sessionVersion:0,operation:'reschedule',startsAt:new Date(Date.now()+6*60000).toISOString(),endsAt:new Date(Date.now()+66*60000).toISOString()});await a.query('commit');
+  // Track 6 (A7-02): the push of a session change is created only after the notice has stood for 2 minutes; the race moves the clock instead of waiting, then lets the worker sweep.
+  await admin.query("update private.notification_events set push_due_at=clock_timestamp()-interval '1 second' where session_id=$1 and push_released_at is null",[session]);
+  await admin.query("set role service_role");await admin.query("select public.notification_worker('sweep')");await admin.query("reset role");
   const target=(await admin.query("select d.id from private.notification_deliveries d join public.notifications n on n.id=d.notification_id join private.notification_events e on e.id=n.event_id where e.session_id=$1 and e.revoked_at is null and n.recipient_id=$2",[session,member(5).userId])).rows[0].id;
   await w1.begin();const jobs=(await w1.query("select public.notification_worker('claim') jobs")).rows[0].jobs;const claimed=jobs.find(j=>j.id===target);assert.ok(claimed);
   await a.begin();const cancelling=command(a,g,'session',8,{sessionId:session,sessionVersion:1,operation:'cancel',reason:'Synthetic concurrent cancellation'});await blocked(a);await w1.query('commit');await cancelling;await a.query('commit');

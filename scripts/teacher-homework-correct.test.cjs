@@ -6,7 +6,7 @@ function load(file, deps = {}, extra = {}) {
  const m = { exports: {} };
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText,
   { module: m, exports: m.exports, URL, Array, Map, Set, JSON, Number, Date, Intl, Math, Object, String, Buffer, Uint8Array, Error, console, ...extra,
-   require: n => n in deps ? deps[n] : (() => { throw Error('Unexpected import ' + n); })() });
+   require: n => n === '@/server/busy' ? { busyFetch: () => undefined, withBusyAnswer: h => h, noteBusy() {} } : n in deps ? deps[n] : (() => { throw Error('Unexpected import ' + n); })() });
  return m.exports;
 }
 const read = f => fs.readFileSync(f, 'utf8');

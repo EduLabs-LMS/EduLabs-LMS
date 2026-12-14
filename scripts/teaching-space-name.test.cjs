@@ -53,7 +53,7 @@ test('migration: the provisioning function differs from the approved one in exac
  assert.ok(removed.some(l => l.includes("values('Pending teacher portal'")));
 });
 test('route: the owner rename is its own PATCH route, the create route stays closed, nothing but the name is written', () => {
- assert.match(read('app/api/teacher/space/route.ts'), /export \{ renameSpacePATCH as PATCH \}/);
+ assert.match(read('app/api/teacher/space/route.ts'), /export \{ timedRenameSpacePATCH as PATCH \}/);
  const http = read('server/http/teacher-space.ts');
  assert.match(http, /validFirebaseOrigin/); assert.match(http, /backend !== 'firebase'/); assert.match(http, /renameMyTeachingSpace/); assert.doesNotMatch(http, /\.from\('organizations'\)/);
  assert.match(read('server/services/platform-provisioning.ts'), /rpc\('rename_my_teaching_space'/);

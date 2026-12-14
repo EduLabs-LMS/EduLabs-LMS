@@ -13,6 +13,7 @@ function load(file, dependencies, env = {}) {
     require(name) {
       if (name === 'server-only' || name.endsWith('.css')) return {};
       if (name === '@/server/request-scope') return require('./request-scope-double.cjs');
+      if (name === '@/server/busy') return { busyFetch: () => undefined, withBusyAnswer: h => h, noteBusy() {} };
       assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency: ${name}`);
       return dependencies[name];
     },

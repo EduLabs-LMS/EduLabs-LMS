@@ -59,19 +59,19 @@ test('save_segment_progress takes the part FOR KEY SHARE (A2a-08); course.assign
   assert.equal((a.match(/organizations where id=p_organization_id for update/g) || []).length, 1);
 });
 
-test('no earlier migration is edited: the five earlier migrations keep their hashes, and this one is the last in the registry', () => {
+test('no earlier migration is edited: the five earlier migrations keep their hashes, and this one stays registered', () => {
   const pinned = new Map(read('scripts/migrations.sha256').split('\n').filter(l => /^[0-9a-f]{64}  /.test(l)).map(l => l.split(/\s+/).reverse()));
   assert.equal(pinned.get('20261214120000_student_move.sql'), 'f9b7dc72d02c85add1008b5dcb45c076e92330944a357fb7b5d64be1d67be969');
   assert.equal(pinned.get('20261215120000_report_reasons_div0.sql'), '3010191d055846d2762f66f50c38b8f82b6b6f16f26eade7e47721ad74b8c43b');
   assert.equal(pinned.get('20261216120000_website_off.sql'), '94e5d77597df63f5c6ad1640506ca5536982b86a5b3e4fd69057298a9d8c06f0');
   assert.equal(pinned.get('20261217120000_legacy_exams_drop.sql'), '1ae42495ad20de3939a6891021814fddef908f3ce918c62cf458290c19eb8746');
   assert.equal(pinned.get('20261218120000_run_locks.sql'), '5e7e4b377ad02068da176d1fcce337d0deff9ca08b9d97fcdec9c340026b5a80');
-  assert.equal([...pinned.keys()].sort().at(-1), NAME);
+  assert.ok(pinned.has(NAME), 'this migration stays registered; later migrations (track 6) follow it, so it is no longer pinned as the last');
 });
 
 test('the SQL runner registers the suite and the race, after the run-lock suite and before live-class', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'group-move','lock-set-run','lock-set-content','live-class'\]/);
+  assert.match(runner, /'group-move','lock-set-run','lock-set-content',(?:'time-limits-fanout',)?'live-class'\]/);
   assert.match(runner, /'content-locks-concurrency'/);
   assert.ok(fs.existsSync('supabase/tests/lock-set-content.sql') && fs.existsSync('scripts/content-locks-concurrency.cjs'));
 });

@@ -11,7 +11,7 @@ function load(file, deps, env = {}, clock = { now: 0 }) {
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   vm.runInNewContext(source, { module, exports: module.exports, process: { env }, Map, WeakMap, Array, Promise, Math, Number, String, URL, JSON, Response, Request, Headers, console,
     performance: { now: () => clock.now },
-    require(name) { if (name === 'server-only') return {}; assert.ok(name in deps, name); return deps[name]; } });
+    require(name) { if (name === 'server-only') return {}; if (name === '@/server/busy') return { busyFetch: () => undefined, withBusyAnswer: h => h, noteBusy() {} }; assert.ok(name in deps, name); return deps[name]; } });
   return module.exports;
 }
 // Every call of cookies() answers with the cookie store of the CURRENT request, like Next does: one object per request.

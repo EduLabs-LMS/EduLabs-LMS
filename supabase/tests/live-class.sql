@@ -40,7 +40,7 @@ select pg_temp.ok(not has_table_privilege('authenticated','private.live_class_ro
 select pg_temp.ok(not has_function_privilege('authenticated','private.emit_class_started(uuid)','execute') and not has_function_privilege('anon','private.emit_class_started(uuid)','execute'),'nobody may send "class started" by hand');
 select pg_temp.ok(has_function_privilege('authenticated','public.live_class_open(uuid,boolean)','execute') and not has_function_privilege('anon','public.live_class_open(uuid,boolean)','execute')
  and has_function_privilege('authenticated','public.live_class_joined(uuid)','execute') and not has_function_privilege('anon','public.live_class_joined(uuid)','execute'),'the two doors: signed-in only');
-select pg_temp.ok(bool_and(proconfig=array['search_path=""']) and count(*)=7,'every new or replaced function has the empty search path')
+select pg_temp.ok(bool_and(proconfig=array['search_path=""']||case when pronamespace='private'::regnamespace and proname in ('live_class_open','emit_class_started','emit_session_notice') then array['lock_timeout=3s'] else array[]::text[] end) and count(*)=7,'every new or replaced function has the empty search path (the three that lock rows also carry lock_timeout 3s, track 6)')
  from pg_proc where (pronamespace='private'::regnamespace and proname in ('live_class_open','live_class_joined','emit_class_started','notification_current','emit_session_notice','notification_link'))
   or (pronamespace='public'::regnamespace and proname='live_class_open');
 select pg_temp.ok((select bool_and(prosecdef) from pg_proc where pronamespace='private'::regnamespace and proname in ('live_class_open','live_class_joined','emit_class_started'))

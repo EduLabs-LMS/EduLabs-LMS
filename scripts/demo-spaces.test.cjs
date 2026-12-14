@@ -228,7 +228,7 @@ test('HTTP: a database refusal keeps its status and reason; anything unexpected 
  const b = await boom.mod.platformDemoHTTP(req('POST', { action: 'clear' }), uuid(1)); assert.equal(b.status, 503); assert.doesNotMatch(JSON.stringify(b.body), /private\.|exploded/);
 });
 test('route: the demo endpoint exists once, as GET and POST, and the source has no console output or injectable identifiers', () => {
- assert.match(read('app/api/platform-admin/portals/[portalId]/demo/route.ts'), /platformDemoRoute as GET, platformDemoRoute as POST/);
+ assert.match(read('app/api/platform-admin/portals/[portalId]/demo/route.ts'), /timedPlatformDemoRoute as GET, timedPlatformDemoRoute as POST/);
  const code = (read('server/http/platform-admin-demo.ts') + read('server/services/platform-demo.ts')).replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1');
  assert.doesNotMatch(code, /console\.|p_user|p_role|p_actor|searchParams/);
 });

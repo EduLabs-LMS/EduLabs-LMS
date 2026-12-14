@@ -15,7 +15,10 @@ create function pg_temp.locks(fn text) returns text language sql security define
  select coalesce(string_agg(lower(m[1])||coalesce(lower(m[2]),'')||coalesce(lower(m[4]),''),' | '),'(none)') from pg_proc p,
   regexp_matches(regexp_replace(p.prosrc,'--[^\n]*','','g'),'\mfor (no key update|key share|update|share)\M( of [a-z_]+(, ?[a-z_]+)*)?( nowait| skip locked)?','gi') m where p.oid=('private.'||fn)::regprocedure$$;
 create function pg_temp.src(fn text) returns text language sql security definer as $$select regexp_replace(prosrc,'--[^\n]*','','g') from pg_proc where oid=('private.'||fn)::regprocedure$$;
-create function pg_temp.md5(fn text) returns text language sql security definer as $$select md5(replace(pg_get_functiondef(oid),chr(13),'')) from pg_proc where oid=('private.'||fn)::regprocedure$$;
+-- Track 6 (A0-06) adds lock_timeout = 3 s to these five with an alter function, not a body rewrite. pg_temp.md5 is the definition WITHOUT that one SET line: it must still be the md5 that part D2
+-- pinned (so D2's bodies are untouched); pg_temp.md5full is the whole definition as it is now, with the SET line (pg_get_functiondef prints every SET clause).
+create function pg_temp.md5(fn text) returns text language sql security definer as $$select md5(replace(replace(pg_get_functiondef(oid),chr(13),''),E'\n SET lock_timeout TO ''3s''','')) from pg_proc where oid=('private.'||fn)::regprocedure$$;
+create function pg_temp.md5full(fn text) returns text language sql security definer as $$select md5(replace(pg_get_functiondef(oid),chr(13),'')) from pg_proc where oid=('private.'||fn)::regprocedure$$;
 
 -- ===== 1. The lock statements of the five functions, pinned =====
 -- edit_learning_content, in body order: delete_segment (course NO KEY UPDATE, then the part FOR UPDATE), edit_module_details (the course FOR SHARE only for a title change, then
@@ -37,16 +40,23 @@ select pg_temp.ok(pg_temp.locks('save_segment_progress(uuid,uuid,integer,boolean
 select pg_temp.ok(pg_temp.locks('academic_command(text,uuid,uuid,bigint,jsonb)')='update | share | share nowait | update | share nowait | update | update','academic_command: the same seven lock statements');
 select pg_temp.ok((select position('if p_action<>''course.assign'' then perform 1 from public.organizations where id=p_organization_id for update; end if;' in s)>0 and position('select * into c from public.courses where id=p_entity_id and organization_id=p_organization_id for update;' in s)>0 from (select pg_temp.src('academic_command(text,uuid,uuid,bigint,jsonb)') s) q),'academic_command: course.assign takes the course and not the space (A2b-01); every other action takes the space');
 -- The definitions, as a whole.
-select pg_temp.ok(pg_temp.md5('edit_learning_content(uuid,text,uuid,uuid,timestamptz,jsonb)')='59b8cb52bf7245f45f2f7323e3ef3911','edit_learning_content: definition md5');
-select pg_temp.ok(pg_temp.md5('edit_course_structure(uuid,text,uuid,uuid,timestamptz,jsonb)')='fae573fed623915359d67286d7c35450','edit_course_structure: definition md5');
-select pg_temp.ok(pg_temp.md5('close_chapter_gaps(uuid)')='5e38f13d673c8169dbad96b12b90b1bb','close_chapter_gaps: definition md5');
-select pg_temp.ok(pg_temp.md5('save_segment_progress(uuid,uuid,integer,boolean,bigint)')='7383fff2696cd03879003b555da1c0cc','save_segment_progress: definition md5');
-select pg_temp.ok(pg_temp.md5('academic_command(text,uuid,uuid,bigint,jsonb)')='63b8810b9acb959b98502f05fb05eaff','academic_command: definition md5');
--- Grants are exactly what they were; nothing new is executable by anyone; no lock_timeout is added (group 6).
+select pg_temp.ok(pg_temp.md5('edit_learning_content(uuid,text,uuid,uuid,timestamptz,jsonb)')='59b8cb52bf7245f45f2f7323e3ef3911','edit_learning_content: definition md5 without the lock_timeout line (the pin of part D2, unchanged)');
+select pg_temp.ok(pg_temp.md5('edit_course_structure(uuid,text,uuid,uuid,timestamptz,jsonb)')='fae573fed623915359d67286d7c35450','edit_course_structure: definition md5 without the lock_timeout line (the pin of part D2, unchanged)');
+select pg_temp.ok(pg_temp.md5('close_chapter_gaps(uuid)')='5e38f13d673c8169dbad96b12b90b1bb','close_chapter_gaps: definition md5 without the lock_timeout line (the pin of part D2, unchanged)');
+select pg_temp.ok(pg_temp.md5('save_segment_progress(uuid,uuid,integer,boolean,bigint)')='7383fff2696cd03879003b555da1c0cc','save_segment_progress: definition md5 without the lock_timeout line (the pin of part D2, unchanged)');
+select pg_temp.ok(pg_temp.md5('academic_command(text,uuid,uuid,bigint,jsonb)')='63b8810b9acb959b98502f05fb05eaff','academic_command: definition md5 without the lock_timeout line (the pin of part D2, unchanged)');
+-- Track 6: the whole definition as it is now (with lock_timeout = 3 s), pinned.
+select pg_temp.ok(pg_temp.md5full('edit_learning_content(uuid,text,uuid,uuid,timestamptz,jsonb)')='538e49f8a5ef82fe04528a3b1234ab81','edit_learning_content: definition md5 with lock_timeout 3s (track 6)');
+select pg_temp.ok(pg_temp.md5full('edit_course_structure(uuid,text,uuid,uuid,timestamptz,jsonb)')='ff4ec7ab896a5af6e4de35e6d3cb7c44','edit_course_structure: definition md5 with lock_timeout 3s (track 6)');
+select pg_temp.ok(pg_temp.md5full('close_chapter_gaps(uuid)')='43e824deb1bc08263b65445e1bb36be1','close_chapter_gaps: definition md5 with lock_timeout 3s (track 6)');
+select pg_temp.ok(pg_temp.md5full('save_segment_progress(uuid,uuid,integer,boolean,bigint)')='48777c7f569ab5583dc1009a911623e4','save_segment_progress: definition md5 with lock_timeout 3s (track 6)');
+select pg_temp.ok(pg_temp.md5full('academic_command(text,uuid,uuid,bigint,jsonb)')='83a8403892549f83b8a6ef9c79b6fa74','academic_command: definition md5 with lock_timeout 3s (track 6)');
+-- Grants are exactly what they were; nothing new is executable by anyone.
 select pg_temp.ok((select string_agg(p.proname||' '||coalesce(p.proacl::text,'default'),'; ' order by p.proname) from pg_proc p where p.pronamespace='private'::regnamespace and p.proname in ('edit_learning_content','edit_course_structure','close_chapter_gaps','save_segment_progress','academic_command'))
  ='academic_command {postgres=X/postgres,authenticated=X/postgres}; close_chapter_gaps {postgres=X/postgres}; edit_course_structure {postgres=X/postgres,authenticated=X/postgres}; edit_learning_content {postgres=X/postgres,authenticated=X/postgres}; save_segment_progress {postgres=X/postgres,authenticated=X/postgres}','the five grants are unchanged');
-select pg_temp.ok((select bool_and(p.prosecdef and p.proconfig=array['search_path=""']) from pg_proc p where p.pronamespace='private'::regnamespace and p.proname in ('edit_learning_content','edit_course_structure','close_chapter_gaps','save_segment_progress','academic_command')),'all five are security definer with search_path empty');
-select pg_temp.ok(not exists(select 1 from pg_proc p where p.pronamespace in ('public'::regnamespace,'private'::regnamespace) and p.proconfig::text ~ 'lock_timeout' and p.proname in ('edit_learning_content','edit_course_structure','close_chapter_gaps','save_segment_progress','academic_command','exam_save','exam_lifecycle','exam_set_window','exam_work')),'no lock_timeout is added here (group 6, A0-06 and A6a-12)');
+select pg_temp.ok((select bool_and(p.prosecdef and p.proconfig=array['search_path=""','lock_timeout=3s']) from pg_proc p where p.pronamespace='private'::regnamespace and p.proname in ('edit_learning_content','edit_course_structure','close_chapter_gaps','save_segment_progress','academic_command')),'all five are security definer with search_path empty and (track 6, A0-06) lock_timeout 3s');
+-- Track 6: the lock_timeout part D2 left to group 6 is on the five, and on the four exam functions A6a-12 names (exam_save, exam_lifecycle, exam_set_window, exam_work).
+select pg_temp.ok((select count(*)=9 from pg_proc p where p.pronamespace='private'::regnamespace and p.proconfig=array['search_path=""','lock_timeout=3s'] and p.proname in ('edit_learning_content','edit_course_structure','close_chapter_gaps','save_segment_progress','academic_command','exam_save','exam_lifecycle','exam_set_window','exam_work')),'lock_timeout 3s is on the five content functions and on the four exam functions of A6a-12');
 
 -- ===== 2. The changed paths, as the real callers =====
 select set_config('lc.course',gen_random_uuid()::text,true);

@@ -361,7 +361,7 @@ test('wiring: the page is public to the middleware only for the exact path, with
  const mw = read('middleware.ts');
  assert.match(mw, /path === '\/teacher-invitation'\) \{[^}]*Referrer-Policy','no-referrer'[^}]*Cache-Control','private, no-store'[^}]*X-Robots-Tag','noindex, nofollow'/);
  assert.match(mw, /path === '\/api\/teacher-invitations\/accept' \|\| path === '\/api\/teacher-invitations\/preview'/);
- assert.equal(read('app/api/teacher-invitations/preview/route.ts').trim(), "export { previewTeacherInvitationHTTP as POST } from '@/server/http/platform-admin-portals';");
+ assert.equal(read('app/api/teacher-invitations/preview/route.ts').trim(), "export { timedPreviewTeacherInvitationHTTP as POST } from '@/server/http/timed';");
  const layout = read('app/teacher-invitation/layout.tsx'); assert.match(layout, /robots: \{ index: false, follow: false \}/); assert.match(layout, /referrer: 'no-referrer'/);
  assert.match(read('app/teacher-invitation/page.tsx'), /isFirebaseStaging\(\)\) notFound\(\)/);
 });

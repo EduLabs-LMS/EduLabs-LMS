@@ -11,7 +11,7 @@ select pg_temp.ok(not has_function_privilege('authenticated','private.emit_sessi
 select pg_temp.ok(not has_function_privilege('authenticated','private.notification_current(uuid,uuid)','execute'),'worker recipient inspection not exposed');
 select pg_temp.ok(not has_function_privilege('authenticated','public.notification_worker(text,jsonb)','execute'),'worker remains server only');
 select pg_temp.ok(has_function_privilege('service_role','public.notification_worker(text,jsonb)','execute'),'trusted worker remains callable');
-select pg_temp.ok(bool_and(proconfig=array['search_path=""']),'session helpers use fixed empty search path') from pg_proc where pronamespace='private'::regnamespace and proname in ('emit_group_joining_notice','emit_session_notice','notification_current','notification_visible','group_notice_hash','session_notice_hash','group_notice_recipient','group_notice_upcoming','revoke_session_notices');
+select pg_temp.ok(bool_and(proconfig=array['search_path=""']||case when proname in ('emit_group_joining_notice','emit_session_notice','revoke_session_notices') then array['lock_timeout=3s'] else array[]::text[] end),'session helpers use fixed empty search path (the three that write also carry lock_timeout 3s, track 6)') from pg_proc where pronamespace='private'::regnamespace and proname in ('emit_group_joining_notice','emit_session_notice','notification_current','notification_visible','group_notice_hash','session_notice_hash','group_notice_recipient','group_notice_upcoming','revoke_session_notices');
 
 insert into public.enrollments(offering_id,user_id,status,enrolled_at) values('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000006','active',clock_timestamp());
 select set_config('gn.schedules','[{"weekday":0,"time":"12:00","durationMinutes":60},{"weekday":3,"time":"12:00","durationMinutes":60}]',true);
@@ -58,6 +58,12 @@ reset role;select set_config('gn.recurring_session',(select id::text from public
 select public.group_command(current_setting('gn.group')::uuid,'session',6,jsonb_build_object('sessionId',current_setting('gn.recurring_session'),'sessionVersion',0,'operation','reschedule','startsAt',clock_timestamp()+interval '2 hours','endsAt',clock_timestamp()+interval '3 hours'));
 reset role;
 select pg_temp.ok((select count(*)=1 from private.notification_events where session_id=current_setting('gn.recurring_session')::uuid and revoked_at is null),'intentional recurring exception reschedule creates one useful announcement');
+-- Track 6 (A7-02, owner's decision 2026-11-18): the push deliveries of a session change are created only after the notice has stood for 2 minutes, not at the reschedule. The test says
+-- so first (no delivery yet, the notice is due 2 minutes after it was written), moves the clock instead of waiting, lets the worker sweep, and then asserts what it always asserted.
+select pg_temp.ok((select count(*)=0 from private.notification_deliveries d join public.notifications n on n.id=d.notification_id join private.notification_events e on e.id=n.event_id where e.session_id=current_setting('gn.recurring_session')::uuid),'reschedule queues no push delivery at once (A7-02)');
+select pg_temp.ok((select count(*)=1 and bool_and(push_due_at-created_at between interval '119 seconds' and interval '121 seconds') from private.notification_events where session_id=current_setting('gn.recurring_session')::uuid and revoked_at is null),'the reschedule notice is due for push after 2 minutes');
+update private.notification_events set push_due_at=clock_timestamp()-interval '1 second' where session_id=current_setting('gn.recurring_session')::uuid and push_released_at is null;
+set local role service_role;select public.notification_worker('sweep');reset role;
 select pg_temp.ok((select count(*)=1 from private.notification_deliveries d join public.notifications n on n.id=d.notification_id join private.notification_events e on e.id=n.event_id where e.session_id=current_setting('gn.recurring_session')::uuid and d.status='pending'),'reschedule queues opted-in recipient only');
 set local role authenticated;
 select public.group_command(current_setting('gn.group')::uuid,'session',7,jsonb_build_object('sessionId',current_setting('gn.recurring_session'),'sessionVersion',1,'operation','cancel','reason','Synthetic cancellation'));

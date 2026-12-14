@@ -10,7 +10,7 @@ function load(file, deps, env = {}, extra = {}) {
   const module = { exports: {} };
   const source = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   vm.runInNewContext(source, { module, exports: module.exports, process: { env }, Date, Map, Buffer, URL, Headers, Request, console, ...extra,
-    require(name) { if (name === 'server-only') return {}; if (name === '@/server/request-scope') return require('./request-scope-double.cjs'); assert.ok(name in deps, 'unexpected import ' + name); return deps[name]; } });
+    require(name) { if (name === 'server-only') return {}; if (name === '@/server/busy') return { busyFetch: () => undefined, withBusyAnswer: h => h, noteBusy() {} }; if (name === '@/server/request-scope') return require('./request-scope-double.cjs'); assert.ok(name in deps, 'unexpected import ' + name); return deps[name]; } });
   return module.exports;
 }
 // The real limiter (server/services/password-reset-limiter.ts), as the routes use it.

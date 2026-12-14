@@ -244,7 +244,7 @@ test('the write: one exact route, origin and sign-in checked, the caller from th
   assert.match(http, /if \(!validFirebaseOrigin\(request\)\) return reply/);
   assert.match(http, /\.rpc\('walkthrough_set', \{ p_walkthrough: 'first_run', p_outcome: input\.data\.outcome \}\)/);
   assert.match(http, /'Cache-Control': 'private, no-store'/);
-  assert.equal(read('app/api/teacher/walkthrough/route.ts').trim(), "export { walkthroughPOST as POST } from '@/server/http/teacher-walkthrough';");
+  assert.equal(read('app/api/teacher/walkthrough/route.ts').trim(), "export { timedWalkthroughPOST as POST } from '@/server/http/timed';");
   assert.match(read('middleware.ts'), /  if \(path === '\/api\/teacher\/walkthrough'\) return NextResponse\.next\(\);/);
 });
 

@@ -83,7 +83,7 @@ test('no earlier migration is edited: the four applied or earlier migrations kee
 
 test('the SQL runner registers the suite and the race, and group-move is not edited', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'group-move','lock-set-run','lock-set-content','live-class'\]/);
+  assert.match(runner, /'group-move','lock-set-run','lock-set-content',(?:'time-limits-fanout',)?'live-class'\]/);
   assert.match(runner, /'run-locks-concurrency'/);
   assert.ok(fs.existsSync('supabase/tests/lock-set-run.sql') && fs.existsSync('scripts/run-locks-concurrency.cjs'));
 });
