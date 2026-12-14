@@ -162,7 +162,7 @@ insert into lea_exam_md5 values
  ('private.exam_result_notice()','50239997f0fdbefb325bd395b8e1426d'),
  ('private.exam_review_open(uuid)','8e343ae9f65620b91c6be3d8c7b33caf'),
  ('private.exam_row_integrity()','ae09554d9089910878ce14c11213da28'),
- ('private.exam_save(uuid,uuid,bigint,jsonb)','d874e34d6b1f43ec923de62fabdba49a'),
+ ('private.exam_save(uuid,uuid,bigint,jsonb)','35762a646537496b700d3dd270339fa2'),
  ('private.exam_settings_json(uuid)','ab2b8a4b44356f326a0613f9d20957b7'),
  ('private.exam_settle(uuid,uuid)','2d75a83eae907232cae97229aec5285f'),
  ('private.exam_set_window(uuid,uuid,bigint,jsonb)','7f270eae62f7e0ee774792993cb7f661'),
@@ -177,7 +177,7 @@ insert into lea_exam_md5 values
  ('private.exam_user_windows(uuid)','cadb09dc47a6928ee25680d9312f235d'),
  ('private.exam_window_freeze()','e084389249d872ef0628d3b9f580c201'),
  ('private.exam_windows(uuid)','c19f2ab950ebaa314c0dc94459852c65'),
- ('private.exam_work(uuid,text,bigint,jsonb)','4ce4a089943b742f8a2223181c094bf7'),
+ ('private.exam_work(uuid,text,bigint,jsonb)','c072b84776777ae84b21babe3ef97202'),
  ('private.exam_writing(uuid)','30c3cf31332011be8de4cc9b6f622e6c');
 select pg_temp.ok((select count(*)=59 from lea_exam_md5),'59 exam_* functions are pinned');
 select pg_temp.ok((select count(*)=59 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname like 'exam\_%'),'59 exam_* functions exist in public and private (the three with legacy roots, exam_state, exam_integrity and exam_enrolled, are gone)');

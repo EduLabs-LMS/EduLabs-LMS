@@ -666,6 +666,299 @@ AS $function$
  and exists(select 1 from public.enrollments e where e.offering_id=a.offering_id and e.user_id=(select id from me) and e.status='active' and (e.enrolled_at is null or e.enrolled_at<=clock_timestamp()) and (e.expires_at is null or clock_timestamp()<e.expires_at)))
 $function$;
 
+-- ---------------------------------------------------------------------------------------
+-- A0-09: a detail-only exam save (private.exam_save) locks the exam FOR NO KEY UPDATE, and a student's answer save (private.exam_work, action save) takes it FOR KEY SHARE, so a
+--   teacher renaming a live exam no longer pauses every student's answer saves (and the saves no longer pause the rename). Proof: scripts/single-fixes-proof.cjs, before and after.
+--   private.exam_save and private.exam_lifecycle start from 20261128140000_full_time_rule; private.exam_work from 20261218120000_run_locks (track D1); lock_timeout is set again below.
+-- ---------------------------------------------------------------------------------------
+create or replace function private.exam_save(p_exam uuid, p_offering uuid, p_revision bigint, p_definition jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare u uuid:=(select private.current_app_user_id());e private.exams;d jsonb:=coalesce(p_definition,'{}'::jsonb);course uuid;started boolean:=false;
+ q jsonb;qi integer:=0;qid uuid;o jsonb;oi integer;oid_ uuid;ids uuid[];correct uuid[];qtype text;img uuid;mimg uuid;tolerance numeric;num numeric;before_ jsonb;qo jsonb;qc jsonb;draft_ boolean;nt text;omin integer;cmin integer;
+begin
+ if u is null or not private.is_active_user() then raise exception 'Sign in required' using errcode='42501';end if;
+ if coalesce(jsonb_typeof(d),'')<>'object' or exists(select 1 from jsonb_object_keys(d) k where k not in ('kind','title','description','chapterIds','coversAllChapters','heldOn','maxMarks','timing','startingFrom',
+   'opensAt','closesAt','timeLimitMinutes','tries','shuffle','photosAllowed','autoRelease','protectAnswers','questions'))
+  or (d ? 'title' and coalesce(jsonb_typeof(d->'title'),'')<>'string') or (d ? 'description' and coalesce(jsonb_typeof(d->'description'),'')<>'string')
+  or exists(select 1 from unnest(array['coversAllChapters','shuffle','photosAllowed','autoRelease','protectAnswers']) k where d ? k and coalesce(jsonb_typeof(d->k),'')<>'boolean')
+  or (d ? 'chapterIds' and (coalesce(jsonb_typeof(d->'chapterIds'),'')<>'array' or jsonb_array_length(d->'chapterIds')>200)) or (d ? 'questions' and coalesce(jsonb_typeof(d->'questions'),'')<>'array')
+  or (d ? 'maxMarks' and (coalesce(jsonb_typeof(d->'maxMarks'),'')<>'number' or d->>'maxMarks' !~ '^\d{1,4}$'))
+  or (d ? 'timeLimitMinutes' and coalesce(jsonb_typeof(d->'timeLimitMinutes'),'')<>'null' and (coalesce(jsonb_typeof(d->'timeLimitMinutes'),'')<>'number' or d->>'timeLimitMinutes' !~ '^\d{1,4}$'))
+  or exists(select 1 from unnest(array['heldOn','startingFrom']) k where d ? k and coalesce(jsonb_typeof(d->k),'')<>'null' and (coalesce(jsonb_typeof(d->k),'')<>'string' or d->>k !~ '^\d{4}-\d{2}-\d{2}$'))
+  or (d ? 'timing' and d->>'timing' is distinct from 'per_group' and d->>'timing' is distinct from 'same_time')
+  or (d ? 'tries' and coalesce(d->>'tries','') not in ('one_time','fix_mistakes','from_zero')) then raise exception 'Invalid exam' using errcode='23514';end if;
+ if p_exam is null then
+  select o.course_id into course from public.course_offerings o where o.id=p_offering;
+  if course is null or not private.can_edit_course(course) then raise exception 'Exam denied' using errcode='42501';end if;
+  if coalesce(d->>'kind','') not in ('online','paper') then raise exception 'Choose online or paper' using errcode='23514';end if;
+  oid_:=gen_random_uuid();
+  insert into private.exams(id,family_id,course_id,offering_id,kind,title,timing,tries_mode,max_marks,created_by)
+   values(oid_,oid_,course,p_offering,d->>'kind',coalesce(nullif(btrim(d->>'title'),''),'Exam'),case when d->>'kind'='online' then 'per_group' end,
+    case when d->>'kind'='online' then 'one_time' end,case when d->>'kind'='paper' then 100 end,u) returning * into e;
+ else
+  -- A0-09: a save that only changes the details (name, notes, chapters, the held-on day) takes the exam FOR NO KEY UPDATE, which does not conflict with the FOR KEY SHARE a student's
+  -- answer save takes: a rename no longer makes every saving student wait. Anything else (times, questions, settings) keeps FOR UPDATE.
+  if not exists(select 1 from jsonb_object_keys(d) k where k not in ('kind','title','description','chapterIds','coversAllChapters','heldOn')) then
+   select * into e from private.exams where id=p_exam for no key update;
+  else
+   select * into e from private.exams where id=p_exam for update;
+  end if;
+  if e.id is null or not private.exam_staff(e.id,'author') then raise exception 'Exam denied' using errcode='42501';end if;
+  if p_offering is not null and p_offering<>e.offering_id then raise exception 'An exam keeps its run' using errcode='23514';end if;
+  if p_revision is distinct from e.revision then raise exception 'The exam changed; reload' using errcode='PT409',detail='{"reason":"stale"}';end if;
+  if e.status='archived' then raise exception 'Archived exams are read only' using errcode='23514';end if;
+  if d ? 'kind' and d->>'kind' is distinct from e.kind then raise exception 'An exam keeps its kind' using errcode='23514';end if;
+  started:=exists(select 1 from private.exam_attempts where exam_id=e.id) or exists(select 1 from private.exam_results where exam_id=e.id);
+  -- Once a student started (or a paper mark exists) only the details change; the times move with Reschedule.
+  if started and exists(select 1 from jsonb_object_keys(d) k where k not in ('kind','title','description','chapterIds','coversAllChapters','heldOn')) then
+   raise exception 'Students have started; only the details can change' using errcode='PT409',detail='{"reason":"started"}';end if;
+ end if;
+ before_:=private.exam_settings_json(e.id);
+ if e.kind='paper' and exists(select 1 from jsonb_object_keys(d) k where k in ('timing','startingFrom','opensAt','closesAt','timeLimitMinutes','tries','shuffle','photosAllowed','autoRelease','protectAnswers','questions')) then
+  raise exception 'A paper exam has a maximum mark only' using errcode='23514';end if;
+ if e.kind='online' and (d ? 'maxMarks' or (d ? 'heldOn' and coalesce(jsonb_typeof(d->'heldOn'),'')<>'null')) then raise exception 'An online exam adds up its questions' using errcode='23514';end if;
+ update private.exams set
+  title=case when d ? 'title' then btrim(d->>'title') else title end,
+  description=case when d ? 'description' then d->>'description' else description end,
+  covers_all_chapters=case when d ? 'coversAllChapters' then (d->>'coversAllChapters')::boolean else covers_all_chapters end,
+  held_on=case when d ? 'heldOn' then (d->>'heldOn')::date else held_on end,
+  max_marks=case when d ? 'maxMarks' then (d->>'maxMarks')::integer else max_marks end,
+  time_limit_minutes=case when d ? 'timeLimitMinutes' then (d->>'timeLimitMinutes')::integer else time_limit_minutes end,
+  tries_mode=case when d ? 'tries' then d->>'tries' else tries_mode end,
+  shuffle=case when d ? 'shuffle' then (d->>'shuffle')::boolean else shuffle end,
+  photos_allowed=case when d ? 'photosAllowed' then (d->>'photosAllowed')::boolean else photos_allowed end,
+  auto_release=case when d ? 'autoRelease' then (d->>'autoRelease')::boolean else auto_release end,
+  protect_answers=case when d ? 'protectAnswers' then (d->>'protectAnswers')::boolean else protect_answers end
+ where id=e.id returning * into e;
+ if e.kind='online' and (d ? 'timing' or d ? 'startingFrom' or d ? 'opensAt' or d ? 'closesAt') then perform private.exam_apply_timing(e.id,d);end if;
+ if d ? 'chapterIds' then
+  if exists(select 1 from jsonb_array_elements(d->'chapterIds') x where coalesce(jsonb_typeof(x),'')<>'string' or x#>>'{}' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') then raise exception 'Invalid chapters' using errcode='23514';end if;
+  delete from private.exam_chapters where exam_id=e.id;
+  insert into private.exam_chapters(exam_id,module_id) select distinct e.id,(x#>>'{}')::uuid from jsonb_array_elements(d->'chapterIds') x;
+ end if;
+ draft_:=e.status='draft';
+ if d ? 'questions' then
+  if jsonb_array_length(d->'questions')>100 then raise exception 'At most 100 questions' using errcode='23514';end if;
+  delete from private.exam_questions where exam_id=e.id;
+  for q in select x from jsonb_array_elements(d->'questions') x loop
+   if coalesce(jsonb_typeof(q),'')<>'object' or exists(select 1 from jsonb_object_keys(q) k where k not in ('type','text','imageId','points','options','correct','numberValue','tolerance','responseMode','modelText','modelImageId'))
+    or coalesce(q->>'type','') not in ('choice','single_choice','multiple_choice','number','essay') or (q ? 'text' and coalesce(jsonb_typeof(q->'text'),'')<>'string')
+    or (q ? 'points' and (coalesce(jsonb_typeof(q->'points'),'')<>'number' or q->>'points' !~ '^\d{1,4}$')) or (q ? 'modelText' and coalesce(jsonb_typeof(q->'modelText'),'')<>'string')
+    or (q ? 'responseMode' and coalesce(q->>'responseMode','') not in ('text','photo','both'))
+    or exists(select 1 from unnest(array['imageId','modelImageId']) k where q ? k and coalesce(jsonb_typeof(q->k),'')<>'null' and (coalesce(jsonb_typeof(q->k),'')<>'string' or q->>k !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'))
+   then raise exception 'Invalid question %',qi+1 using errcode='23514';end if;
+   img:=(q->>'imageId')::uuid;mimg:=(q->>'modelImageId')::uuid;
+   -- Pictures: ready uploads of an exam of this family, for this use.
+   if img is not null and not exists(select 1 from private.exam_uploads x join private.exams s on s.id=x.exam_id where x.id=img and x.purpose='question' and x.status='ready' and s.family_id=e.family_id) then
+    raise exception 'Question picture unavailable' using errcode='23503';end if;
+   if mimg is not null and not exists(select 1 from private.exam_uploads x join private.exams s on s.id=x.exam_id where x.id=mimg and x.purpose='model' and x.status='ready' and s.family_id=e.family_id) then
+    raise exception 'Model answer picture unavailable' using errcode='23503';end if;
+   qtype:=case when q->>'type' in ('choice','single_choice','multiple_choice') then 'choice' else q->>'type' end;
+   insert into private.exam_questions(exam_id,position,type,text,image_id,points,response_mode)
+    values(e.id,qi,case when qtype='choice' then 'single_choice' else qtype end,coalesce(q->>'text',''),img,coalesce((q->>'points')::integer,1),
+     case when qtype='essay' then coalesce(q->>'responseMode','text') else 'text' end) returning id into qid;
+   correct:='{}';num:=null;tolerance:=0;
+   if qtype='choice' then
+    -- 2 to 8 options (A to H), one or more right ones: one right answer is single choice, more is multiple choice (the type is derived).
+    -- A draft may hold a choice still without options or a right answer; a published exam needs 2 to 8 options and one or more right ones.
+    omin:=case when draft_ then 0 else 2 end;cmin:=case when draft_ then 0 else 1 end;
+    qo:=case when draft_ and not q ? 'options' then '[]'::jsonb else q->'options' end;qc:=case when draft_ and not q ? 'correct' then '[]'::jsonb else q->'correct' end;
+    if coalesce(jsonb_typeof(qo),'')<>'array' or jsonb_array_length(qo) not between omin and 8 or coalesce(jsonb_typeof(qc),'')<>'array' or jsonb_array_length(qc)<cmin
+     or exists(select 1 from jsonb_array_elements(qo) x where coalesce(jsonb_typeof(x),'')<>'string')
+     or exists(select 1 from jsonb_array_elements(qc) x where coalesce(jsonb_typeof(x),'')<>'number' or x#>>'{}' !~ '^\d$' or (x#>>'{}')::integer>=jsonb_array_length(qo))
+     or (select count(distinct x#>>'{}') from jsonb_array_elements(qc) x)<>jsonb_array_length(qc) then raise exception 'Question %: options and right answers',qi+1 using errcode='23514';end if;
+    oi:=0;ids:='{}';
+    for o in select x from jsonb_array_elements(qo) x loop
+     insert into private.exam_options(question_id,position,text) values(qid,oi,o#>>'{}') returning id into oid_;
+     ids:=ids||oid_;oi:=oi+1;
+    end loop;
+    correct:=array(select ids[(x#>>'{}')::integer+1] from jsonb_array_elements(qc) x);
+    update private.exam_questions set type=case when cardinality(correct)>1 then 'multiple_choice' else 'single_choice' end where id=qid;
+   elsif q ? 'options' or q ? 'correct' then raise exception 'Question %: options are for choice questions',qi+1 using errcode='23514';
+   end if;
+   if qtype='number' then
+    nt:=coalesce(jsonb_typeof(q->'numberValue'),'');
+    if (nt<>'number' and not (draft_ and nt in ('','null'))) or (q ? 'tolerance' and coalesce(jsonb_typeof(q->'tolerance'),'')<>'number' and not (draft_ and jsonb_typeof(q->'tolerance')='null')) then raise exception 'Question %: the right number',qi+1 using errcode='23514';end if;
+    num:=(q->>'numberValue')::numeric;tolerance:=coalesce((q->>'tolerance')::numeric,0);
+   elsif q ? 'numberValue' or q ? 'tolerance' then raise exception 'Question %: a number is for number questions',qi+1 using errcode='23514';
+   end if;
+   if qtype<>'essay' and q ? 'responseMode' then raise exception 'Question %: photo answers are for essays',qi+1 using errcode='23514';end if;
+   insert into private.exam_keys(question_id,correct_option_ids,number_value,number_tolerance,model_text,model_image_id) values(qid,correct,num,tolerance,coalesce(q->>'modelText',''),mimg);
+   qi:=qi+1;
+  end loop;
+ end if;
+ if e.status<>'draft' then perform private.exam_check(e.id);end if;
+ update private.exams set revision=revision+1,updated_at=clock_timestamp() where id=e.id returning * into e;
+ perform private.exam_audit_write(e.id,case when p_exam is null then 'create' else 'save' end,null,null,case when p_exam is not null then before_ end,private.exam_settings_json(e.id));
+ return jsonb_build_object('id',e.id,'revision',e.revision,'status',e.status);
+exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format or numeric_value_out_of_range then
+ raise exception 'Invalid exam' using errcode='23514';
+end $function$;
+
+create or replace function private.exam_work(p_exam uuid, p_action text, p_revision bigint DEFAULT NULL::bigint, p_data jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare u uuid:=(select private.current_app_user_id());e private.exams;a private.exam_attempts;first_ private.exam_attempts;r private.exam_results;q private.exam_questions;
+ d jsonb:=coalesce(p_data,'{}'::jsonb);w record;num integer;now_ timestamptz;deadline timestamptz;sess uuid;x private.exam_responses;up private.exam_uploads;
+ opts uuid[];m jsonb;pts numeric;total numeric;waiting integer;before_ jsonb;reason_ text;
+begin
+ if u is null or not private.is_active_user() then raise exception 'Sign in required' using errcode='42501';end if;
+ if p_action is null or p_action not in ('start','retry','save','submit','grade','release') or coalesce(jsonb_typeof(d),'')<>'object' then raise exception 'Unknown action' using errcode='23514';end if;
+ if p_action in ('start','retry','save','submit') then
+  -- A0-09: an answer save takes the exam FOR KEY SHARE (was FOR SHARE): it only has to keep the exam from being deleted or re-keyed, and no longer queues behind a teacher's rename
+  -- (FOR NO KEY UPDATE). A start, a retry and a hand-in keep FOR SHARE: exam_settle's release check skips an exam a start holds FOR SHARE.
+  if p_action='save' then
+   select * into e from private.exams where id=p_exam for key share;
+  else
+   select * into e from private.exams where id=p_exam for share;
+  end if;
+  if e.id is null or e.kind<>'online' or not private.exam_taker(e.id) then raise exception 'Exam unavailable' using errcode='42501';end if;
+  if e.status<>'published' then raise exception 'The exam has closed' using errcode='PT409',detail='{"reason":"deadline_passed"}';end if;
+  -- One student's writes one at a time (two tabs), then the clock.
+  perform pg_advisory_xact_lock(hashtextextended(e.id::text||':'||u::text||':exam-student',0));
+  perform private.exam_settle(e.id,u);
+  if p_action in ('start','retry') then
+   if exists(select 1 from jsonb_object_keys(d) k) then raise exception 'Invalid start' using errcode='23514';end if;
+   select * into a from private.exam_attempts where exam_id=e.id and user_id=u and status='in_progress';
+   if a.id is not null then return private.exam_attempt_json(a.id);end if;
+   select * into first_ from private.exam_attempts where exam_id=e.id and user_id=u and number=1;
+   -- A released result is final for the student: no new try can change it (and so never un-release or notify it again).
+   if exists(select 1 from private.exam_results rel where rel.exam_id=e.id and rel.user_id=u and rel.released_at is not null) then
+    raise exception 'No tries left' using errcode='PT409',detail='{"reason":"no_tries_left"}';end if;
+   if p_action='start' then
+    if first_.id is not null then raise exception 'You have taken this exam' using errcode='PT409',detail=jsonb_build_object('reason',case when e.tries_mode='one_time' or exists(select 1 from private.exam_attempts where exam_id=e.id and user_id=u and number=2) then 'no_tries_left' else 'started' end)::text;end if;
+    num:=1;
+   else
+    if first_.id is null then raise exception 'Start the exam first' using errcode='23514';end if;
+    if e.tries_mode='one_time' or exists(select 1 from private.exam_attempts where exam_id=e.id and user_id=u and number=2) then raise exception 'No tries left' using errcode='PT409',detail='{"reason":"no_tries_left"}';end if;
+    num:=2;
+   end if;
+   select * into w from private.exam_student_window(e.id,u);
+   if w.state='needs_time' then raise exception 'The exam has no time yet' using errcode='PT409',detail='{"reason":"needs_time"}';end if;
+   if w.state<>'ok' then raise exception 'No window for you' using errcode='PT409',detail='{"reason":"no_window"}';end if;
+   if w.group_id is not null then
+    -- The linked session cannot move while the try starts (a move waits, and then keeps the opened times).
+    select wx.session_id into sess from private.exam_windows(e.id) wx where wx.group_id=w.group_id and not wx.frozen and wx.source<>'custom';
+    -- A6a-11: FOR KEY SHARE (was FOR SHARE): a teacher editing the Session (FOR NO KEY UPDATE) no longer holds up a start; the opened times are kept by the freeze trigger.
+    if sess is not null then perform 1 from public.group_sessions s where s.id=sess for key share;select * into w from private.exam_student_window(e.id,u);end if;
+   end if;
+   now_:=clock_timestamp();
+   if w.state<>'ok' then raise exception 'No window for you' using errcode='PT409',detail='{"reason":"no_window"}';end if;
+   if now_<w.opens_at then raise exception 'The exam has not opened' using errcode='PT409',detail=jsonb_build_object('reason','not_open','opensAt',w.opens_at)::text;end if;
+   if now_>=w.closes_at then raise exception 'The exam has closed' using errcode='PT409',detail='{"reason":"deadline_passed"}';end if;
+   -- The deadline is fixed now (owner, 2026-11-17, A5-12): a start before the close gets the full time limit, even past the close; no limit is
+   -- the window's end, as before.
+   deadline:=case when e.time_limit_minutes is not null then now_+make_interval(mins=>e.time_limit_minutes) else w.closes_at end;
+   insert into private.exam_attempts(exam_id,user_id,number,window_group_id,started_at,deadline_at) values(e.id,u,num,w.group_id,now_,deadline) returning * into a;
+   if num=2 and e.tries_mode='fix_mistakes' then
+    insert into private.exam_attempt_items(attempt_id,question_id,position,option_order) select a.id,i.question_id,i.position,i.option_order from private.exam_attempt_items i where i.attempt_id=first_.id;
+    insert into private.exam_responses(attempt_id,question_id,option_ids,number_value,text,upload_id,kept)
+     select a.id,p.question_id,case when qq.type='essay' then '{}' else p.option_ids end,case when qq.type='essay' then null else p.number_value end,
+      case when qq.type='essay' then p.text else '' end,case when qq.type='essay' then p.upload_id end,qq.type<>'essay'
+     from private.exam_responses p join private.exam_questions qq on qq.id=p.question_id left join private.exam_marks pm on pm.attempt_id=p.attempt_id and pm.question_id=p.question_id
+     where p.attempt_id=first_.id and (qq.type='essay' or (pm.points is not null and pm.points=qq.points and pm.auto and (cardinality(p.option_ids)>0 or p.number_value is not null)));
+   else
+    perform private.exam_items(a.id,e.id,e.shuffle);
+   end if;
+   perform private.exam_audit_write(e.id,p_action,u,null,null,jsonb_build_object('attemptId',a.id,'number',num,'deadlineAt',deadline));
+   return private.exam_attempt_json(a.id);
+  end if;
+  if exists(select 1 from jsonb_object_keys(d) k where k not in ('attemptId','questionId','optionIds','numberValue','text','uploadId'))
+   or coalesce(jsonb_typeof(d->'attemptId'),'')<>'string' or d->>'attemptId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'Invalid answer' using errcode='23514';end if;
+  select * into a from private.exam_attempts where id=(d->>'attemptId')::uuid and exam_id=e.id and user_id=u for update;
+  if a.id is null then raise exception 'Try unavailable' using errcode='42501';end if;
+  if a.status<>'in_progress' then raise exception 'This try was handed in' using errcode='PT409',detail=jsonb_build_object('reason',case when a.auto_submitted then 'deadline_passed' else 'stale' end)::text;end if;
+  if p_revision is distinct from a.revision then raise exception 'The try changed; reload' using errcode='PT409',detail='{"reason":"stale"}';end if;
+  if a.deadline_at<=clock_timestamp() then raise exception 'Time is up' using errcode='PT409',detail='{"reason":"deadline_passed"}';end if;
+  if p_action='submit' then
+   if exists(select 1 from jsonb_object_keys(d) k where k<>'attemptId') then raise exception 'Invalid submit' using errcode='23514';end if;
+   perform private.exam_finish(a.id,false);
+   return private.exam_attempt_json(a.id);
+  end if;
+  -- save
+  if coalesce(jsonb_typeof(d->'questionId'),'')<>'string' or d->>'questionId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'Invalid answer' using errcode='23514';end if;
+  select qq.* into q from private.exam_questions qq join private.exam_attempt_items i on i.question_id=qq.id where i.attempt_id=a.id and qq.id=(d->>'questionId')::uuid;
+  if q.id is null then raise exception 'Question unavailable' using errcode='42501';end if;
+  select * into x from private.exam_responses where attempt_id=a.id and question_id=q.id;
+  if x.kept then raise exception 'This answer is kept from your first try' using errcode='23514';end if;
+  if q.type in ('single_choice','multiple_choice') then
+   if exists(select 1 from jsonb_object_keys(d) k where k not in ('attemptId','questionId','optionIds')) or coalesce(jsonb_typeof(d->'optionIds'),'')<>'array' or jsonb_array_length(d->'optionIds')>8
+    or exists(select 1 from jsonb_array_elements(d->'optionIds') o where coalesce(jsonb_typeof(o),'')<>'string' or o#>>'{}' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') then raise exception 'Invalid answer' using errcode='23514';end if;
+   opts:=array(select distinct (o#>>'{}')::uuid from jsonb_array_elements(d->'optionIds') o);
+   if exists(select 1 from unnest(opts) o where not exists(select 1 from private.exam_options eo where eo.id=o and eo.question_id=q.id)) or (q.type='single_choice' and cardinality(opts)>1) then raise exception 'Invalid choice' using errcode='23514';end if;
+   insert into private.exam_responses(attempt_id,question_id,option_ids) values(a.id,q.id,opts) on conflict(attempt_id,question_id) do update set option_ids=excluded.option_ids,saved_at=clock_timestamp() returning * into x;
+  elsif q.type='number' then
+   if exists(select 1 from jsonb_object_keys(d) k where k not in ('attemptId','questionId','numberValue')) or coalesce(jsonb_typeof(d->'numberValue'),'') not in ('number','null') then raise exception 'Invalid answer' using errcode='23514';end if;
+   insert into private.exam_responses(attempt_id,question_id,number_value) values(a.id,q.id,(d->>'numberValue')::numeric) on conflict(attempt_id,question_id) do update set number_value=excluded.number_value,saved_at=clock_timestamp() returning * into x;
+  else
+   if exists(select 1 from jsonb_object_keys(d) k where k not in ('attemptId','questionId','text','uploadId')) or (d ? 'text' and coalesce(jsonb_typeof(d->'text'),'')<>'string')
+    or (d ? 'uploadId' and coalesce(jsonb_typeof(d->'uploadId'),'')<>'null' and (coalesce(jsonb_typeof(d->'uploadId'),'')<>'string' or d->>'uploadId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')) then raise exception 'Invalid answer' using errcode='23514';end if;
+   if d ? 'text' and q.response_mode='photo' and coalesce(d->>'text','')<>'' then raise exception 'This question takes a photo' using errcode='23514';end if;
+   if d->>'uploadId' is not null then
+    if q.response_mode='text' or not e.photos_allowed then raise exception 'This question takes text' using errcode='23514';end if;
+    -- A photo of this student for this exam: of this try, or carried from the first try.
+    select * into up from private.exam_uploads where id=(d->>'uploadId')::uuid;
+    if up.id is null or up.exam_id<>e.id or up.purpose<>'answer' or up.uploaded_by<>u or up.status<>'ready' or not exists(select 1 from private.exam_attempts t where t.id=up.attempt_id and t.user_id=u and t.exam_id=e.id) then
+     raise exception 'Photo unavailable' using errcode='23503';end if;
+   end if;
+   insert into private.exam_responses(attempt_id,question_id,text,upload_id) values(a.id,q.id,coalesce(d->>'text',''),(d->>'uploadId')::uuid)
+    on conflict(attempt_id,question_id) do update set text=case when d ? 'text' then excluded.text else private.exam_responses.text end,
+     upload_id=case when d ? 'uploadId' then excluded.upload_id else private.exam_responses.upload_id end,saved_at=clock_timestamp() returning * into x;
+  end if;
+  return jsonb_build_object('attemptId',a.id,'questionId',q.id,'savedAt',x.saved_at,'revision',a.revision,'deadlineAt',a.deadline_at);
+ end if;
+ -- Teacher: grade, release.
+ select * into e from private.exams where id=p_exam for share;
+ if e.id is null or not private.exam_staff(e.id,case when p_action='grade' then 'correct' else 'release' end) then raise exception 'Correction denied' using errcode='42501';end if;
+ perform private.exam_settle(e.id);
+ if p_action='grade' then
+  if e.kind<>'online' then raise exception 'A paper exam takes marks on the mark sheet' using errcode='23514';end if;
+  if exists(select 1 from jsonb_object_keys(d) k where k not in ('attemptId','marks','reason')) or coalesce(jsonb_typeof(d->'attemptId'),'')<>'string' or d->>'attemptId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+   or coalesce(jsonb_typeof(d->'marks'),'')<>'array' or jsonb_array_length(d->'marks') not between 1 and 100 or (d ? 'reason' and coalesce(jsonb_typeof(d->'reason'),'')<>'string') then raise exception 'Invalid marks' using errcode='23514';end if;
+  select * into a from private.exam_attempts where id=(d->>'attemptId')::uuid and exam_id=e.id for update;
+  if a.id is null then raise exception 'Correction denied' using errcode='42501';end if;
+  if a.status<>'submitted' then raise exception 'The try is not handed in' using errcode='PT409',detail='{"reason":"unfinished"}';end if;
+  select * into r from private.exam_results where exam_id=e.id and user_id=a.user_id for update;
+  if r.final_attempt_id is distinct from a.id then raise exception 'Only the latest try is marked' using errcode='23514';end if;
+  if p_revision is distinct from r.revision then raise exception 'The result changed; reload' using errcode='PT409',detail='{"reason":"stale"}';end if;
+  reason_:=nullif(btrim(coalesce(d->>'reason','')),'');
+  if r.released_at is not null and reason_ is null then raise exception 'Say why a released mark changes' using errcode='23514',detail='{"reason":"reason_required"}';end if;
+  before_:=to_jsonb(r)||jsonb_build_object('marks',(select jsonb_agg(to_jsonb(mm) order by mm.question_id) from private.exam_marks mm where mm.attempt_id=a.id));
+  for m in select y from jsonb_array_elements(d->'marks') y loop
+   if coalesce(jsonb_typeof(m),'')<>'object' or exists(select 1 from jsonb_object_keys(m) k where k not in ('questionId','points','note')) or coalesce(jsonb_typeof(m->'points'),'')<>'number'
+    or (m ? 'note' and coalesce(jsonb_typeof(m->'note'),'')<>'string') or coalesce(jsonb_typeof(m->'questionId'),'')<>'string' or m->>'questionId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'Invalid marks' using errcode='23514';end if;
+   select qq.* into q from private.exam_questions qq join private.exam_attempt_items i on i.question_id=qq.id where i.attempt_id=a.id and qq.id=(m->>'questionId')::uuid;
+   pts:=(m->>'points')::numeric;
+   if q.id is null or pts<0 or pts>q.points or pts*2<>trunc(pts*2) then raise exception 'Marks are 0 to the question''s points, in halves' using errcode='23514';end if;
+   insert into private.exam_marks(attempt_id,question_id,points,auto,note) values(a.id,q.id,pts,false,coalesce(m->>'note',''))
+    on conflict(attempt_id,question_id) do update set points=excluded.points,auto=false,note=case when m ? 'note' then excluded.note else private.exam_marks.note end;
+  end loop;
+  select coalesce(sum(mm.points),0),count(*) filter(where mm.points is null) into total,waiting from private.exam_marks mm where mm.attempt_id=a.id;
+  update private.exam_results set status=case when waiting=0 then 'corrected' else 'waiting' end,score=case when waiting=0 then total end,revision=revision+1,updated_by=u,updated_at=clock_timestamp()
+   where id=r.id returning * into r;
+  perform private.exam_audit_write(e.id,'grade',r.user_id,reason_,before_,to_jsonb(r)||jsonb_build_object('marks',(select jsonb_agg(to_jsonb(mm) order by mm.question_id) from private.exam_marks mm where mm.attempt_id=a.id)));
+  return jsonb_build_object('resultId',r.id,'status',r.status,'score',r.score,'maxScore',r.max_score,'revision',r.revision,'released',r.released_at is not null);
+ end if;
+ -- release
+ if exists(select 1 from jsonb_object_keys(d) k where k<>'resultId') or coalesce(jsonb_typeof(d->'resultId'),'')<>'string' or d->>'resultId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'Invalid release' using errcode='23514';end if;
+ select * into r from private.exam_results where id=(d->>'resultId')::uuid and exam_id=e.id for update;
+ if r.id is null then raise exception 'Correction denied' using errcode='42501';end if;
+ if p_revision is distinct from r.revision then raise exception 'The result changed; reload' using errcode='PT409',detail='{"reason":"stale"}';end if;
+ perform private.exam_release_check(e.id,r.id);
+ update private.exam_results set released_at=clock_timestamp(),released_by=u,revision=revision+1 where id=r.id returning * into r;
+ perform private.exam_audit_write(e.id,'release',r.user_id,null,null,jsonb_build_object('resultId',r.id,'score',r.score));
+ return jsonb_build_object('resultId',r.id,'revision',r.revision,'releasedAt',r.released_at);
+exception when invalid_text_representation or numeric_value_out_of_range then
+ raise exception 'Invalid answer' using errcode='23514';
+end $function$;
+
 -- @@SECTIONS-END@@
 
 -- ---------------------------------------------------------------------------------------
@@ -676,6 +969,8 @@ alter function private.platform_provision_teacher(jsonb,text) set lock_timeout =
 alter function private.edit_learning_content(uuid,text,uuid,uuid,timestamptz,jsonb) set lock_timeout = '3s';
 alter function private.materialize_group(uuid) set lock_timeout = '3s';
 alter function private.homework_work(uuid,text,uuid,bigint,jsonb) set lock_timeout = '3s';
+alter function private.exam_save(uuid,uuid,bigint,jsonb) set lock_timeout = '3s';
+alter function private.exam_work(uuid,text,bigint,jsonb) set lock_timeout = '3s';
 -- @@ALTERS-END@@
 
 notify pgrst,'reload schema';

@@ -46,8 +46,8 @@ module.exports = async function (makeClient, admin) {
     for (const l of labels.slice(1)) { await tabs[l].claim(); await tabs[l].query("select public.exam_work($1,'start',null,'{}')", [exam]); await tabs[l].query('commit'); }
     const tryOf = async l => (await admin.query('select id,revision from private.exam_attempts where exam_id=$1 and user_id=$2 order by number desc limit 1', [exam, ids[l]])).rows[0];
     const save = async (l, v) => { const t = await tryOf(l); await tabs[l].claim(); try { await tabs[l].query("select public.exam_work($1,'save',$2,$3)", [exam, t.revision, { attemptId: t.id, questionId: q1, numberValue: v }]); await tabs[l].query('commit'); } catch (e) { await tabs[l].query('rollback'); throw e; } };
-    const fixed = (await admin.query("select position('no key update' in prosrc)>0 and position('for key share' in prosrc)>0 yes from pg_proc where oid='private.exam_save(uuid,uuid,bigint,jsonb)'::regprocedure")).rows[0].yes
-      && (await admin.query("select prosrc ~ 'for key share' yes from pg_proc where oid='private.exam_work(uuid,text,bigint,jsonb)'::regprocedure")).rows[0].yes;
+    // The fix is in place when exam_save has the NO KEY UPDATE branch and exam_work takes the exam FOR KEY SHARE for a save (their text, not a version number).
+    const fixed = (await admin.query("select (select prosrc ~ 'for no key update;' from pg_proc where oid='private.exam_save(uuid,uuid,bigint,jsonb)'::regprocedure) and (select prosrc ~ 'p_action=''save'' then\\s+select \\* into e from private.exams where id=p_exam for key share' from pg_proc where oid='private.exam_work(uuid,text,bigint,jsonb)'::regprocedure) yes")).rows[0].yes;
     let revision = (await admin.query('select revision from private.exams where id=$1', [exam])).rows[0].revision; const rename = async (c, title) => { const r = (await c.query('select public.exam_save($1,null,$2,$3) value', [exam, revision, { title }])).rows[0].value; revision = r.revision; };
 
     // 1. One rename held for 700 ms, one student save behind it.
