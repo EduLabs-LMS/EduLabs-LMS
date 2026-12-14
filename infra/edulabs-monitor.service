@@ -4,6 +4,12 @@ After=docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/edulabs/current
+# Optional (the dash means "no file is fine"): EDULABS_WORKER_EXPECTED, ALERT_* and BREVO_API_KEY. Names are listed in infra/monitor.sh and infra/alert.sh.
+# Keep the file readable by root only (chmod 600): it holds the alert credentials.
+EnvironmentFile=-/etc/edulabs/monitor.env
+# /var/lib/edulabs-monitor keeps which problems were already told (so one problem is one message, not one every five minutes).
+StateDirectory=edulabs-monitor
 ExecStart=/bin/bash /opt/edulabs/current/infra/monitor.sh
-# Read-only observation. External HTTPS alarms must be configured separately.
+# Observation, a restart of the worker container when it is unhealthy, and an alert. It changes nothing else.
+# External HTTPS alarms must be configured separately.
 NoNewPrivileges=true
