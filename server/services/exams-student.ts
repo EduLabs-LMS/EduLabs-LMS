@@ -17,6 +17,11 @@ async function rpc(name: 'exam_student_list' | 'exam_get' | 'exam_work' | 'exam_
   const client = await getSupabaseServerClient();
   const { data, error } = await (client.rpc as unknown as (n: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message?: string; details?: string } | null }>)(name, args);
   if (error) return studentReply(error);
+  // A6a-09: a save or hand-in after the deadline is answered, not raised (the database hands the try in first and keeps it): the same 409 refusal the student's screen has always shown.
+  if (data && typeof data === 'object' && (data as { refused?: unknown }).refused === true) {
+    const reason = (data as { reason?: unknown }).reason;
+    return { status: 409, body: { kind: 'refused', reason: typeof reason === 'string' && /^[a-z_]{1,40}$/.test(reason) ? reason : 'deadline_passed' } };
+  }
   return { status: 200, body: data };
 }
 

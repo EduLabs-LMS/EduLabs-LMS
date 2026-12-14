@@ -166,6 +166,13 @@ test('routes: a staff view is refused; the database\'s no, and every reason, com
   const s = server({ rpc: { exam_work: { data: null, error } } });
   r = await work(s.http, save()); assert.equal(r.status, status, JSON.stringify(error)); assert.deepEqual(plain(r.body), body);
  }
+ // A6a-09: a late save is answered by the database (not raised); the route turns the answer into the same 409 refusal the screen has always had.
+ {
+  const late = server({ rpc: { exam_work: { data: { refused: true, reason: 'deadline_passed', message: 'Time is up', attemptId: TRY }, error: null } } });
+  r = await work(late.http, save()); assert.equal(r.status, 409); assert.deepEqual(plain(r.body), { kind: 'refused', reason: 'deadline_passed' });
+  const odd = server({ rpc: { exam_work: { data: { refused: true, reason: 'DROP TABLE' }, error: null } } });
+  r = await work(odd.http, save()); assert.equal(r.status, 409); assert.deepEqual(plain(r.body), { kind: 'refused', reason: 'deadline_passed' });
+ }
  const thrown = server({ rpc: { exam_student_list: () => { throw Error('boom'); } } });
  r = await list(thrown.http); assert.equal(r.status, 503); assert.deepEqual(plain(r.body), { kind: 'failed' });
  for (const reason of st.STUDENT_REASONS) assert.ok(messages.en[`se.fail.${reason}`] && messages.ar[`se.fail.${reason}`], 'words for ' + reason);

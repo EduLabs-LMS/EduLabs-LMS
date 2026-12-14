@@ -177,7 +177,7 @@ insert into lea_exam_md5 values
  ('private.exam_user_windows(uuid)','cadb09dc47a6928ee25680d9312f235d'),
  ('private.exam_window_freeze()','e084389249d872ef0628d3b9f580c201'),
  ('private.exam_windows(uuid)','c19f2ab950ebaa314c0dc94459852c65'),
- ('private.exam_work(uuid,text,bigint,jsonb)','c072b84776777ae84b21babe3ef97202'),
+ ('private.exam_work(uuid,text,bigint,jsonb)','66428b74b52f94a4ba28fd7b90dafe71'),
  ('private.exam_writing(uuid)','30c3cf31332011be8de4cc9b6f622e6c');
 select pg_temp.ok((select count(*)=59 from lea_exam_md5),'59 exam_* functions are pinned');
 select pg_temp.ok((select count(*)=59 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname like 'exam\_%'),'59 exam_* functions exist in public and private (the three with legacy roots, exam_state, exam_integrity and exam_enrolled, are gone)');

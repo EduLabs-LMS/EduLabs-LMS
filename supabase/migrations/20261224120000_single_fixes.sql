@@ -669,7 +669,7 @@ $function$;
 -- ---------------------------------------------------------------------------------------
 -- A0-09 and A6a-08: a detail-only exam save (private.exam_save) locks the exam FOR NO KEY UPDATE, and a student's answer save (private.exam_work, action save) takes it FOR KEY SHARE, so a
 --   teacher renaming a live exam no longer pauses every student's answer saves (and the saves no longer pause the rename). Proof: scripts/single-fixes-proof.cjs, before and after.
---   A6a-08 (the length checks, in exam_save) is below in the same function.
+--   A6a-08 (the length checks, in exam_save) is below in the same function; A6a-09 (a refused late save returns the refusal) is in exam_work.
 --   private.exam_save and private.exam_lifecycle start from 20261128140000_full_time_rule; private.exam_work from 20261218120000_run_locks (track D1); lock_timeout is set again below.
 -- ---------------------------------------------------------------------------------------
 create or replace function private.exam_save(p_exam uuid, p_offering uuid, p_revision bigint, p_definition jsonb)
@@ -891,9 +891,18 @@ begin
    or coalesce(jsonb_typeof(d->'attemptId'),'')<>'string' or d->>'attemptId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then raise exception 'Invalid answer' using errcode='23514';end if;
   select * into a from private.exam_attempts where id=(d->>'attemptId')::uuid and exam_id=e.id and user_id=u for update;
   if a.id is null then raise exception 'Try unavailable' using errcode='42501';end if;
-  if a.status<>'in_progress' then raise exception 'This try was handed in' using errcode='PT409',detail=jsonb_build_object('reason',case when a.auto_submitted then 'deadline_passed' else 'stale' end)::text;end if;
+  -- A6a-09: a save or hand-in after the deadline is answered, not raised: the try was handed in at its deadline (by exam_settle above, or by the branch below), and raising here would
+  -- roll that hand-in back, so the next read would have to do it again. The answer carries the refusal (the server turns it into the same 409 deadline_passed as before). A try the
+  -- student handed in themselves is still refused as stale.
+  if a.status<>'in_progress' then
+   if a.auto_submitted then return jsonb_build_object('refused',true,'reason','deadline_passed','message','Time is up','attemptId',a.id);end if;
+   raise exception 'This try was handed in' using errcode='PT409',detail=jsonb_build_object('reason','stale')::text;
+  end if;
   if p_revision is distinct from a.revision then raise exception 'The try changed; reload' using errcode='PT409',detail='{"reason":"stale"}';end if;
-  if a.deadline_at<=clock_timestamp() then raise exception 'Time is up' using errcode='PT409',detail='{"reason":"deadline_passed"}';end if;
+  if a.deadline_at<=clock_timestamp() then
+   perform private.exam_finish(a.id,true);
+   return jsonb_build_object('refused',true,'reason','deadline_passed','message','Time is up','attemptId',a.id);
+  end if;
   if p_action='submit' then
    if exists(select 1 from jsonb_object_keys(d) k where k<>'attemptId') then raise exception 'Invalid submit' using errcode='23514';end if;
    perform private.exam_finish(a.id,false);

@@ -268,8 +268,10 @@ select pg_temp.answer(pg_temp.key('oe'),'s2',jsonb_build_object('questionId',pg_
 reset role;
 update private.exam_attempts set started_at=now()-interval '40 minutes',deadline_at=clock_timestamp()-interval '1 second' where id=(pg_temp.try_of(pg_temp.key('oe'),'s2')).id;
 set local role authenticated; select pg_temp.claim('s2');
-select pg_temp.denied($s$select pg_temp.answer(pg_temp.key('oe'),'s2',jsonb_build_object('questionId',pg_temp.q(pg_temp.key('oe'),2),'numberValue',9.81))$s$,'PT409','a save after the deadline is refused','deadline_passed');
-select pg_temp.ok((select (x->'tries'->0->>'status')='submitted' and (x->'tries'->0->>'autoSubmitted')::boolean from public.exam_get(pg_temp.key('oe')) x),'the next read hands the expired try in (auto)');
+-- A6a-09 (track H): the late save used to RAISE (PT409 deadline_passed), which rolled back the hand-in the settle had just made, so the next read had to do it again. It now RETURNS the
+-- refusal (the same reason, the words "Time is up"), and the try is already handed in, at its deadline, by the refused call itself. The refusal and what it leaves are both asserted.
+select pg_temp.ok((select x->>'refused'='true' and x->>'reason'='deadline_passed' and x->>'message'='Time is up' from (select pg_temp.answer(pg_temp.key('oe'),'s2',jsonb_build_object('questionId',pg_temp.q(pg_temp.key('oe'),2),'numberValue',9.81)) x) q),'a save after the deadline is refused (returned, reason deadline_passed)');
+select pg_temp.ok((select (x->'tries'->0->>'status')='submitted' and (x->'tries'->0->>'autoSubmitted')::boolean from public.exam_get(pg_temp.key('oe')) x),'the expired try is handed in (auto), already by the refused save');
 reset role;
 select pg_temp.ok((select submitted_at=deadline_at and auto_submitted from pg_temp.try_of(pg_temp.key('oe'),'s2')),'it was handed in at its deadline');
 select pg_temp.ok((select count(*)=1 and bool_and(number_value is null) from private.exam_responses where attempt_id=(pg_temp.try_of(pg_temp.key('oe'),'s2')).id),'only the answer saved before the deadline counts');
