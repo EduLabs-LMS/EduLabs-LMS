@@ -106,7 +106,7 @@ It stays out of the full run (the brief excludes it unless a listing read change
 
 - SQL, full set once at the end (`listing-performance` excluded): **63 suites and 30 races, all passed** (205 s wall clock).
 - `npm run check`: **1,023 node tests, 0 failures**, `check:boundaries` clean, typecheck clean, lint 0 errors (3 `<img>` warnings that were already there).
-- Staging-layout run with no git (extracted `git archive HEAD`, `PATH` without git): see the report of the run; 0 failures required.
+- Staging-layout run with no git (extracted `git archive HEAD`, `PATH` without git): `npm test` 1,023 tests, **0 failures** (1,020 pass, 3 skipped because they need git history), `npm run typecheck`, `npm run lint` (0 errors) and `npm run check:boundaries` clean.
 
 ## UI strings added (for the partner to restyle)
 
