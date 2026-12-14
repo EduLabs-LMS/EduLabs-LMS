@@ -883,3 +883,19 @@ devices and browsers, which a browser-only flag could not.
 - **The limit is 200, in one function (`notification_fanout_limit`).** A fan-out of 200 or fewer stays inline, in the teacher's transaction, as before. Above 200 the teacher's transaction writes one job row and the worker's drain writes the notices
   in batches of 200 (`on conflict do nothing`, safe twice). **A job above 200 waits for the worker (A7-05: it is not running on staging yet).** A reader of this file who runs a big class on staging before then will see no notice until a worker sweeps.
 - **Applying it:** the owner's chat reviews the draft, applies it on dev, and runs the checks at the end of `docs/ai/fixes/TRACK-06-time-limits-fanout.md`. Open owner questions are listed there (a role-level `statement_timeout` for `service_role`, the 200 and the worker).
+
+## Enrollment and report rules (fix track 7, 2026-12-14; branch `claude/fix-07-enrollment-reports`, migration draft `20261221120000_enrollment_reports.sql`)
+
+- **Decision (audit, FIX_LIST group 7; A3-03, A3-04, A3-11 on 2026-11-16, A8-03, A8-05 on 2026-11-23):** a student's enrollment date is the first one and never moves (`enrolled_at` is not rewritten on reactivation). What counts for a student in the
+  reports is read from `private.enrollment_periods` (a private table kept by a trigger: a period opens when the enrollment is made or comes back, and closes on suspension or removal). Everything inside a period counts as it always did; nothing after
+  removal and nothing during a suspension counts. Completed counts as inside a period; a removed (cancelled) student is labelled Removed. A session before a student's first period, or one of a person with no enrollment, still counts (lenient rule).
+- **Reactivation returns the student to the former Group** if it exists, is active and has room; otherwise they have no Group and the answer says which (`returned`, `none`, `archived`, `full`). This takes one more row lock (the Group, after the run row), so the
+  pinned lock order in `lock-set-run.sql` gained a trailing `no key update`.
+- **A homework figure counts everyone it was given to**, also before the deadline; open and not handed in is "not yet", never "missing".
+- **The Students screen's "Missed N"** is the sum of the same per-Group misses the Group pages show; `report_attention` rows carry `missedByGroup`.
+- **A rejected student may ask again with the same link** (the request goes back to pending); a rejected request can be approved. The reason a teacher types and `reviewed_by` are private to staff (a column grant; `mine` does not return them).
+- **Refusals first (A3-09):** the right to manage and the cheap refusals are decided before any lock and again under it. Refused calls count toward the hourly limit **when the app asks for a non-raising answer** (`softRefusal`), because a raised error rolls
+  its own counter row back; direct database callers get the exception, uncounted. Open question for the owner in the track write-up.
+- **Link secrets are made in the database (A3-10)**, 32 random bytes as 43 characters, returned once; only the hash is stored; a client-chosen token is refused; the course must be published. Server, screens and migration deploy together.
+- **Students beyond 1,000 (A3-08):** a `student` read by id and keyset paging by (name, id); the 1,000 cap is gone.
+- **Applying it:** the owner's chat reviews the draft, applies it on dev, and runs the checks listed in `docs/ai/fixes/TRACK-07-enrollment-reports.md`.

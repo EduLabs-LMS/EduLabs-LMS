@@ -645,3 +645,14 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - Existing tests changed (each listed in `docs/ai/fixes/TRACK-06-time-limits-fanout.md`): `lock-set-run.sql`, `lock-set-content.sql`, `legacy-exams-dropped.sql` (12 md5 lines), `student-administration.sql`, `live-class.sql`, `group-notifications.sql`
   (the reschedule delivery now appears after 2 minutes), `notifications-support.sql`, `group-notification-concurrency`, `content-locks.test.cjs`. A migration that replaces any of the 70 functions must set `lock_timeout` again and update these pins.
 - Run: `LMS_SQL_ONLY=time-limits-fanout,lock-set-run,lock-set-content,legacy-exams-dropped,group-notifications,notifications-support,live-class,group-move,student-administration`, then the races by name.
+
+## Enrollment and report rules (`claude/fix-07-enrollment-reports`, migration draft `20261221120000_enrollment_reports.sql`)
+
+- Proof: `supabase/tests/enrollment-reports.sql` (80 checks, registered before `live-class`; rolls back; passes on PGlite and on `--postgres`; synthetic data only: the periods trigger, suspend then reactivate keeps the student page's homework
+  and exams, the former Group (returned, full, archived, none), removed and suspended students, open homework, Missed N by Group for a student who moved, the link rules, ask again, the reason hidden, the `student` read and a keyset walk,
+  refusals counted until `PT429`); the race `scripts/enrollment-reports-concurrency.cjs` (a refused assistant is not blocked behind a held run lock; a second teacher still queues; reactivation against a Group edit in both orders, no deadlock;
+  `LMS_ENROLL_MEASURE=1` prints and asserts nothing) is in `RACES` and mapped in `RACE_SUITES` to `enrollment-reports,student-administration,group-move,lock-set-run`.
+- Existing tests changed (each listed in `docs/ai/fixes/TRACK-07-enrollment-reports.md`): `student-administration.sql`, `demo-students-screen.sql`, `lock-set-run.sql` (one pin moved), `reports.sql`, `reports-scope.sql`, four race scripts,
+  and the node tests that pin the contract, the runner lists, `READS` and the Track 06 hash pin (now `track07`).
+- A test that builds enrollments with triggers off (`reports-scope.sql`) must insert the `private.enrollment_periods` rows itself.
+- Run: `LMS_SQL_ONLY=enrollment-reports,student-administration,lock-set-run,reports,reports-scope,group-move,demo-students-screen,time-limits-fanout`, then the races by name.

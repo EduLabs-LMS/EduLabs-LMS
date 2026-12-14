@@ -338,15 +338,15 @@ visual language. Screenshots: `docs/design/screenshots/join-page/`.
   status, Home and My requests.
 - **States:** "Checking your link…" with a skeleton; accepted: "You're in. Open Home to start learning." with a Home button; request sent:
   "Request sent. Your teacher will review it."; "You already have access."; approved but not open: "Your request was approved, but you
-  can't open this course right now. Ask your teacher."; turned down: "Your teacher turned down this request. See My requests for the
-  reason."; a link that cannot be used: `join.link_failed` (never which reason); any other failure: a plain sentence with Retry. After an
+  can't open this course right now. Ask your teacher."; not approved: "Your teacher did not approve this request." (no reason is shown to a student, A3-11) with an
+  "Ask again" button that sends the same link again; the request goes back to waiting (A3-03); a link that cannot be used: `join.link_failed` (never which reason); any other failure: a plain sentence with Retry. After an
   answer the result line stays through the re-read that follows it (before, it vanished at once) and the state line does not repeat it.
 - **Kept exactly:** the page's server checks (Firebase staging only, the 43-character token, signed out goes to `/sign-in?next=/join/<token>`);
   `administer` with `inspect`, then `accept` or `request` with one `requestId` per attempt (a double tap is one request); the busy state; the
   middleware rule (no referrer, no cache).
 - **My requests:** the same component without a token, inside the student shell, on a plain card (not the sign-in surface, so the shell keeps
   its look): "Ask your teacher for an access link…", the profile ID ("Your teacher may ask for it."), each request with its space, course run,
-  a status pill (Waiting for your teacher, Approved, Turned down) and its reason, and Previous requests / More requests, 25 at a time.
+  a status pill (Waiting for your teacher, Approved, Turned down) and no reason (A3-11), and Previous requests / More requests, 25 at a time.
 - **Words and access:** every string under `join.*` / `access.*` in English and Arabic; the page mirrors right to left. `role="status"` for
   loading and results, `role="alert"` for failures; the focus goes to the action once the link is read, then to the result line (or the
   failure); keyboard only works; 44 px targets on a phone.
