@@ -573,9 +573,11 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   `platform_demo_status` equal the `20261213120000` bodies once the move block is removed and 11 set back to 10; the groups route and
   service on a fake database: the `move-targets` view, the move, the repeated move's "already moved" answer, each refusal's status and
   reason; every reason's words in English and Arabic with the same placeholders.
-- The in-memory runner (no `--postgres`) is PGlite 0.5.8, PostgreSQL 18: there, `private.report_reasons` (20261118120000) raises
-  "division by zero" for a student with no marked exam, so `reports` and the reports parts of `group-move` fail on that runtime only.
-  Use `--postgres`. Reported to the owner with track M (no fix on this branch).
+- Base: this branch is rebased onto `9cbced3` (`claude/fix-report-reasons-div0`, which sits on `315da50`): one line `e63af0a` -> `315da50`
+  -> `9cbced3` -> track M. `20261215120000_report_reasons_div0.sql` is the base's, so `reports` and the reports parts of `group-move`
+  no longer fail on the in-memory runner (PGlite 0.5.8, PostgreSQL 18). Both migrations are applied on dev; neither file changed in the rebase.
+- Counts after the rebase: `npm run check` 981 tests, 981 pass, 0 fail, 0 skipped, lint 0 errors and 3 warnings; the staging-layout run
+  (`git archive HEAD`, no `.git`, no git on PATH) has 0 failures.
 
 ## Reports never divide by zero (`claude/fix-report-reasons-div0`, draft migration `20261215120000_report_reasons_div0.sql`)
 
