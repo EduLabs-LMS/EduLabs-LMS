@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { busyFetch } from '@/server/busy';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { getFirebaseAdminAuth } from '@/server/integrations/firebase-admin';
 import { getFirebaseSession } from '@/server/services/firebase-auth';
@@ -112,7 +113,7 @@ export async function examUpload(id: string, input: ExamUpload): Promise<ExamRes
   if (!exchange.ok || typeof payload?.idToken !== 'string') { console.error('Exam upload attestation exchange rejected', { status: exchange.status }); return { status: 503, body: { kind: 'failed' } }; }
   const idToken = payload.idToken;
   const { url, publishableKey } = getSupabaseConfig();
-  const verified = createClient<Database>(url, publishableKey, { accessToken: async () => idToken, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const verified = createClient<Database>(url, publishableKey, { accessToken: async () => idToken, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch: busyFetch() } });
   const { data, error } = await verified.rpc('exam_upload', { p_exam: id, p_action: 'complete', p_id: input.id, p_data: {} });
   if (error) return examReply(error);
   const done = data as { id?: unknown; name?: unknown; mime?: unknown } | null;

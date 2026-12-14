@@ -1,1 +1,1 @@
-export { platformPortalsHTTP as GET, platformPortalsHTTP as POST } from '@/server/http/platform-admin-portals';
+export { timedPlatformPortalsHTTP as GET, timedPlatformPortalsHTTP as POST } from '@/server/http/timed';

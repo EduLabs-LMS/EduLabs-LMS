@@ -1,1 +1,1 @@
-export { acceptTeacherInvitationHTTP as POST } from '@/server/http/platform-admin-portals';
+export { timedAcceptTeacherInvitationHTTP as POST } from '@/server/http/timed';

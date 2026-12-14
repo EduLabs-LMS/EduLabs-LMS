@@ -1,1 +1,1 @@
-export { renameSpacePATCH as PATCH } from '@/server/http/teacher-space';
+export { timedRenameSpacePATCH as PATCH } from '@/server/http/timed';

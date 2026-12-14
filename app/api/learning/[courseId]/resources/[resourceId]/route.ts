@@ -1,1 +1,1 @@
-export { lessonResourceGET as GET } from '@/server/http/lesson-resource';
+export { timedLessonResourceGET as GET } from '@/server/http/timed';

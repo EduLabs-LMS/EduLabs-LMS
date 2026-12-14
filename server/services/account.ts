@@ -2,6 +2,7 @@ import 'server-only';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { busyFetch } from '@/server/busy';
 import { getSupabaseConfig } from '@/shared/supabase-config';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { getFirebaseAdminAuth } from '@/server/integrations/firebase-admin';
@@ -32,7 +33,7 @@ export async function accountService(){
    const token=await getFirebaseAdminAuth().createCustomToken(session.identity.uid,{role:'authenticated',avatar_upload:{id:intent.id,size:normalized.length,sha256,issuedAt:Math.floor(Date.now()/1000)}});
    const exchange=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${encodeURIComponent(process.env.NEXT_PUBLIC_FIREBASE_API_KEY??'')}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,returnSecureToken:true}),cache:'no-store'});
    const value=await exchange.json();if(!exchange.ok||typeof value.idToken!=='string')throw accountFailure('Private photo verification is unavailable. Retry.',503);
-   const {url,publishableKey}=getSupabaseConfig();const verified=createClient<Database>(url,publishableKey,{accessToken:async()=>value.idToken,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const stored=await verified.storage.from('lms-avatars').upload(intent.path,normalized,{contentType:'image/webp',upsert:false});if(stored.error)throw accountFailure('Private photo upload failed. Retry.',503);
+   const {url,publishableKey}=getSupabaseConfig();const verified=createClient<Database>(url,publishableKey,{accessToken:async()=>value.idToken,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:busyFetch()}});const stored=await verified.storage.from('lms-avatars').upload(intent.path,normalized,{contentType:'image/webp',upsert:false});if(stored.error)throw accountFailure('Private photo upload failed. Retry.',503);
    await accountChecked(verified.rpc('account_profile',{p_action:'commit-avatar',p_revision:revision,p_data:{id:intent.id}}));
   }catch(error){try{await command('abort-avatar',null,{id:intent.id});await cleanup();}catch{/* Owner can retry cleanup; never delete active photos. */}throw error;}
   let pending=true;try{pending=await cleanup();}catch{/* Reference is saved; cleanup remains explicitly recoverable. */}

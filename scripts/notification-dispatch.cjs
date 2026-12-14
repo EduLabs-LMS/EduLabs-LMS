@@ -2,6 +2,13 @@
 // --in-app-only runs due-session reminders without claiming push deliveries.
 const {createClient}=require('@supabase/supabase-js');
 const assert=require('node:assert/strict');
+// Every call of the worker to the database API is bounded (A0-06): a call that does not answer in 15 s is abandoned, so the loop never waits for ever
+// on a held lock. The database side gives up earlier (lock_timeout 3 s on every function the worker calls); this is the bound for what that cannot
+// cover, such as a connection that stops answering. An abandoned call is an error of that loop run; the next run starts clean.
+const callLimitMs=15000;
+function boundedFetch(ms=callLimitMs,base=(...a)=>fetch(...a)){
+ return (input,init={})=>{const own=AbortSignal.timeout(ms);return base(input,{...init,signal:init&&init.signal?AbortSignal.any([init.signal,own]):own});};
+}
 async function dispatch(client,webpush,inAppOnly=false){
  const {data,error}=await client.rpc('notification_worker',{p_action:inAppOnly?'sweep':'claim'});
  if(error)throw Error('Notification queue unavailable; no successful dispatch claimed.');
@@ -33,11 +40,11 @@ async function main(){
   if(!subject||!publicKey||!privateKey)throw Error('VAPID configuration is missing; no push delivery will be claimed.');
   webpush.setVapidDetails(subject,publicKey,privateKey);
  }
- const client=createClient(url.href,key,{auth:{persistSession:false,autoRefreshToken:false}});let stopping=false;
+ const client=createClient(url.href,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:boundedFetch()}});let stopping=false;
  process.once('SIGINT',()=>{stopping=true;});process.once('SIGTERM',()=>{stopping=true;});
  do{console.log(JSON.stringify(await dispatch(client,webpush,inAppOnly)));if(process.argv.includes('--once'))break;
   for(let i=0;i<30&&!stopping;i++)await new Promise(resolve=>setTimeout(resolve,1000));
  }while(!stopping);
 }
-module.exports={dispatch};
+module.exports={dispatch,boundedFetch,callLimitMs};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});

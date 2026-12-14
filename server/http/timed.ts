@@ -15,6 +15,17 @@ import { examGET, examLifecyclePOST, examMarksPOST, examPortalGET, examQueueGET,
 
 import { reportAttentionGET, reportCourseGET, reportGroupGET, reportGroupsGET, reportStudentGET } from './teacher-reports';
 import { liveClassJoinedGET, liveClassOpenPOST } from './live-class';
+import { accountPOST } from './account';
+import { POST as firebaseAuthPOST } from './firebase/route';
+import { homeworkPOST } from './homework';
+import { learningOverviewPOST } from './learning-overview';
+import { lessonsPOST } from './lessons';
+import { lessonBlockResourceGET, lessonResourceGET } from './lesson-resource';
+import { lessonOpenedPOST } from './lesson-opened';
+import { platformDemoRoute } from './platform-admin-demo';
+import { acceptTeacherInvitationHTTP, platformPortalRoute, platformPortalsHTTP, previewTeacherInvitationHTTP } from './platform-admin-portals';
+import { renameSpacePATCH } from './teacher-space';
+import { walkthroughPOST } from './teacher-walkthrough';
 /** Every API route's handler with the optional Server-Timing header (LMS_SERVER_TIMING=1, staging only). The route files stay one-line adapters. */
 export const timedCommunicationsPOST = withServerTiming(communicationsPOST);
 export const timedStudentAdministrationPOST = withServerTiming(studentAdministrationPOST);
@@ -60,3 +71,20 @@ export const timedReportStudentGET = withServerTiming(reportStudentGET);
 export const timedReportCourseGET = withServerTiming(reportCourseGET);
 export const timedLiveClassOpenPOST = withServerTiming(liveClassOpenPOST);
 export const timedLiveClassJoinedGET = withServerTiming(liveClassJoinedGET);
+// The routes that were not timed before. They are wrapped here too, for one reason: withServerTiming also gives the one "busy, try again" answer
+// when a database lock wait ran out (A0-06). The Server-Timing header itself still appears only with LMS_SERVER_TIMING=1.
+export const timedAccountPOST = withServerTiming(accountPOST);
+export const timedFirebaseAuthPOST = withServerTiming(firebaseAuthPOST);
+export const timedHomeworkStudentPOST = withServerTiming(homeworkPOST);
+export const timedLearningOverviewPOST = withServerTiming(learningOverviewPOST);
+export const timedLessonsPOST = withServerTiming(lessonsPOST);
+export const timedLessonBlockResourceGET = withServerTiming(lessonBlockResourceGET);
+export const timedLessonResourceGET = withServerTiming(lessonResourceGET);
+export const timedLessonOpenedPOST = withServerTiming(lessonOpenedPOST);
+export const timedPlatformDemoRoute = withServerTiming(platformDemoRoute);
+export const timedPlatformPortalRoute = withServerTiming(platformPortalRoute);
+export const timedPlatformPortalsHTTP = withServerTiming(platformPortalsHTTP);
+export const timedAcceptTeacherInvitationHTTP = withServerTiming(acceptTeacherInvitationHTTP);
+export const timedPreviewTeacherInvitationHTTP = withServerTiming(previewTeacherInvitationHTTP);
+export const timedRenameSpacePATCH = withServerTiming(renameSpacePATCH);
+export const timedWalkthroughPOST = withServerTiming(walkthroughPOST);

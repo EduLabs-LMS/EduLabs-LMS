@@ -2,6 +2,7 @@ import 'server-only';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { busyFetch } from '@/server/busy';
 import type { Database } from '@/shared/contracts/database.types';
 import { getSupabaseConfig } from '@/shared/supabase-config';
 import { isFirebaseStaging } from '@/shared/auth-config';
@@ -36,6 +37,7 @@ export function firebaseUserClient(token: string) {
   const { url, publishableKey } = getSupabaseConfig();
   return createClient<Database>(url, publishableKey, {
     accessToken: async () => token, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: busyFetch() },
   });
 }
 function clearCookie(response: NextResponse) {

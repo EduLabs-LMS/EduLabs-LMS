@@ -1,1 +1,1 @@
-export { lessonOpenedPOST as POST } from '@/server/http/lesson-opened';
+export { timedLessonOpenedPOST as POST } from '@/server/http/timed';

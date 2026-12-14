@@ -1,1 +1,1 @@
-export { walkthroughPOST as POST } from '@/server/http/teacher-walkthrough';
+export { timedWalkthroughPOST as POST } from '@/server/http/timed';

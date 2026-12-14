@@ -7,6 +7,7 @@ import { getFirebaseSession } from '@/server/services/firebase-auth';
 import { cookies } from 'next/headers';
 import type { Database } from '@/shared/contracts/database.types';
 import { getSupabaseConfig } from '@/shared/supabase-config';
+import { busyFetch } from '@/server/busy';
 import { addMark, requestMemo, requestScope, serverTimingEnabled } from '@/server/request-scope';
 
 /** Phase name for Server-Timing: the table or function only. Never the query string, body, ids or tokens. */
@@ -37,15 +38,15 @@ export async function getSupabaseServerClient() {
     const { url, publishableKey } = getSupabaseConfig();
     // The client holds this caller's token, so it is reused only inside the same request and for the same token.
     return requestMemo('supabase-client', session.token, async () => {
-      const customFetch = timedFetch();
       return createClient<Database>(url, publishableKey, { accessToken: async () => session.token,
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-        ...(customFetch ? { global: { fetch: customFetch } } : {}) });
+        global: { fetch: busyFetch(timedFetch()) } });
     });
   }
   const cookieStore = await cookies();
   const { url, publishableKey } = getSupabaseConfig();
   return createServerClient<Database>(url, publishableKey, {
+    global: { fetch: busyFetch() },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (values) => {

@@ -1,1 +1,1 @@
-export { accountPOST as POST } from '@/server/http/account';
+export { timedAccountPOST as POST } from '@/server/http/timed';

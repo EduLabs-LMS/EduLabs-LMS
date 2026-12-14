@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { busyFetch } from '@/server/busy';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { getFirebaseAdminAuth } from '@/server/integrations/firebase-admin';
 import { getFirebaseSession } from '@/server/services/firebase-auth';
@@ -31,7 +32,7 @@ export async function homeworkService() {
    const token=await getFirebaseAdminAuth().createCustomToken(session.identity.uid,{role:'authenticated',hw_upload:{id,size:bytes.length,pages,sha256:createHash('sha256').update(bytes).digest('hex')}});
    const exchange=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${encodeURIComponent(process.env.NEXT_PUBLIC_FIREBASE_API_KEY??'')}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,returnSecureToken:true}),cache:'no-store'});
    const payload=await exchange.json();if(!exchange.ok||typeof payload.idToken!=='string'){console.error('Homework upload attestation exchange rejected',{status:exchange.status,code:typeof payload.error?.message==='string'?payload.error.message.replace(/[^A-Z_]/g,'').slice(0,60):'UNKNOWN'});throw homeworkFailure('Server upload verification unavailable',503);}
-   const {url,publishableKey}=getSupabaseConfig();const verified=createClient<Database>(url,publishableKey,{accessToken:async()=>payload.idToken,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+   const {url,publishableKey}=getSupabaseConfig();const verified=createClient<Database>(url,publishableKey,{accessToken:async()=>payload.idToken,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:busyFetch()}});
    await homeworkChecked(verified.rpc('homework_upload',{p_assignment:assignmentId,p_action:'complete',p_id:id}));return {id,name:v.name,mime:v.mime};
   },
   cleanup:async(assignmentId:string,id:string)=>{const v=await homeworkChecked(client.rpc('homework_upload',{p_assignment:assignmentId,p_action:'archive',p_id:id}));if(!v||typeof v!=='object'||Array.isArray(v)||typeof v.path!=='string')throw homeworkFailure('Cleanup unavailable',403);const r=await client.storage.from('lms-homework').remove([v.path]);if(r.error)throw homeworkFailure('Archived file retained for exact trusted cleanup',503);return {archived:true};},

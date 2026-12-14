@@ -1,1 +1,1 @@
-export { platformDemoRoute as GET, platformDemoRoute as POST } from '@/server/http/platform-admin-demo';
+export { timedPlatformDemoRoute as GET, timedPlatformDemoRoute as POST } from '@/server/http/timed';
