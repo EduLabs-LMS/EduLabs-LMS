@@ -2,8 +2,7 @@
 
 Branch `claude/fix-05a-run-locks` (from `claude/fix-10-legacy-exams` at `3a81f40`). Status: **fixed in branch, awaiting dev; the migration is a draft, not applied
 anywhere except the local test database the SQL runner builds, not merged**. Findings: **A0-04**, **A3-02** (they ship together: a `FOR KEY SHARE` join request still waits
-behind a `FOR UPDATE` attendance save), **A4-03**, **A4-04**, **A5-04**, **A5-10**, **A6a-11** (FIX_LIST group 5). This is part D1 only. Part D2 (the course row and the space row:
-A0-05, A2a-07, A2a-08, A2a-09, A2b-01 and the rest of the group) is a later session and is not started. **A6a-12** (`lock_timeout`) is group 6 and stays open. **A3-09** is not in this track.
+behind a `FOR UPDATE` attendance save), **A4-03**, **A4-04**, **A5-04**, **A5-10**, **A6a-11** (FIX_LIST group 5). This is part D1 only. Part D2 (the course row and the content rows: A0-05, A2a-07, A2a-08, A2a-09, A2b-01) is written up below, from "Part D2". **A6a-12** (`lock_timeout`) is group 6 and stays open. **A3-09** is not in this track.
 
 **Scope decision (owner's chat note, 2026-12-14).** Track B made `set_student_stage_preference` unreachable from every client role, so **A0-03, A0-08 and A2b-06** (the student stage
 pick: `FOR SHARE ... NOWAIT` on the space, the per-student lock) are moved to "deferred: must be fixed before the website/stage feature is switched back on", the same rule as
@@ -265,3 +264,248 @@ until D2 (A0-05). The 100-Group stop is a **warning only** (a refusal would chan
 2. The grants are unchanged: `postgres` executes all eleven, `authenticated` also executes `exam_work`, `group_command`, `homework_work`, `live_class_open`, `save_homework` and `student_administration` (as `lock-set-run.sql` checks).
 3. With two sessions: an attendance save held open in one Group does not hold up an attendance save in another Group of the run, a join request on a link, or a student's Group page; two saves in the same Group still queue.
 4. Publish an exam in a run with more than 100 active Groups and read the database notice (none on dev has that many).
+
+
+---
+
+# Part D2: the lock set of the course row and the content rows (A0-05, A2a-07, A2a-08, A2a-09, A2b-01)
+
+Branch `claude/fix-05b-content-locks` (from `claude/fix-05a-run-locks` at `2e330ef`). Status: **fixed in branch, awaiting dev; the migration `20261219120000_content_locks.sql` is a draft, not applied anywhere
+except the local test database the SQL runner builds, not merged**. Findings: **A0-05** and **A2a-09** (shipped together), **A2a-07**, **A2a-08**, **A2b-01** (FIX_LIST group 5).
+**Already done in D1, not redone:** **A5-10** (`homework_work` checks the caller on an unlocked read before it locks the submission; D1's diff and proof A5-10.1 and 10.2 stand). **Left open on purpose:**
+**A6a-12** (`lock_timeout` on the exam functions): the finding's own words are "same as A0-06" and "extend A0-06", the FIX_LIST row says "(extend A0-06)", and group 6 (track E) puts the function-level
+`lock_timeout='3s'` and the `55P03` to "busy, try again" mapping on every shared-row function in one place; this part adds no `lock_timeout` (a pin in `lock-set-content.sql` and `content-locks.test.cjs` says so).
+
+## What the migration does
+
+One transaction, LF, `-text` in `.gitattributes`, one new line in `scripts/migrations.sha256` (sha256 `75bc20a69c1b8a2f319428dd9b82340e188c1971e0de63481094357e1c2a7699`, git blob `daeb4c3ad73d3e7209ed630240a0e4cec86b7f1c`).
+Five `create or replace function` statements in schema `private`, each starting from the latest migration that defines it (below; `git grep` over every migration), and nothing else: no grant, revoke, policy, table, trigger,
+column, data, `notify` or `lock_timeout`. Every signature is unchanged, so the privileges (`postgres` only for `close_chapter_gaps`; `postgres` and `authenticated` for the other four) are unchanged. The public invoker wrappers
+are not touched. Only lock statements, their order, and a permission check moved before a lock changed; no answer or error text changed. The two earlier-looking exceptions are in "Where the behaviour is not the same".
+`git diff 2e330ef HEAD --stat -- supabase/migrations` shows only the new file; the five earlier migrations (`20261214120000`, `20261215120000`, `20261216120000`, `20261217120000`, `20261218120000`) keep their hashes.
+
+### The lock order and the modes
+
+PostgreSQL row locks, weakest to strongest: `FOR KEY SHARE` < `FOR SHARE` < `FOR NO KEY UPDATE` < `FOR UPDATE`. One order everywhere: **course, then chapter, then lesson, then part or block**.
+One fact the audit did not list decides the design: the trigger `refuse_archived_structure` (20261106130000) takes the **course `FOR SHARE`** under the row it already holds on every insert into `lessons` or `course_modules` and on every
+change of a title, a position or a chapter. A structural action takes the course first and the row second. A save that locked the row first and let the trigger take the course would be the opposite order: a deadlock
+(proof A2a-09.9, plain SQL, `40P01`). So every save whose write fires that trigger takes the course `FOR SHARE` itself, first.
+
+| Path | Before | After |
+| --- | --- | --- |
+| `edit_learning_content` start | course `FOR UPDATE`, then the caller check | the caller check (A2a-07), then only what the action needs |
+| `edit_block`, `edit_segment`, `attach_resource`, `remove_resource`, `set_lesson_cover` | course `FOR UPDATE` | no course lock; their own row `FOR NO KEY UPDATE`, taken at the `updated_at` check (a part save no longer waits for another teacher saving another part) |
+| `edit_lesson`, `edit_module`, `edit_module_details` | course `FOR UPDATE` | their own row `FOR NO KEY UPDATE`; the course `FOR SHARE` first only when the title changes (the archive trigger's lock) |
+| `create_lesson`, `reorder_lessons` | course `FOR UPDATE` | the course `FOR SHARE`, then the chapter `FOR NO KEY UPDATE` (A2a-09: two creates in one chapter queue and get different positions; another chapter does not wait) |
+| `create_segment`, `reorder_segments` | course `FOR UPDATE` | the lesson `FOR NO KEY UPDATE` (A2a-09) |
+| `create_module`, `reorder_modules` | course `FOR UPDATE` | the course `FOR NO KEY UPDATE` (the parent of a chapter is the course) |
+| `delete_segment` | course `FOR UPDATE`, part `FOR UPDATE` | course `FOR NO KEY UPDATE` (the archived check reads the status under it), part `FOR UPDATE` |
+| the per-row `updated_at` check of a reorder | an unlocked read | the same read, `FOR NO KEY UPDATE`: a row that a structural action is deleting or moving is waited for, and the reorder is then refused as stale |
+| `edit_course_structure` (every action) | course `FOR UPDATE` | course `FOR NO KEY UPDATE`; `move_lesson` also locks its target chapter `FOR NO KEY UPDATE` |
+| `close_chapter_gaps` (after a chapter delete) | course `FOR UPDATE` | course `FOR NO KEY UPDATE` (the mode `edit_course_structure` already holds; it must not widen at the end of a delete) |
+| `save_segment_progress` | part `FOR SHARE` | part `FOR KEY SHARE` (A2a-08) |
+| `academic_command` `course.assign` | space `FOR UPDATE`, then the course `FOR UPDATE` | the course `FOR UPDATE` only (A2b-01); every other action takes the space as before |
+
+What a mode conflicts with: `FOR SHARE` on the course conflicts with `FOR NO KEY UPDATE` and `FOR UPDATE`, not with another `FOR SHARE` or with `FOR KEY SHARE` (a join request, an insert that names the course, a stage
+pick). So two editors of one course no longer queue, a join request or a new run no longer waits for a lesson save, and a structural action still waits for every create and reorder in flight and makes the next one wait
+(the delete-against-reorder races of `course-content-concurrency` pass unchanged). A block, part or lesson save that does not change a title takes no course lock at all.
+
+### The functions, the migration each started from, and the md5 before and after
+
+Expression, to repeat on dev: `md5(replace(pg_get_functiondef(p.oid),chr(13),''))` over `pg_proc p` with `p.oid::regprocedure` as the key.
+
+| Function | Started from | md5 before (at `2e330ef`) | md5 after (expected) |
+| --- | --- | --- | --- |
+| `private.academic_command(text,uuid,uuid,bigint,jsonb)` | `20261018203119_academic_programs_stages.sql` | `fb27d9859445f51bf2a029372419cd2d` | `63b8810b9acb959b98502f05fb05eaff` |
+| `private.close_chapter_gaps(uuid)` | `20261106130000_course_content_tree.sql` | `c5d443b5d0251644f9398d4ddfbadae8` | `5e38f13d673c8169dbad96b12b90b1bb` |
+| `private.edit_course_structure(uuid,text,uuid,uuid,timestamptz,jsonb)` | `20261110120000_lesson_publish.sql` | `caea58973ec13aec3cc03318b5293445` | `fae573fed623915359d67286d7c35450` |
+| `private.edit_learning_content(uuid,text,uuid,uuid,timestamptz,jsonb)` | `20261212120000_lesson_editor.sql` | `6757bdb9df61027628bb974d66de2bb3` | `59b8cb52bf7245f45f2f7323e3ef3911` |
+| `private.save_segment_progress(uuid,uuid,integer,boolean,bigint)` | `20261127140000_my_scope_content.sql` | `b6119e1b3e8f305234813604a67ade9c` | `7383fff2696cd03879003b555da1c0cc` |
+
+`lock-set-content.sql` pins the after values. No md5 of these five functions is pinned in an older suite (checked: `legacy-exams-dropped.sql` and `lock-set-run.sql` pin other functions).
+
+### Per-function diffs (the definition each started from, against the new one)
+
+#### `private.edit_learning_content` (starts from `20261212120000_lesson_editor.sql`)
+
+```diff
+-declare target uuid; stamp timestamptz; parent uuid; item jsonb; n integer; i integer; tbl text; parent_col text;
++declare target uuid; stamp timestamptz; parent uuid; item jsonb; n integer; i integer; tbl text; parent_col text; cur text;
+- perform 1 from public.courses c where c.id=p_course_id for update;
++ -- A2a-07: the caller is checked BEFORE anything is locked, so a person who only knows a course id can no longer queue behind its editors (it was: the course
++ -- row FOR UPDATE first, the check after; edit_course_structure already checks first). Same refusal, same words.
++ -- A0-05: no save locks the whole course row any more (it was FOR UPDATE for every action). Order everywhere: course, then chapter, then lesson, then part or block.
++ --   * create_module, reorder_modules and delete_segment change the chapter list or remove a row: the course FOR NO KEY UPDATE (see each).
++ --   * create_lesson and reorder_lessons take the course FOR SHARE first (the lock refuse_archived_structure takes on every insert and every position change, now taken
++ --     before the chapter instead of under it), then their chapter FOR NO KEY UPDATE; a title edit takes the course FOR SHARE too, only when the title changes.
++ --   * create_segment and reorder_segments take their lesson FOR NO KEY UPDATE; edit_block, edit_segment, edit_lesson, edit_module, edit_module_details,
++ --     set_lesson_cover, attach_resource and remove_resource take only their own row FOR NO KEY UPDATE, at the updated_at check.
++ -- FOR SHARE on the course does not conflict with another FOR SHARE, nor with FOR KEY SHARE (a join request, a foreign-key check): two editors of one course no
++ -- longer queue, and a structural action (course FOR NO KEY UPDATE) still waits for a create or a reorder in flight and makes it wait.
++   -- A0-05: a delete is structural: the course FOR NO KEY UPDATE (was FOR UPDATE), taken here so that the archived check below reads the status of an archive in flight.
++   perform 1 from public.courses c where c.id=p_course_id for no key update;
+-  select m.updated_at into stamp from public.course_modules m where m.id=p_id and m.course_id=p_course_id for update;
++  -- A0-05: a title change is what refuse_archived_structure takes the course FOR SHARE for; take it first, then the chapter row (FOR NO KEY UPDATE, was FOR UPDATE).
++  if (select m.title from public.course_modules m where m.id=p_id and m.course_id=p_course_id) is distinct from trim(p_data->>'title') then perform 1 from public.courses c where c.id=p_course_id for share; end if;
++  select m.updated_at into stamp from public.course_modules m where m.id=p_id and m.course_id=p_course_id for no key update;
+-  select l.updated_at,l.cover_asset_id into stamp,target from public.lessons l join public.course_modules m on m.id=l.module_id where l.id=p_id and m.course_id=p_course_id for update of l;
++  select l.updated_at,l.cover_asset_id into stamp,target from public.lessons l join public.course_modules m on m.id=l.module_id where l.id=p_id and m.course_id=p_course_id for no key update of l;
+- if p_action in ('create_module','edit_module','reorder_modules') then tbl:='course_modules'; parent_col:='course_id'; parent:=p_course_id;
++ if p_action in ('create_module','edit_module','reorder_modules') then
++  tbl:='course_modules'; parent_col:='course_id'; parent:=p_course_id;
++  -- A2a-09: the parent of a chapter is the course: a new chapter and a reorder of the chapters take it FOR NO KEY UPDATE (was FOR UPDATE).
++  if p_action<>'edit_module' then perform 1 from public.courses c where c.id=p_course_id for no key update; end if;
+-  if not exists(select 1 from public.course_modules m where m.id=parent and m.course_id=p_course_id) then raise exception 'Module unavailable' using errcode='42501'; end if;
++  if p_action='edit_lesson' then
++   if not exists(select 1 from public.course_modules m where m.id=parent and m.course_id=p_course_id) then raise exception 'Module unavailable' using errcode='42501'; end if;
++  else
++   -- A2a-09: the course FOR SHARE (what the archive trigger takes on the insert or the position change), then the chapter FOR NO KEY UPDATE: two creates or reorders
++   -- under one chapter queue, and neither waits for anything in another chapter. The existence check and the lock are one statement.
++   perform 1 from public.courses c where c.id=p_course_id for share;
++   perform 1 from public.course_modules m where m.id=parent and m.course_id=p_course_id for no key update;
++   if not found then raise exception 'Module unavailable' using errcode='42501'; end if;
++  end if;
+-  if not exists(select 1 from public.lessons l join public.course_modules m on m.id=l.module_id where l.id=parent and m.course_id=p_course_id) then raise exception 'Lesson unavailable' using errcode='42501'; end if;
++  if p_action in ('create_segment','reorder_segments') then
++   -- A2a-09: the parent of a part is its lesson, FOR NO KEY UPDATE (the existence check and the lock are one statement).
++   perform 1 from public.lessons l join public.course_modules m on m.id=l.module_id where l.id=parent and m.course_id=p_course_id for no key update of l;
++   if not found then raise exception 'Lesson unavailable' using errcode='42501'; end if;
++  elsif not exists(select 1 from public.lessons l join public.course_modules m on m.id=l.module_id where l.id=parent and m.course_id=p_course_id) then raise exception 'Lesson unavailable' using errcode='42501'; end if;
+-   execute format('select updated_at from public.%I where id=$1 and %I=$2',tbl,parent_col) into stamp using (item->>'id')::uuid,parent;
++   execute format('select updated_at from public.%I where id=$1 and %I=$2 for no key update',tbl,parent_col) into stamp using (item->>'id')::uuid,parent;
+- execute format('select updated_at from public.%I where id=$1 and %I=$2',tbl,parent_col) into stamp using p_id,parent;
++ -- A0-05: a title change on a chapter or a lesson takes the course FOR SHARE first (what the archive trigger would take under the row lock: a row-then-course order
++ -- against a structural action's course-then-row order is a deadlock); the row itself FOR NO KEY UPDATE at the check, so the stale check and the write are one step.
++ if p_action in ('edit_module','edit_lesson') then
++  execute format('select title from public.%I where id=$1 and %I=$2',tbl,parent_col) into cur using p_id,parent;
++  if cur is distinct from trim(p_data->>'title') then perform 1 from public.courses c where c.id=p_course_id for share; end if;
++ end if;
++ execute format('select updated_at from public.%I where id=$1 and %I=$2 for no key update',tbl,parent_col) into stamp using p_id,parent;
+```
+
+#### `private.edit_course_structure` (starts from `20261110120000_lesson_publish.sql`)
+
+```diff
+- select c.status into state from public.courses c where c.id=p_course_id for update;
++ -- A0-05: FOR NO KEY UPDATE (was FOR UPDATE): a structural action still queues with every other one and with a create or a reorder, but no longer holds up a join
++ -- request, an insert that names the course, or a stage pick (FOR KEY SHARE).
++ select c.status into state from public.courses c where c.id=p_course_id for no key update;
+-  if not exists(select 1 from public.course_modules m where m.id=p_parent_id and m.course_id=p_course_id) then raise exception 'Module unavailable' using errcode='42501'; end if;
++  -- A2a-09: a move locks its parent, the target chapter, FOR NO KEY UPDATE (the existence check and the lock are one statement).
++  perform 1 from public.course_modules m where m.id=p_parent_id and m.course_id=p_course_id for no key update;
++  if not found then raise exception 'Module unavailable' using errcode='42501'; end if;
+```
+
+#### `private.close_chapter_gaps` (starts from `20261106130000_course_content_tree.sql`)
+
+```diff
+-create function private.close_chapter_gaps(p_course uuid) returns void language plpgsql security definer set search_path='' as $$
++create or replace function private.close_chapter_gaps(p_course uuid) returns void language plpgsql security definer set search_path='' as $$
+- perform 1 from public.courses c where c.id=p_course for update;
++ -- A0-05: FOR NO KEY UPDATE (was FOR UPDATE), the mode edit_course_structure now holds: the lock is not widened at the end of a chapter delete.
++ perform 1 from public.courses c where c.id=p_course for no key update;
+```
+
+#### `private.save_segment_progress` (starts from `20261127140000_my_scope_content.sql`)
+
+```diff
+- select x.* into s from public.lesson_segments x where x.id=p_segment_id for share;
++ -- A2a-08: FOR KEY SHARE (was FOR SHARE): the part cannot be deleted or re-keyed while the save runs, but a teacher's save of the part (a non-key update) no longer waits
++ -- for every student save in flight, and a student's save no longer waits for a teacher's.
++ select x.* into s from public.lesson_segments x where x.id=p_segment_id for key share;
+```
+
+#### `private.academic_command` (starts from `20261018203119_academic_programs_stages.sql`)
+
+```diff
+-create function private.academic_command(p_action text,p_organization_id uuid,p_entity_id uuid default null,p_revision bigint default null,p_data jsonb default '{}')
++create or replace function private.academic_command(p_action text,p_organization_id uuid,p_entity_id uuid default null,p_revision bigint default null,p_data jsonb default '{}')
+- perform 1 from public.organizations where id=p_organization_id for update;
++ -- A2b-01: course.assign locks the course and nothing of the space (its revision is per course): student_administration takes the run, the course FOR SHARE, then the
++ -- space FOR SHARE, and course.assign took the space FOR UPDATE, then the course: a deadlock (40P01 after 1 s). Every other action takes the space as before.
++ if p_action<>'course.assign' then perform 1 from public.organizations where id=p_organization_id for update; end if;
+```
+
+
+### Where the behaviour is not the same
+
+- **A race outcome that was impossible under the course lock:** an item save whose chapter, lesson or row was moved or deleted by a structural action between the unlocked parent read and the row lock now answers
+  `42501 Content unavailable` (the same words as a row that was never there); nothing is written. Every refusal on a path that was reachable before keeps its code and words (`lock-set-content.sql` and the existing suites).
+- **Authorization is not weakened.** `can_edit_course` is still checked before any write; it now comes before the first lock instead of after the course lock (A2a-07). The one change that moves a check relative to a lock is that one.
+- **A2a-08, the cost:** a progress save and a teacher's unpublish of a part may now overlap; the save, which read the part as published a moment earlier, can commit just after the unpublish. It stores a progress row for a part that
+  is hidden from then on; nothing else reads it (the finding's own `FOR KEY SHARE`; the part still cannot be deleted under the save). `lesson-concurrency` used to prove "the unpublish waits for an active save"; it now proves it does not, and that the next save is refused.
+- **A2b-01, the cost:** `course.assign` no longer holds the space, so a stage or program archived in the same instant as a classification can leave one assigned archived stage (the classification reads the stage's status without a lock).
+  The stage preference that could have relied on it is unreachable (Track B). A program or stage edit and a classification still serialize on what each of them writes (`course_stage_assignments` foreign keys).
+- **Decisions taken, safer option each time (owner may reverse):** (1) the item saves take the course `FOR SHARE` where the archive trigger would, instead of the finding's "lock just the row" for `edit_lesson` and `edit_module` when the title changes
+  (otherwise a title save and a publish of the same lesson deadlock); (2) `edit_course_structure` and `close_chapter_gaps` move from `FOR UPDATE` to `FOR NO KEY UPDATE`, so that a publish or rename does not hold up 200 join requests (A3-02's tail);
+  (3) `delete_segment` (added by the lesson editor after the audit) keeps a course lock, `FOR NO KEY UPDATE`, because it checks the archived status; (4) a block save locks its own row, not its lesson (the finding says "just that row"; the brief says "parent row"
+  for create and reorder, which is what A2a-09 names: the chapter for lessons, the lesson for parts, the course for chapters); (5) A6a-12 stays with group 6.
+
+## Proofs: before and after
+
+`scripts/content-locks-concurrency.cjs` (a race in the SQL runner, mapped to `lock-set-content`, `lessons`, `lesson-covers`, `chapter-metadata`, `course-content-tree`, `lesson-publish`, `lesson-editor`, `my-scope`, `academic-programs-stages`, `student-administration`)
+runs the real functions on separate connections as Firebase identities. A holds its locks in an open transaction, B starts at once; the wait is how long B was still blocked after 700 ms (read from `pg_blocking_pids`, with the lock it waits on)
+or the time B needed to finish. `LMS_LOCKS_MEASURE=1` prints and asserts nothing: "before" was measured on the parent migrations at `2e330ef`, "after" with the new migration. Numbers vary run to run; the shape (about 710 ms against under 30 ms) does not.
+
+| Proof | The two calls | Before | After |
+| --- | --- | --- | --- |
+| A0-05.1 | a block save held open, then a second teacher renames another lesson (edit_course_structure, rename_lesson) | waited 723 ms | no wait 17 ms |
+| A0-05.2 | a block save held open, then a second teacher saves the notes of another lesson (edit_lesson) | waited 720 ms | no wait 7 ms |
+| A0-05.3 | a block save held open, then a new run is inserted naming the course (a foreign-key check on the course) | waited 708 ms | no wait 13 ms |
+| A0-05.4 | a block save held open, then a student's join request (run, course and space KEY SHARE) | waited 715 ms | no wait 18 ms |
+| A0-05.5 | control: a block save held open, then a student saves progress in the course | no wait 13 ms | no wait 13 ms |
+| A0-05.6 | control: a block save held open, then a second save of the SAME block still queues and is refused stale | waited 713 ms, `PT409` | waited 712 ms, `PT409` |
+| A0-05.7 | a block save held open, then a second teacher adds a chapter (a structural change) | waited 715 ms | no wait 18 ms |
+| A0-05.8 | control: a new chapter held open, then a rename of a lesson (structure against structure still queues) | waited 715 ms | waited 717 ms |
+| A0-05.9 | control: a new chapter held open, then a second new chapter (the position is chosen under the lock) | waited 716 ms | waited 712 ms |
+| A0-05.10 | a lesson rename held open (structure), then a student's join request | waited 715 ms | no wait 28 ms |
+| A0-05.11 | a chapter delete held open (structure, and the gap closing after it), then an insert naming the course | waited 713 ms | no wait 28 ms |
+| A0-05.12 | a lesson title edit held open (the archive trigger's lock), then a title edit of a lesson in another chapter | waited 720 ms | no wait 13 ms |
+| A2a-09.1 | a new lesson held open in chapter One, then another new lesson in chapter One (max(position)+1 under the chapter) | waited 719 ms | waited 710 ms |
+| A2a-09.2 | a new lesson held open in chapter One, then a new lesson in chapter Two | waited 715 ms | no wait 7 ms |
+| A2a-09.3 | a new part held open in lesson 1, then a new part in lesson 2 | waited 719 ms | no wait 7 ms |
+| A2a-09.4 | a new part held open in lesson 1, then another new part in lesson 1 (max(position)+1 under the lesson) | waited 720 ms | waited 710 ms |
+| A2a-09.5 | a part reorder held open in lesson 1, then a second reorder of lesson 1 that read the old order | waited 711 ms, `PT409` | waited 712 ms, `PT409` |
+| A2a-09.6 | a lesson reorder held open in chapter One, then a reorder of chapter Two | waited 717 ms | no wait 19 ms |
+| A2a-09.7 | a lesson moved into chapter Two held open (move_lesson), then a reorder of chapter Two that does not list it | waited 710 ms, `PT409` | waited 708 ms, `PT409` |
+| A2a-09.8 | a lesson delete held open, then a reorder of its chapter that still lists the lesson | waited 713 ms, `PT409` | waited 711 ms, `PT409` |
+| A2a-07.1 | a block save held open, then a student of the course calls edit_learning_content on the same course | waited 710 ms, `42501` | no wait 8 ms, `42501` |
+| A2a-07.2 | a block save held open, then a signed-in stranger (no space, no course) calls it | waited 715 ms, `42501` | no wait 8 ms, `42501` |
+| A2a-07.3 | a new chapter held open (course locked), then a stranger calls it | waited 714 ms, `42501` | no wait 6 ms, `42501` |
+| A2a-08.1 | a student's progress save held open, then a teacher saves that part (edit_segment) | waited 713 ms | no wait 6 ms |
+| A2a-08.2 | a teacher's part save held open, then a student saves progress in that part | waited 725 ms | no wait 6 ms |
+| A2a-08.3 | control: a student's progress save held open, then a teacher deletes that part (needs the part exclusively, then refused: it has progress) | waited 710 ms, `23503` | waited 716 ms, `23503` |
+| A2b-01.1 | a course classification (course.assign) held open, then a program edit in the same space (the space row) | waited 720 ms | no wait 19 ms |
+| A2b-01.2 | control: a course classification held open, then a second classification of the same course still queues | waited 719 ms | waited 719 ms |
+| A2b-01.3 | control: a program edit held open, then another program edit still queues on the space | waited 717 ms, `PT409` | waited 717 ms, `PT409` |
+| A2a-09.9 | control, plain SQL: a lesson row `FOR NO KEY UPDATE` and then a title update (the archive trigger takes the course `FOR SHARE`), against the course `FOR NO KEY UPDATE` and then the lesson `FOR UPDATE` | `40P01` (the naive order deadlocks) | the same (plain SQL; why the real functions take the course first) |
+| A2a-09.10 | 30 rounds of a title edit and a publish of the same lesson at once (real functions, two tabs) | 0 deadlocks | 0 deadlocks (no `40P01`, no other error) |
+| A2a-09.11 | 30 rounds of a new lesson in a chapter and a reorder of the chapters at once | 0 deadlocks | 0 deadlocks |
+| A2b-01.4 | `course.assign` and a join-link creation (`student_administration 'link'`) on the same course, the window widened by a third session holding the course `FOR SHARE` | `course.assign` ok, link **`40P01`** after 1,045 ms | both ok, after 317 ms |
+
+What still waits, by design: two saves of the same row; two creates or reorders under one parent (the position is chosen under the lock); a structural action against a structural action, and against a create or a reorder (the delete-against-reorder refusals are kept);
+two classifications of one course; two program edits. `40P01` is gone from the one place the audit proved it (A2b-01.4). A5-10 and A6a-12 have no proof here (done in D1, and left to group 6).
+
+## Tests
+
+- `supabase/tests/lock-set-content.sql` (new, 51 checks, rolls back; registered after `lock-set-run` and before `live-class`, so `student-move.test.cjs` still sees `live-class` last): pins each function's ordered lock statements, its md5 and its grants, then runs the changed paths as the real callers
+  (creates, the three reorders, saves of every kind, a move, a delete of a part, a chapter delete closing the gap, the refusals with their words, a student's progress save, a classification).
+- `scripts/content-locks-concurrency.cjs` (new race, 33 proofs above, in `RACES`) and `node --test scripts/content-locks.test.cjs` (8 static tests, no git, in `npm test`).
+- Existing tests changed, and why:
+  - `scripts/lesson-concurrency.cjs`: the third race said the teacher's unpublish waits for a student's progress save; A2a-08 removes exactly that wait, so it now checks that the unpublish does not wait and that the next save is refused (`42501`). Nothing else in it changed.
+  - `scripts/run-locks.test.cjs` (D1's): two assertions that were true only while D1's migration was the last one: it is no longer asserted to be the last in the registry (it is asserted to be registered), and the runner's order line now has `lock-set-content` between `lock-set-run` and `live-class`.
+  - Not edited, and passing: `lessons`, `lesson-covers`, `chapter-metadata`, `course-content-tree`, `lesson-publish`, `lesson-editor`, `my-scope`, `my-scope-2b`, `group-move`, `student-administration`, `academic-programs-stages`, and the races `course-content-concurrency`, `lesson-publish-concurrency`, `milestone2-concurrency`, `academic-programs-concurrency`, `student-administration-concurrency`.
+
+### Checks run (once, at the end)
+
+- `npm run check`: 976 tests, 976 pass, 0 fail; typecheck and lint clean (3 existing lint warnings, 0 errors).
+- The full SQL run (`listing-performance` left out, as nothing changed listing reads): 58 suites and 24 race scripts (23 jobs, `website-concurrency` and `domain-concurrency` share one), all passed, 0 failed, 198 s;
+  `lock-set-content` 51 checks, `content-locks-concurrency` 33 proofs. Run once, after `npm run check`.
+- The staging-layout run with no git (`<tmp>/app/validation-src`, `node_modules` one folder up, a PATH without git): see the report of the session; 0 failures.
+
+## What the owner's chat checks on dev (after it applies the draft)
+
+1. `select p.oid::regprocedure::text, md5(replace(pg_get_functiondef(p.oid),chr(13),'')) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname in ('edit_learning_content','edit_course_structure','close_chapter_gaps','save_segment_progress','academic_command') order by 1;` must equal the "after" column above.
+2. The grants are unchanged: `postgres` executes all five, `authenticated` also executes four of them (not `close_chapter_gaps`).
+3. With two sessions: a block save held open does not hold up a second teacher's lesson rename or save, a join request, or a new run; two new lessons in one chapter still queue and get different positions; a student's call to `edit_learning_content` is refused at once with `42501`
+   even while an editor holds a save; a course classification held open does not hold up a program edit, and a join-link creation racing it no longer deadlocks.

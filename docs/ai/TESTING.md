@@ -624,3 +624,13 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   `group-notification-concurrency` (a Group read locks the Group only when a schedule is due, so the test makes one due; the suspension test holds the run with `staff`, as a one-off no
   longer takes the run), `legacy-exams-dropped` (two `exam_*` md5 pins). `group-move` is not edited. Details: `docs/ai/fixes/TRACK-05-locks.md`.
 - Run: `LMS_SQL_ONLY=lock-set-run,groups-attendance,group-course-run,group-notifications,student-administration,group-move,live-class,homework,homework-rules,homework-move,exams,exams-student,full-time-rule,legacy-exams-dropped,exams-concurrency,group-concurrency,group-notification-concurrency`.
+
+## The lock set of the course row and the content rows, part D2 (`claude/fix-05b-content-locks`, migration draft `20261219120000_content_locks.sql`)
+
+- Proof: `supabase/tests/lock-set-content.sql` (51 checks, registered after `lock-set-run`, before `live-class`; rolls back; pins each function's ordered lock statements, its md5 and its grants, then behaviour), the race
+  `scripts/content-locks-concurrency.cjs` (33 two-connection proofs with measured waits; in `RACES`; mapped by `RACE_SUITES` to `lock-set-content`, `lessons`, `lesson-covers`, `chapter-metadata`, `course-content-tree`, `lesson-publish`,
+  `lesson-editor`, `my-scope`, `academic-programs-stages`, `student-administration`) and `node --test scripts/content-locks.test.cjs` (8 static tests, no git, in `npm test`). `LMS_LOCKS_MEASURE=1` prints the waits and asserts nothing
+  (how the "before" numbers were taken on the parent migrations).
+- Existing tests changed: `lesson-concurrency` (an unpublish no longer waits for a student's progress save, A2a-08) and D1's `run-locks.test.cjs` (it no longer pins its migration as the last one). The lesson editor and lesson publish suites,
+  `group-move` and every other lesson or course-content race pass unchanged.
+- Run: `LMS_SQL_ONLY=lock-set-content,lessons,lesson-covers,chapter-metadata,course-content-tree,lesson-publish,lesson-editor,my-scope,academic-programs-stages,student-administration,group-move,lock-set-run`.

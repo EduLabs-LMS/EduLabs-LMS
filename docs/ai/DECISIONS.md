@@ -861,3 +861,12 @@ devices and browsers, which a browser-only flag could not.
   and is the owner's decision. The course and space rows (a lesson save, `FOR UPDATE` until part D2), `lock_timeout` (A0-06, A6a-12) and the 3.4 s first check of a new Group are not changed here.
 - **The student stage pick** (A0-03, A0-08, A2b-06) is deferred with the website/stage feature: Track B made `set_student_stage_preference` unreachable from every client role (owner's chat note, 2026-12-14).
 - **Applying it:** the owner's chat reviews the draft, applies it on dev, and checks the md5 of the eleven functions against `docs/ai/fixes/TRACK-05-locks.md`.
+
+## Weaker row locks for the course row and the content rows (fix track 5, part D2, 2026-12-14; branch `claude/fix-05b-content-locks`, migration draft `20261219120000_content_locks.sql`)
+
+- **Decision (audit, FIX_LIST group 5):** a block, part or lesson save no longer locks the whole course row `FOR UPDATE`. A save that changes no title locks only its own row `FOR NO KEY UPDATE`; a create or reorder locks its parent (the course
+  for chapters, the chapter for lessons, the lesson for parts); `edit_course_structure` and its `close_chapter_gaps` take the course `FOR NO KEY UPDATE`. A join request, a new run and a stage pick (`FOR KEY SHARE` / `FOR SHARE`) no longer wait for a lesson save.
+- **One order: course, chapter, lesson, part or block.** The archive trigger takes the course `FOR SHARE` on every lesson or chapter insert and title change; a save takes it itself, first, in those cases (the other order deadlocks, proven in plain SQL).
+- **`edit_learning_content` checks the caller before it locks anything** (A2a-07); a progress save holds the part `FOR KEY SHARE` (A2a-08); `course.assign` locks the course only, which removes the deadlock with `student_administration` (A2b-01).
+- **Left out:** A5-10 was done in part D1; A6a-12 (`lock_timeout` on the exam functions) stays with group 6 (A0-06), as the finding says "same as A0-06"; the student stage pick is deferred with the website/stage feature.
+- **Applying it:** the owner's chat reviews the draft, applies it on dev, and checks the md5 of the five functions against `docs/ai/fixes/TRACK-05-locks.md` (Part D2).
