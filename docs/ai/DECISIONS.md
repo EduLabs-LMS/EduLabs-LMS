@@ -870,3 +870,16 @@ devices and browsers, which a browser-only flag could not.
 - **`edit_learning_content` checks the caller before it locks anything** (A2a-07); a progress save holds the part `FOR KEY SHARE` (A2a-08); `course.assign` locks the course only, which removes the deadlock with `student_administration` (A2b-01).
 - **Left out:** A5-10 was done in part D1; A6a-12 (`lock_timeout` on the exam functions) stays with group 6 (A0-06), as the finding says "same as A0-06"; the student stage pick is deferred with the website/stage feature.
 - **Applying it:** the owner's chat reviews the draft, applies it on dev, and checks the md5 of the five functions against `docs/ai/fixes/TRACK-05-locks.md` (Part D2).
+
+## Time limits and notification fan-out (fix track 6, 2026-12-14; branch `claude/fix-06-time-limits-fanout`, migration draft `20261220120000_time_limits_fanout.sql`)
+
+- **Decision (audit, FIX_LIST group 6):** every function that locks a shared row gives up after 3 seconds (`alter function ... set lock_timeout = '3s'`, 70 functions, a SET clause and not a body rewrite). It must be set again by any later
+  migration that replaces one of them (`create or replace` drops it); `supabase/tests/time-limits-fanout.sql` pins the list. `set_student_stage_preference`, `website_command` and `review_website_resource` stay out, with the stage feature.
+  A function-level `statement_timeout` does not bound the running statement, so the service-role worker is bounded in its own code (`AbortSignal.timeout`, 15 s a call), not by a role setting.
+- **One answer for a lock timeout (SQLSTATE 55P03):** 503, `Retry-After: 3`, one English and one Arabic sentence (`shared/database-busy.ts`), through `withBusyAnswer` and a marker set by the Supabase clients' `fetch` (`server/busy.ts`). It is part of
+  `withServerTiming`, so every route in `server/http/timed.ts` has it; a refusal (401, 403) is never replaced. A new route that reaches a Supabase client must go through `timed.ts` (a test fails otherwise).
+- **Fan-out (owner, 2026-11-18, option a):** a course publish is one notice per student, not per lesson; a lesson is announced once (key `lesson:<id>`, also across unpublish and publish, and across the migration), an enrollment is approved once
+  (`enrollment:<id>`); a class time change is one notice per update with the older revoked, and push deliveries of a session are created after 2 minutes stable (newest revision only). Push stays OFF.
+- **The limit is 200, in one function (`notification_fanout_limit`).** A fan-out of 200 or fewer stays inline, in the teacher's transaction, as before. Above 200 the teacher's transaction writes one job row and the worker's drain writes the notices
+  in batches of 200 (`on conflict do nothing`, safe twice). **A job above 200 waits for the worker (A7-05: it is not running on staging yet).** A reader of this file who runs a big class on staging before then will see no notice until a worker sweeps.
+- **Applying it:** the owner's chat reviews the draft, applies it on dev, and runs the checks at the end of `docs/ai/fixes/TRACK-06-time-limits-fanout.md`. Open owner questions are listed there (a role-level `statement_timeout` for `service_role`, the 200 and the worker).

@@ -634,3 +634,14 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - Existing tests changed: `lesson-concurrency` (an unpublish no longer waits for a student's progress save, A2a-08) and D1's `run-locks.test.cjs` (it no longer pins its migration as the last one). The lesson editor and lesson publish suites,
   `group-move` and every other lesson or course-content race pass unchanged.
 - Run: `LMS_SQL_ONLY=lock-set-content,lessons,lesson-covers,chapter-metadata,course-content-tree,lesson-publish,lesson-editor,my-scope,academic-programs-stages,student-administration,group-move,lock-set-run`.
+
+## Time limits and notification fan-out (`claude/fix-06-time-limits-fanout`, migration draft `20261220120000_time_limits_fanout.sql`)
+
+- Proof: `supabase/tests/time-limits-fanout.sql` (30 checks, registered after `lock-set-content`, before `live-class`; rolls back; pins the `proconfig` of the 70 functions, the md5 of the eleven new or replaced functions, the closed
+  grants, then behaviour with small synthetic data: inline at 3 students, a job at 212, two drain batches, a replayed job, a lesson and a course announced once, an enrollment approved once); the races `scripts/time-limits-concurrency.cjs` (a row
+  lock held 4.5 s; each of Groups, enrollment, homework, exams, lessons and the worker is refused with `55P03` after about 3 s; `LMS_LIMITS_MEASURE=1` prints and asserts nothing) and `scripts/fanout-proof.cjs` (62 lessons x 300 and 3,000
+  students, Group edit at 30/300/3,000, class start at 3,000, lesson x3, 10 reschedules, suspend and reactivate; `LMS_FANOUT_MEASURE=1` prints only, `LMS_FANOUT_SMALL=1` is a quick 30/210/450 run) are in `RACES` and mapped in `RACE_SUITES`; and
+  `node --test scripts/time-limits.test.cjs` (16 static and mock tests, no git, in `npm test`: the migration, the 503 + `Retry-After` + English or Arabic answer, every route wrapped, the worker's bound).
+- Existing tests changed (each listed in `docs/ai/fixes/TRACK-06-time-limits-fanout.md`): `lock-set-run.sql`, `lock-set-content.sql`, `legacy-exams-dropped.sql` (12 md5 lines), `student-administration.sql`, `live-class.sql`, `group-notifications.sql`
+  (the reschedule delivery now appears after 2 minutes), `notifications-support.sql`, `group-notification-concurrency`, `content-locks.test.cjs`. A migration that replaces any of the 70 functions must set `lock_timeout` again and update these pins.
+- Run: `LMS_SQL_ONLY=time-limits-fanout,lock-set-run,lock-set-content,legacy-exams-dropped,group-notifications,notifications-support,live-class,group-move,student-administration`, then the races by name.
