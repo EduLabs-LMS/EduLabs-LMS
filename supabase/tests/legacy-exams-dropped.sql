@@ -149,7 +149,7 @@ insert into lea_exam_md5 values
  ('private.exam_link_group()','1edabb74ba1d059b99ed38a76156adc9'),
  ('private.exam_link(uuid)','a3063cfdde0b2b9af5394cbe25cbac98'),
  ('private.exam_mark_try(uuid)','580bd635f3694e2e4ab37f5af81d2581'),
- ('private.exam_materialize(uuid)','2d65d4472fea49b96c0614fc4b0202dc'),
+ ('private.exam_materialize(uuid)','abf2a0f578c9ed6a29b23b288dd11c75'),
  ('private.exam_over_at(uuid)','b30c6cae1960bffdeb89a62187831b3b'),
  ('private.exam_paper_mark(uuid,jsonb)','8476fb5b37c1ea14237321fb9d2a4fa5'),
  ('private.exam_paper_sheet(uuid,text,integer)','bb56a76ddbc29cf6a8604fa66e473503'),
@@ -177,7 +177,7 @@ insert into lea_exam_md5 values
  ('private.exam_user_windows(uuid)','cadb09dc47a6928ee25680d9312f235d'),
  ('private.exam_window_freeze()','e084389249d872ef0628d3b9f580c201'),
  ('private.exam_windows(uuid)','c19f2ab950ebaa314c0dc94459852c65'),
- ('private.exam_work(uuid,text,bigint,jsonb)','d06208dbef6f44a1531649c7ec23465c'),
+ ('private.exam_work(uuid,text,bigint,jsonb)','197ee9861eef37cea1bdaf1cb0539dd3'),
  ('private.exam_writing(uuid)','30c3cf31332011be8de4cc9b6f622e6c');
 select pg_temp.ok((select count(*)=59 from lea_exam_md5),'59 exam_* functions are pinned');
 select pg_temp.ok((select count(*)=59 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname like 'exam\_%'),'59 exam_* functions exist in public and private (the three with legacy roots, exam_state, exam_integrity and exam_enrolled, are gone)');

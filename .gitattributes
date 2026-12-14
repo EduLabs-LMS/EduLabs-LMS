@@ -52,6 +52,7 @@ supabase/migrations/20261214120000_student_move.sql -text
 supabase/migrations/20261215120000_report_reasons_div0.sql -text
 supabase/migrations/20261216120000_website_off.sql -text
 supabase/migrations/20261217120000_legacy_exams_drop.sql -text
+supabase/migrations/20261218120000_run_locks.sql -text
 # The Jitsi web build: patch files are hashed into the build stamp, so their bytes must never change on checkout.
 infra/jitsi/web-build/patches/** -text
 infra/jitsi/web-build/pin.env text eol=lf
