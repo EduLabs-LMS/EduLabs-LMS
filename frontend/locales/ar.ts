@@ -2701,6 +2701,7 @@ export const ar: Record<keyof typeof en, string> = {
   "rp.chapter.no_chapters": "لا توجد فصول في هذا الكورس بعد.",
   "rp.group.none": "بلا مجموعة",
   "notifications.eventClassStarted": "بدأت حصتك",
+  "notifications.eventSupportTicket": "طالب فتح تذكرة دعم أو ردّ عليها",
   "lc.title": "حصة أونلاين",
   "lc.start": "ابدأ الحصة",
   "lc.join": "انضم إلى الحصة",

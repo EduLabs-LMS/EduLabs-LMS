@@ -64,13 +64,18 @@ select pg_temp.denied($q$select public.notification_command('preference','{"even
 select pg_temp.denied($q$select public.notification_command('subscribe','{"endpoint":"https://localhost/private","p256dh":"bad","auth":"bad"}')$q$,'23514','push SSRF denied');
 select public.notification_command('subscribe',jsonb_build_object('endpoint','https://fcm.googleapis.com/fcm/send/synthetic-test','p256dh',repeat('a',87),'auth',repeat('b',22)));
 select pg_temp.claim(6);
-select pg_temp.denied($q$select public.notification_command('subscribe',jsonb_build_object('endpoint','https://fcm.googleapis.com/fcm/send/synthetic-test','p256dh',repeat('a',87),'auth',repeat('b',22)))$q$,'42501','subscription account takeover denied');
+-- Track G2 (A7-07): this line used to expect 42501 "belongs to another account". A different account on the same browser now takes the endpoint over (supabase/tests/support-push-email.sql
+-- proves the owner, the cancelled deliveries and the race); the first account subscribes again at once, so the push checks below run as before.
+select pg_temp.ok((public.notification_command('subscribe',jsonb_build_object('endpoint','https://fcm.googleapis.com/fcm/send/synthetic-test','p256dh',repeat('a',87),'auth',repeat('b',22)))->>'ok')::boolean,'a different account on the same browser takes the endpoint over');
 select pg_temp.claim(5);
+select public.notification_command('subscribe',jsonb_build_object('endpoint','https://fcm.googleapis.com/fcm/send/synthetic-test','p256dh',repeat('a',87),'auth',repeat('b',22)));
 select public.support_command('status',current_setting('ns.ticket')::uuid,1,gen_random_uuid(),'{"status":"RESOLVED"}');
 select public.support_command('reply',current_setting('ns.ticket')::uuid,2,gen_random_uuid(),'{"body":"The problem persists"}');
 select pg_temp.ok(public.support_command('get',current_setting('ns.ticket')::uuid)#>>'{ticket,status}'='OPEN','student reply reopens closed ticket');
 reset role;
-select pg_temp.ok((select count(*)=4 from private.support_audit),'immutable mutation history recorded');
+-- Track G2 (A7-14): the audit table now also holds the staff reads ('get', 'list'); the check counts the four mutations it always meant.
+select pg_temp.ok((select count(*)=4 from private.support_audit where action in ('create','reply','status','assign')),'immutable mutation history recorded');
+select pg_temp.ok((select count(*)>=1 from private.support_audit where action='get'),'a staff read of another person''s ticket is recorded (A7-14)');
 select pg_temp.ok((select count(*)=1 from private.notification_events where event_type='support_reply'),'reply event not duplicated');
 update public.lessons set status='draft' where id='50000000-0000-0000-0000-000000000001';
 update public.lessons set status='published' where id='50000000-0000-0000-0000-000000000001';

@@ -71,7 +71,7 @@ test('no earlier migration is edited: the five earlier migrations keep their has
 
 test('the SQL runner registers the suite and the race, after the run-lock suite and before live-class', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'group-move','lock-set-run','lock-set-content',(?:'time-limits-fanout',)?(?:'enrollment-reports',)?(?:'worker-retention',)?'live-class'\]/);
+  assert.match(runner, /'group-move','lock-set-run','lock-set-content',(?:'time-limits-fanout',)?(?:'enrollment-reports',)?(?:'worker-retention',)?(?:'support-push-email',)?'live-class'\]/);
   assert.match(runner, /'content-locks-concurrency'/);
   assert.ok(fs.existsSync('supabase/tests/lock-set-content.sql') && fs.existsSync('scripts/content-locks-concurrency.cjs'));
 });

@@ -2701,6 +2701,7 @@ export const en = {
   "rp.chapter.no_chapters": "This course has no chapters yet.",
   "rp.group.none": "No Group",
   "notifications.eventClassStarted": "Your class has started",
+  "notifications.eventSupportTicket": "A student opened or answered a support ticket",
   "lc.title": "Online class",
   "lc.start": "Start class",
   "lc.join": "Join class",

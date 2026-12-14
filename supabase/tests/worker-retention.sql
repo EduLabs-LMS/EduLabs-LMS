@@ -20,17 +20,19 @@ select pg_temp.ok((select count(*)=0 from pg_proc p where p.pronamespace='public
 create temp table wr_md5(sig text primary key,md5 text not null);
 insert into wr_md5 values
   ('private.notice_lesson_link(uuid,uuid)','ca399ba72949d667c8f7d01d81f3680a'),
-  ('private.notification_command(text,jsonb)','40709167642338a1483fb03df8465601'),
+  ('private.notification_command(text,jsonb)','8777d10bdd5a29cfec0bc8bd2bd39955'),
   ('private.notification_current(uuid,uuid)','ad3aaed8ba31290ab91f95fb9109b149'),
   ('private.notification_events_close(integer)','82e292aab2c30579c2f71ce19f92bca7'),
-  ('private.notification_link(uuid,uuid)','8ff8fe4d1c7ea9de4731f69aae9e9d4c'),
-  ('private.notification_opens(uuid,uuid)','de177c3e0e49e16a0a7fce3dac212c5f'),
+  ('private.notification_link(uuid,uuid)','1185b299f13a3e4eb8c013725b525ec3'),
+  ('private.notification_opens(uuid,uuid)','23f02e91ceec25941d774d8a3d38d04f'),
   ('private.notification_visible(uuid,uuid)','a2178500c099f6b012f27d520159b34e'),
   ('private.notification_worker(text,jsonb)','372d2ad72475166f66e19c9c6c25256f'),
   ('private.worker_retention(boolean)','cece9c5877dc4f93f04c7d30d4617cd3'),
   ('private.worker_stats()','bde006a2e3c06c17ff0b59bf9d92315b'),
   ('private.worker_storage(text,boolean)','d78928d127f5aa78171f84510dc1f4ae'),
   ('private.worker_task(text,jsonb)','12584de73caf48b8ae32359e05db9eed');
+-- Track G2 (20261223120000_support_push_email.sql) replaced notification_command, notification_link and notification_opens: their pins above are the G2 md5s (supabase/tests/support-push-email.sql pins them too); the G1 md5s were
+-- notification_command 40709167642338a1483fb03df8465601, notification_link 8ff8fe4d1c7ea9de4731f69aae9e9d4c, notification_opens de177c3e0e49e16a0a7fce3dac212c5f.
 select pg_temp.ok((select count(*)=12 from wr_md5 t where t.md5=(select md5(replace(pg_get_functiondef(to_regprocedure(t.sig)),chr(13),'')))),'the twelve new or replaced functions have exactly their pinned md5');
 select pg_temp.ok((select relrowsecurity from pg_class where oid='private.worker_state'::regclass) and not has_table_privilege('authenticated','private.worker_state','select') and not has_table_privilege('service_role','private.worker_state','select')
   and not has_table_privilege('anon','private.worker_state','select') and (select count(*)=0 from pg_policy where polrelid='private.worker_state'::regclass),'the state table has RLS, no policy and no grant for any role');
