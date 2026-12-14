@@ -36,7 +36,8 @@ test('contract and locales: support_ticket has an English label, both locale key
 });
 test('registrations: the suite, the proof race, the migration registry and .gitattributes', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'worker-retention','support-push-email','live-class'\];/); assert.match(runner, /'worker-retention-concurrency','support-proof'\];/);
+  // track 12 appends its own suite and race after these (the order of these three is what is pinned)
+  assert.match(runner, /'worker-retention','support-push-email','live-class'(,'single-fixes')?\];/); assert.match(runner, /'worker-retention-concurrency','support-proof'(,'single-fixes-proof')?\];/);
   assert.ok(fs.existsSync(path.join(root, 'supabase/tests/support-push-email.sql')) && fs.existsSync(path.join(root, 'scripts/support-proof.cjs')));
   const lines = read('scripts/migrations.sha256').split('\n').filter(l => l.endsWith('  20261223120000_support_push_email.sql'));
   assert.equal(lines.length, 1, 'exactly one registry line');
