@@ -976,6 +976,79 @@ exception when invalid_text_representation or numeric_value_out_of_range then
  raise exception 'Invalid answer' using errcode='23514';
 end $function$;
 
+-- ---------------------------------------------------------------------------------------
+-- A6a-07: private.exam_lifecycle, action reschedule: a starting day before today (Cairo) is refused (23514 'The new day has passed'; the screen already has words for time_passed).
+--   exam_save has no such check today (the FIX_LIST row says "as exam_save does"; it does not): it is not added there, a published exam's times move with Reschedule only.
+--   starts from 20261128140000_full_time_rule; lock_timeout is set again below.
+-- ---------------------------------------------------------------------------------------
+create or replace function private.exam_lifecycle(p_exam uuid, p_action text, p_revision bigint, p_data jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare u uuid:=(select private.current_app_user_id());e private.exams;n private.exams;d jsonb:=coalesce(p_data,'{}'::jsonb);target uuid;q private.exam_questions;nq uuid;
+begin
+ if u is null or not private.is_active_user() then raise exception 'Sign in required' using errcode='42501';end if;
+ if p_action is null or p_action not in ('publish','unpublish','clone','archive','reschedule') or coalesce(jsonb_typeof(d),'')<>'object' then raise exception 'Unknown action' using errcode='23514';end if;
+ select * into e from private.exams where id=p_exam for update;
+ if e.id is null or not private.exam_staff(e.id,'author') then raise exception 'Exam denied' using errcode='42501';end if;
+ if p_revision is distinct from e.revision then raise exception 'The exam changed; reload' using errcode='PT409',detail='{"reason":"stale"}';end if;
+ if p_action='publish' then
+  if e.status<>'draft' then raise exception 'Only a draft is published' using errcode='23514';end if;
+  perform private.exam_check(e.id);
+  if e.timing='per_group' then perform private.exam_materialize(e.id);end if;
+  update private.exams set status='published',published_at=coalesce(published_at,clock_timestamp()) where id=e.id returning * into e;
+  perform private.exam_link(e.id);
+ elsif p_action='unpublish' then
+  if e.status<>'published' then raise exception 'Only a published exam is unpublished' using errcode='23514';end if;
+  if private.exam_writing(e.id) then raise exception 'Students are still writing' using errcode='PT409',detail='{"reason":"students_writing"}';end if;
+  if exists(select 1 from private.exam_attempts where exam_id=e.id) or exists(select 1 from private.exam_results where exam_id=e.id) then
+   raise exception 'Students have started' using errcode='PT409',detail='{"reason":"started"}';end if;
+  delete from private.exam_group_windows where exam_id=e.id and source='auto';
+  update private.exam_group_windows set frozen_opens_at=null,frozen_closes_at=null where exam_id=e.id;
+  update private.exams set status='draft' where id=e.id returning * into e;
+ elsif p_action='archive' then
+  if e.status='archived' then raise exception 'Already archived' using errcode='23514';end if;
+  perform private.exam_settle(e.id);
+  if private.exam_writing(e.id) then raise exception 'Students are still writing' using errcode='PT409',detail='{"reason":"students_writing"}';end if;
+  update private.exams set status='archived' where id=e.id returning * into e;
+ elsif p_action='reschedule' then
+  if e.status<>'published' or e.kind<>'online' then raise exception 'Only a published online exam is rescheduled' using errcode='23514';end if;
+  if exists(select 1 from jsonb_object_keys(d) k where k not in ('timing','startingFrom','opensAt','closesAt'))
+   or (d ? 'startingFrom' and (coalesce(jsonb_typeof(d->'startingFrom'),'')<>'string' or d->>'startingFrom' !~ '^\d{4}-\d{2}-\d{2}$')) then raise exception 'Invalid times' using errcode='23514';end if;
+  -- A6a-07: a published per-Group exam is not moved to a starting day before today (Cairo time, where every Group is): its sessions would all be in the past. Today and later are allowed.
+  if d ? 'startingFrom' and coalesce(d->>'timing',e.timing)='per_group' and (d->>'startingFrom')::date<(clock_timestamp() at time zone 'Africa/Cairo')::date then
+   raise exception 'The new day has passed' using errcode='23514';end if;
+  perform private.exam_settle(e.id);
+  perform private.exam_apply_timing(e.id,d);
+  perform private.exam_check(e.id);
+ else
+  if d ? 'offeringId' and (coalesce(jsonb_typeof(d->'offeringId'),'')<>'string' or d->>'offeringId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') then raise exception 'Choose a run of this course' using errcode='23514';end if;
+  target:=coalesce((d->>'offeringId')::uuid,e.offering_id);
+  if not exists(select 1 from public.course_offerings o where o.id=target and o.course_id=e.course_id) then raise exception 'Choose a run of this course' using errcode='23514';end if;
+  insert into private.exams(family_id,version,supersedes_id,course_id,offering_id,kind,title,description,max_marks,held_on,timing,starting_from,opens_at,closes_at,time_limit_minutes,
+    tries_mode,shuffle,photos_allowed,auto_release,protect_answers,covers_all_chapters,created_by)
+   select e.family_id,(select max(x.version)+1 from private.exams x where x.family_id=e.family_id),e.id,e.course_id,target,e.kind,e.title,e.description,e.max_marks,null,e.timing,
+    case when e.timing='per_group' then e.starting_from end,null,null,e.time_limit_minutes,e.tries_mode,e.shuffle,e.photos_allowed,e.auto_release,e.protect_answers,e.covers_all_chapters,u returning * into n;
+  insert into private.exam_chapters(exam_id,module_id) select n.id,c.module_id from private.exam_chapters c where c.exam_id=e.id;
+  for q in select * from private.exam_questions x where x.exam_id=e.id order by x.position loop
+   insert into private.exam_questions(exam_id,position,type,text,image_id,points,response_mode) values(n.id,q.position,q.type,q.text,q.image_id,q.points,q.response_mode) returning id into nq;
+   insert into private.exam_options(question_id,position,text) select nq,o.position,o.text from private.exam_options o where o.question_id=q.id;
+   insert into private.exam_keys(question_id,correct_option_ids,number_value,number_tolerance,model_text,model_image_id)
+    select nq,array(select no.id from private.exam_options oo join private.exam_options no on no.question_id=nq and no.position=oo.position where oo.id=any(k.correct_option_ids) order by no.position),
+     k.number_value,k.number_tolerance,k.model_text,k.model_image_id from private.exam_keys k where k.question_id=q.id;
+  end loop;
+  perform private.exam_audit_write(n.id,'clone',null,null,null,jsonb_build_object('from',e.id));
+  return jsonb_build_object('id',n.id,'revision',n.revision,'status',n.status,'version',n.version);
+ end if;
+ update private.exams set revision=revision+1,updated_at=clock_timestamp() where id=e.id returning * into e;
+ perform private.exam_audit_write(e.id,p_action,null,null,null,case when p_action='reschedule' then d end);
+ return jsonb_build_object('id',e.id,'revision',e.revision,'status',e.status);
+exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then
+ raise exception 'Invalid times' using errcode='23514';
+end $function$;
+
 -- @@SECTIONS-END@@
 
 -- ---------------------------------------------------------------------------------------
@@ -988,6 +1061,7 @@ alter function private.materialize_group(uuid) set lock_timeout = '3s';
 alter function private.homework_work(uuid,text,uuid,bigint,jsonb) set lock_timeout = '3s';
 alter function private.exam_save(uuid,uuid,bigint,jsonb) set lock_timeout = '3s';
 alter function private.exam_work(uuid,text,bigint,jsonb) set lock_timeout = '3s';
+alter function private.exam_lifecycle(uuid,text,bigint,jsonb) set lock_timeout = '3s';
 -- @@ALTERS-END@@
 
 notify pgrst,'reload schema';

@@ -145,7 +145,7 @@ insert into lea_exam_md5 values
  ('private.exam_iso(jsonb)','6300d2f4c52e4f3c10ad35cf441e5e1e'),
  ('private.exam_items(uuid,uuid,boolean)','f14343398b3d4aa212b55fbf78f665ee'),
  ('private.exam_last_close(uuid)','9eb9e8e5b85e4cfbb22c239bc8868206'),
- ('private.exam_lifecycle(uuid,text,bigint,jsonb)','f2ff63af2752b2b08249224b0ed8b7e3'),
+ ('private.exam_lifecycle(uuid,text,bigint,jsonb)','3030fd9cb8927d3562c1a46b9883185c'),
  ('private.exam_link_group()','9bd32e4749b16421bd6d71b4e2dc68ad'),
  ('private.exam_link(uuid)','a3063cfdde0b2b9af5394cbe25cbac98'),
  ('private.exam_mark_try(uuid)','ed6e3153ba5786ba85acd44b340a5120'),
