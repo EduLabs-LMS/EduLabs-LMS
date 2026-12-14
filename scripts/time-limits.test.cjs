@@ -59,8 +59,8 @@ test('migration: new tables and functions are closed to every client role; push 
 
 test('the SQL runner registers the suite and the two races; no earlier migration changes', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'lock-set-content','time-limits-fanout',(?:'enrollment-reports',)?'live-class'/);
-  assert.match(runner, /'time-limits-concurrency','fanout-proof'(?:,'enrollment-reports-concurrency')?\]/);
+  assert.match(runner, /'lock-set-content','time-limits-fanout',(?:'enrollment-reports',)?(?:'worker-retention',)?'live-class'/);
+  assert.match(runner, /'time-limits-concurrency','fanout-proof'(?:,'enrollment-reports-concurrency')?(?:,'notification-bell-proof')?(?:,'worker-retention-concurrency')?\]/);
   for (const f of ['supabase/tests/time-limits-fanout.sql', 'scripts/time-limits-concurrency.cjs', 'scripts/fanout-proof.cjs']) assert.ok(fs.existsSync(f), f);
   const pinned = new Map(read('scripts/migrations.sha256').split('\n').filter(l => /^[0-9a-f]{64}  /.test(l)).map(l => l.split(/\s+/).reverse()));
   assert.equal(pinned.get('20261218120000_run_locks.sql'), '5e7e4b377ad02068da176d1fcce337d0deff9ca08b9d97fcdec9c340026b5a80');
