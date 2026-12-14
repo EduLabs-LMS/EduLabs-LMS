@@ -16,7 +16,7 @@ code. **The code stays**: A2b-02 to A2b-05 and A2b-07 to A2b-09 stay "deferred, 
   legacy sign-in mode), and the five route files answer the same 404 themselves for GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS and no
   longer import their handlers. Before, with Firebase staging on, the `/t` pages and both APIs passed through and were live.
 - Left in the repository: `app/t/_render.tsx`, `server/http/website-editor.ts`, `server/http/student-academics.ts`, the services,
-  `shared/public-website.ts`, `frontend/lib/website-editor.ts`, the selector component. No boundary or lint exception was needed.
+  `shared/public-website.ts`, `frontend/lib/website-editor.ts`, the selector component. One boundary exception: `scripts/check-boundaries.cjs` lets exactly `app/api/teacher/website/route.ts` and `app/api/student-academics/route.ts` answer themselves instead of delegating to `server/http/`, and only while they import nothing (comment names A2b-10; `website-off.test.cjs` covers it). No lint exception.
 - `studentAcademicSelectionEnabled` stays `false`; `scripts/website-off.test.cjs` pins it and checks that no menu, link, Helper tour step,
   sitemap or fetch from a rendered screen names a closed route (the only files that do are the closed route files, the editor client and the
   selector that nothing renders, and the closed `/t` renderer).
@@ -67,7 +67,7 @@ Also restore the routes (the five route files re-export their handlers; remove t
 
 ## Tests
 
-- `scripts/website-off.test.cjs` (14 tests, in `npm test`): the migration (LF, pinned, registered once, one transaction, only revokes and the
+- `scripts/website-off.test.cjs` (15 tests, in `npm test` via `test:files`): the migration (LF, pinned, registered once, one transaction, only revokes and the
   notify, the function list exact, every signature exists in earlier migrations, the header's restore list names the same ten); the real
   `middleware.ts` in Firebase staging mode and in the other mode (every page and API path, headers, body, the sign-in handler never runs); the five
   route files for all seven methods; the handler modules still exist; the flag is false; nothing visible names a closed route.

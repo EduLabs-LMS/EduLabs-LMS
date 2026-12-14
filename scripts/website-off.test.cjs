@@ -179,3 +179,11 @@ test('nothing visible links to or calls the closed routes: no menu, link, tour s
   assert.deepEqual(sitemaps, [], 'no sitemap or robots file outside the closed /t routes');
   for (const f of files.filter(f => /(nav|menu|sidebar|tour|steps)/i.test(f))) assert.doesNotMatch(read(f), /\/t\/|teacher\/website|student-academics/, f);
 });
+
+test('check:boundaries: the two closed API routes are the only exception, and only while they import nothing', () => {
+  const { checkBoundaries } = require('./check-boundaries.cjs');
+  const files = new Map(['app/api/teacher/website/route.ts', 'app/api/student-academics/route.ts'].map(f => [f, read(f)]));
+  assert.deepEqual(checkBoundaries(files), []);
+  assert.ok(checkBoundaries(new Map([['app/api/teacher/website/route.ts', "import { x } from '@/server/http/website-editor'; export { x as GET };"], ['server/http/website-editor.ts', "import 'server-only'; export const x = 1;"]])).some(e => e.includes('must not import anything')));
+  assert.ok(checkBoundaries(new Map([['app/api/other/route.ts', "const closed = () => new Response('x'); export { closed as GET };"]])).some(e => e.includes('must delegate handlers')), 'any other route still has to delegate');
+});

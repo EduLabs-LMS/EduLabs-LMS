@@ -67,7 +67,11 @@ function checkBoundaries(files) {
         errors.push(`${filename}: legacy import path ${edge.module}.`);
       }
     }
-    if (filename.startsWith('app/api/')) {
+    // A2b-10 (claude/fix-11-website-off): these two routes are closed in V1. They answer 404 themselves and import nothing, so the website editor and
+    // student stage selector handlers in server/http/ stay in the repository without being reachable. Only these two names, and only while they import nothing.
+    const closedInV1 = filename === 'app/api/teacher/website/route.ts' || filename === 'app/api/student-academics/route.ts';
+    if (closedInV1 && edges.length) errors.push(`${filename}: a route closed in V1 (A2b-10) must not import anything.`);
+    if (filename.startsWith('app/api/') && !closedInV1) {
       // API entry points expose existing URLs and static Next configuration only.
       for (const statement of source.statements) {
         if (ts.isExportDeclaration(statement) && statement.moduleSpecifier?.text.startsWith('@/server/http/')) continue;

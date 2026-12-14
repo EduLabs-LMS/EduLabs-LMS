@@ -584,7 +584,7 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - A2b-10: `/t/...`, `/api/teacher/website` and `/api/student-academics` answer 404 in every mode (middleware and the route files);
   the migration revokes ten functions and `USAGE` on `website_public` from the client roles. Details and the restore list:
   `docs/ai/fixes/TRACK-11-website-off.md`.
-- `node --test scripts/website-off.test.cjs` (14 tests, in `npm test`). `supabase/tests/website-off.sql` (33 checks), registered before `group-move`;
+- `node --test scripts/website-off.test.cjs` (15 tests, in `npm test`). `supabase/tests/website-off.sql` (33 checks), registered before `group-move`;
   passes on both runners.
 - **The suites that exercise the website, domain and stage-preference BODIES as `anon` or `authenticated` start with the migration header's restore
   list** (`teacher-websites`, `website-domains`, `academic-programs-stages`, `platform-admin-provisioning`: inside their transaction;
