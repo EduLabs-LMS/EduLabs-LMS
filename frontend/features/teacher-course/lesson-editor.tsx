@@ -280,8 +280,8 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
     {data.archived && <p data-editor-readonly="archived" className="d-content-line"><Icon name="info" /><L id="tc.content.archived" /></p>}
     {!data.archived && !data.canEdit && <p data-editor-readonly="staff" className="d-content-line"><Icon name="info" /><L id="tc.content.read_only" /></p>}
 
-    <section aria-labelledby="le-d" data-section="lesson" data-tour="lesson-details" className="d-card d-card--pad d-stack">
-      <h2 id="le-d" className="d-section"><L id="tc.editor.details" /></h2>
+    <section aria-labelledby="le-d" data-section="lesson" data-tour="lesson-details" className="d-lesson-col d-stack">
+      <h2 id="le-d" className="d-section sr-only"><L id="tc.editor.details" /></h2>
       {canEdit ? <form data-lesson-form className="d-stack-form d-stretch" noValidate onSubmit={e => void saveLesson(e)}>
         <Field label={<L id="tc.editor.title" />} data-lesson-title-input dir="auto" value={text.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
           error={titleError?.at === 'lesson' ? t(titleError.words, { max: LESSON_TITLE_MAX }) : undefined}
@@ -291,12 +291,12 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
           <Button type="submit" variant="primary" data-lesson-save data-focus="lesson-save" aria-disabled={!lessonDirty || undefined} disabled={Boolean(busy)}>{spinner('lesson')}<L id="tc.content.save" /></Button>
         </div>
         {failureAt('lesson')}
-      </form> : <dl className="d-dl">
-        <div><dt><L id="tc.editor.title" /></dt><dd className="d-wrap"><bdi dir="auto">{lesson.title}</bdi></dd></div>
-        {lesson.description && <div><dt><L id="tc.editor.description" /></dt><dd className="d-pre d-wrap"><bdi dir="auto">{lesson.description}</bdi></dd></div>}
-      </dl>}
+      </form> : <div className="d-details-card"><dl className="d-details-dl">
+        <div className="d-details-row"><dt><L id="tc.editor.title" /></dt><dd className="d-wrap"><bdi dir="auto">{lesson.title}</bdi></dd></div>
+        {lesson.description && <div className="d-details-row"><dt><L id="tc.editor.description" /></dt><dd className="d-pre d-wrap"><bdi dir="auto">{lesson.description}</bdi></dd></div>}
+      </dl></div>}
 
-      <div data-section="cover" className="d-stack-sm">
+      <div data-section="cover" className="d-course-rail-card d-stack-sm">
         <h3 className="d-label"><L id="tc.editor.cover" /></h3>
         <Cover courseId={courseId} assetId={lesson.coverAssetId} title={lesson.title} />
         {canEdit && <div className="d-stack-xs">
@@ -310,7 +310,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
         {failureAt('cover')}
       </div>
 
-      <div data-section="lesson-status" className="d-stack-sm">
+      <div data-section="lesson-status" className="d-course-rail-card d-stack-sm">
         <h3 className="d-label"><L id="tc.editor.status" /></h3>
         <p data-lesson-status={lesson.status} className="d-body"><L id={lesson.status === 'published' ? 'tc.editor.status_published' : 'tc.editor.status_draft'} /></p>
         {canEdit && <div className="d-actions">
@@ -323,25 +323,27 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
       {lesson.contentItems > 0 && <p data-editor-items className="d-content-line"><Icon name="info" /><span><L id="tc.editor.content_items" values={{ items: countWord(t, 'item', lesson.contentItems) }} /></span></p>}
     </section>
 
-    <section aria-labelledby="le-p" data-section="parts" data-tour="lesson-parts" className="d-card d-card--pad d-stack-sm">
+    <section aria-labelledby="le-p" data-section="parts" data-tour="lesson-parts" className="d-lesson-col d-stack-sm">
       <div className="d-content-head">
         <div className="d-stack-xs">
           <h2 id="le-p" className="d-section"><L id="tc.editor.parts" /></h2>
           <span data-parts-summary className="d-meta">{parts.length ? `${countWord(t, 'part', parts.length)} · ${t('tc.editor.parts_hint')}` : t('tc.editor.no_parts')}</span>
         </div>
-        {canEdit && !adding && <Button variant="primary" data-add-part data-tour="add-part" data-focus="add-part" disabled={Boolean(busy)} onClick={() => { setAdding(true); setNewTitle(''); setNewTitleError(false); setShown(null); focusOn('new-part'); }}><Icon name="plus" size={18} /><L id="tc.editor.add_part" /></Button>}
+        {canEdit && !adding && <Button variant="secondary" data-add-part data-tour="add-part" data-focus="add-part" disabled={Boolean(busy)} onClick={() => { setAdding(true); setNewTitle(''); setNewTitleError(false); setShown(null); focusOn('new-part'); }}><Icon name="plus" size={18} /><L id="tc.editor.add_part" /></Button>}
       </div>
-      {parts.length > 0 && <ol data-parts className="d-content-list">
+      {parts.length > 0 && <ol data-parts className="d-parts-list">
         {parts.map((part, index) => {
           const expanded = open.has(part.id);
           const n = index + 1;
           const draft = partText[part.id] ?? { title: part.title, description: part.description };
           const dirty = Boolean(partText[part.id] && (draft.title !== part.title || draft.description !== part.description));
           const playback = lessonPlayback(part.videoUrl);
-          return <li key={part.id} data-part={part.id} data-part-status={part.status} className="d-content-chapter">
-            <div className="d-content-row">
+          const partIcon = part.videoUrl || part.videoAssetId ? 'video' : part.files.length > 0 ? 'classwork' : 'courses';
+          return <li key={part.id} data-part={part.id} data-part-status={part.status} className="d-part-item">
+            <div className="d-part-row">
               <Button variant="icon" aria-expanded={expanded} aria-controls={`le-part-${part.id}`} aria-label={t(expanded ? 'tc.editor.close_part' : 'tc.editor.open_part', { n })} data-part-toggle data-focus={`toggle-${part.id}`}
                 onClick={() => setOpen(current => { const next = new Set(current); if (expanded) next.delete(part.id); else next.add(part.id); return next; })}><Icon name={expanded ? 'chevron-down' : 'chevron'} /></Button>
+              <span className="d-group-ic" aria-hidden="true"><Icon name={partIcon} size={18} /></span>
               <span className="d-row-body">
                 <span data-part-label className="d-content-eyebrow">{t('tc.editor.part_n', { n })}</span>
                 <h3 data-part-title className="d-content-chapter-title"><bdi dir="auto">{part.title}</bdi></h3>

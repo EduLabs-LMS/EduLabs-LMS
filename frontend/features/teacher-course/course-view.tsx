@@ -63,25 +63,33 @@ function Course({ course }: { course: CoursePageData }) {
   return <div data-teacher-course data-course={course.id} className="d-page">
     <PageHeader back={{ href: '/teacher/courses', label: <L id="tc.back" />, data: { 'data-course-back': '' } }} title={<span data-course-title><bdi dir="auto">{course.title}</bdi></span>} pill={<StatusBadge status={course.status} />}
       meta={course.showSpace ? <span data-course-space><bdi dir="auto">{course.spaceName}</bdi></span> : undefined} />
-    <section aria-labelledby="tc-d" data-section="details" className="d-card d-card--pad d-stack">
-      <h2 id="tc-d" className="d-section"><L id="tc.details" /></h2>
-      <dl className="d-dl d-dl--grid">
-        <Row label="tc.system" tour="course-system">{grades.state === 'ready' ? (grades.selected.length ? <ul className="d-list">{unique(grades.selected.map(s => s.programLabel)).map(p => <li key={p}><bdi dir="auto">{p}</bdi></li>)}</ul> : <L id="tc.none" />) : <GradeState grades={grades} retry={() => setAttempt(a => a + 1)} />}</Row>
-        <Row label="tc.grade" tour="course-grade">{grades.state === 'ready' ? (grades.selected.length ? <ul className="d-list">{grades.selected.map(s => <li key={s.id}><bdi dir="auto">{s.label}</bdi></li>)}</ul> : <L id="tc.none" />) : grades.state === 'loading' ? <span className="d-meta">…</span> : null}</Row>
-        {course.description && !editsText(course) && <Row label="tc.description" wide><p data-course-description className="d-pre d-wrap"><bdi dir="auto">{course.description}</bdi></p></Row>}
-      </dl>
-    </section>
-    <CourseSettings course={course} />
-    <Status course={course} />
     <SegmentedControl label={t('rp.course.switch')} value={view} onChange={setView} data-tour="course-results-switch" data-course-switch options={[{ value: 'content', label: t('rp.course.content'), 'data-view': 'content' }, { value: 'results', label: t('rp.course.results'), 'data-view': 'results' }]} />
-    {view === 'content' ? <CourseContent courseId={course.id} /> : <CourseResults courseId={course.id} />}
+    <div className="d-home-grid">
+      <div className="d-home-col">
+        {view === 'content' ? <CourseContent courseId={course.id} /> : <CourseResults courseId={course.id} />}
+      </div>
+      <div className="d-home-col">
+        <section aria-labelledby="tc-d" data-section="details" className="d-stack-sm">
+          <h2 id="tc-d" className="d-section"><L id="tc.details" /></h2>
+          <div className="d-details-card">
+            <dl className="d-details-dl">
+              <Row label="tc.system" tour="course-system">{grades.state === 'ready' ? (grades.selected.length ? <ul className="d-list-plain">{unique(grades.selected.map(s => s.programLabel)).map(p => <li key={p}><bdi dir="auto">{p}</bdi></li>)}</ul> : <L id="tc.none" />) : <GradeState grades={grades} retry={() => setAttempt(a => a + 1)} />}</Row>
+              <Row label="tc.grade" tour="course-grade">{grades.state === 'ready' ? (grades.selected.length ? <ul className="d-list-plain">{grades.selected.map(s => <li key={s.id}><bdi dir="auto">{s.label}</bdi></li>)}</ul> : <L id="tc.none" />) : grades.state === 'loading' ? <span className="d-meta">…</span> : null}</Row>
+              {course.description && !editsText(course) && <Row label="tc.description" wide><p data-course-description className="d-pre d-wrap"><bdi dir="auto">{course.description}</bdi></p></Row>}
+            </dl>
+          </div>
+        </section>
+        <Status course={course} />
+        <CourseSettings course={course} />
+      </div>
+    </div>
   </div>;
 }
 
 const unique = (items: string[]) => Array.from(new Set(items));
 
 function Row({ label, tour, wide, children }: { label: MessageKey; tour?: string; wide?: boolean; children: React.ReactNode }) {
-  return <div data-tour={tour} className={wide ? 'd-dl-wide' : undefined}><dt><L id={label} /></dt><dd className="d-wrap">{children}</dd></div>;
+  return <div data-tour={tour} className={wide ? 'd-details-row d-details-row--wide' : 'd-details-row'}><dt><L id={label} /></dt><dd className="d-wrap">{children}</dd></div>;
 }
 
 /** A failed read of the grade is said plainly, with its own retry; it never reads as "no grade". */
@@ -121,9 +129,9 @@ function CourseSettings({ course }: { course: CoursePageData }) {
   const [error, setError] = useState<CourseFailureKind | null>(null);
   useEffect(() => { typed.delete(course.id); }, [course.id]);
   if (!course.canEdit) return null;
-  if (course.status === 'archived') return <section aria-labelledby="tc-set" data-section="settings" data-tour="course-settings" className="d-card d-card--pad d-stack">
+  if (course.status === 'archived') return <section aria-labelledby="tc-set" data-section="settings" data-tour="course-settings" className="d-stack-sm">
     <h2 id="tc-set" className="d-section"><L id="tc.settings" /></h2>
-    <p data-settings-archived className="d-body"><L id="tc.settings.archived" /></p>
+    <div className="d-course-rail-card"><p data-settings-archived className="d-body"><L id="tc.settings.archived" /></p></div>
   </section>;
   const changes = courseTextChanges(course, title, description);
   const dirty = Object.keys(changes).length > 0;
@@ -143,9 +151,9 @@ function CourseSettings({ course }: { course: CoursePageData }) {
   }
   const reload = () => { typed.set(course.id, { title, description }); setReloading(true); router.refresh(); };
 
-  return <section aria-labelledby="tc-set" data-section="settings" data-tour="course-settings" className="d-card d-card--pad d-stack">
+  return <section aria-labelledby="tc-set" data-section="settings" data-tour="course-settings" className="d-stack-sm">
     <h2 id="tc-set" className="d-section"><L id="tc.settings" /></h2>
-    <form data-course-settings className="d-stack-form d-stretch" noValidate onSubmit={e => void save(e)}>
+    <form data-course-settings className="d-course-rail-card d-stack-form d-stretch" noValidate onSubmit={e => void save(e)}>
       <Field label={<L id="tc.settings.name" />} data-course-name dir="auto" value={title} maxLength={COURSE_TITLE_MAX + 20} autoComplete="off"
         error={problem === 'empty_name' || problem === 'name_long' ? <L id={problemText[problem]} values={{ max: COURSE_TITLE_MAX }} /> : undefined}
         onChange={e => { setTitle(e.target.value); setProblem(null); setError(null); }} />
@@ -214,8 +222,9 @@ function Status({ course }: { course: CoursePageData }) {
   const reload = () => { setReloading(true); router.refresh(); };
   const ask = (what: Change) => { setError(null); setAsking(what); };
 
-  return <section aria-labelledby="tc-s" data-section="status" data-tour="course-status" className="d-card d-card--pad d-stack">
+  return <section aria-labelledby="tc-s" data-section="status" data-tour="course-status" className="d-stack-sm">
     <h2 id="tc-s" className="d-section"><L id="tc.status" /></h2>
+    <div className="d-course-rail-card d-stack-sm">
     <p data-status-note className="d-body"><L id={course.status === 'published' ? 'tc.status.published' : course.status === 'draft' ? 'tc.status.draft' : 'tc.status.archived'} /></p>
     {offered.length > 0 && !asking && <div className="d-actions">
       {offered.map(what => <Button key={what} type="button" variant={what === 'published' ? 'primary' : 'secondary'}
@@ -231,5 +240,6 @@ function Status({ course }: { course: CoursePageData }) {
       </div>
     </div>}
     {error && <Failure error={error} reload={reload} reloading={reloading} denied={archived ? 'tc.cannot_restore' : asking === 'archived' || asking === 'published' || asking === 'draft' ? 'tc.cannot_status' : undefined} />}
+    </div>
   </section>;
 }

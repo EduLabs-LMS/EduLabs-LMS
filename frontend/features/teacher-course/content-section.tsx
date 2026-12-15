@@ -324,7 +324,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
         {chapter.lessons.length > 0 && <ol className="d-content-list">{chapter.lessons.map((lesson, i) => lessonRow(chapter, lesson, i))}</ol>}
         {canEdit && (adding
           ? nameForm(chapter.id, t('tc.content.new_lesson', { n: chapter.number }), t('tc.content.add'), 200, () => closeForm({ id: `add-lesson-${chapter.id}`, part: 'button' }))
-          : <Button variant="tertiary" data-add-lesson={chapter.id} data-focus-id={`add-lesson-${chapter.id}`} data-focus-part="button" onClick={() => openForm({ type: 'add_lesson', chapterId: chapter.id })}><Icon name="plus" size={16} />{t(chapter.lessons.length ? 'tc.content.add_lesson' : 'tc.content.add_first')}</Button>)}
+          : <div className="d-content-add-row"><Button variant="tertiary" data-add-lesson={chapter.id} data-focus-id={`add-lesson-${chapter.id}`} data-focus-part="button" onClick={() => openForm({ type: 'add_lesson', chapterId: chapter.id })}><Icon name="plus" size={16} />{t(chapter.lessons.length ? 'tc.content.add_lesson' : 'tc.content.add_first')}</Button></div>)}
       </div>}
     </li>;
   };
@@ -334,13 +334,13 @@ export function CourseContent({ courseId }: { courseId: string }) {
   </span>;
 
   return <div ref={root} className="d-stack-lg">
-    <section aria-labelledby="tc-c" data-section="content" data-tour="course-lessons" className="d-card d-card--pad d-stack-sm">
+    <section aria-labelledby="tc-c" data-section="content" data-tour="course-lessons" className="d-stack">
       <div className="d-content-head">
         <div className="d-stack-xs">
           <h2 id="tc-c" className="d-section"><L id="tc.content.title" /></h2>
           {tree.length > 0 && summary}
         </div>
-        {canEdit && form?.type !== 'add_chapter' && <Button variant="primary" data-add-chapter data-tour="content-add-chapter" data-focus-id={ADD_CHAPTER} data-focus-part="button" onClick={() => openForm({ type: 'add_chapter' })}><Icon name="plus" size={18} /><L id="tc.content.add_chapter" /></Button>}
+        {canEdit && form?.type !== 'add_chapter' && <Button variant="secondary" data-add-chapter data-tour="content-add-chapter" data-focus-id={ADD_CHAPTER} data-focus-part="button" onClick={() => openForm({ type: 'add_chapter' })}><Icon name="plus" size={18} /><L id="tc.content.add_chapter" /></Button>}
       </div>
 
       {!structure && !readFailure && <div role="status" data-state="loading" className="d-stack-sm"><DesignSkeleton className="h-11 w-full" /><DesignSkeleton className="h-11 w-full" /><span className="sr-only"><L id="th.state.loading" /></span></div>}

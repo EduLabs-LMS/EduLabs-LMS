@@ -1981,6 +1981,133 @@ html[data-design="new"] .d-seg--marks [data-mark-button="absent"][aria-pressed="
   html[data-design="new"] .d-attendance-actions > .d-btn { min-width: 0; }
 }
 
+/* ---- Wave 5: Courses illustrated cards, Course page boxless chapters + right rail, Lesson editor (1-to-1 with reference/{courses,course,lesson}/*.png) ---- */
+.d-courses-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.d-course-item { min-width: 0; }
+html[data-design="new"] .d-courses-grid .d-course-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 12px 12px 18px;
+  background: var(--d-raised);
+  border: 1px solid var(--d-line);
+  border-radius: 20px;
+  text-decoration: none;
+  color: var(--d-ink);
+  min-height: 0;
+  height: 100%;
+  box-shadow: none;
+}
+html[data-design="new"] .d-courses-grid .d-course-card:hover {
+  border-color: var(--d-line-2);
+  background: color-mix(in srgb, var(--d-raised) 96%, var(--d-ink));
+}
+.d-course-cover {
+  --cv-bg: var(--d-hero-bg);
+  --cv-ink: var(--d-deep);
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 140px;
+  border-radius: 14px;
+  background: var(--cv-bg);
+  color: var(--cv-ink);
+  overflow: hidden;
+  flex: none;
+}
+.d-course-cover[data-cover-tone="cyan"] {
+  --cv-bg: var(--d-terc);
+  --cv-ink: var(--d-pill-info);
+}
+.d-course-cover[data-cover-tone="amber"] {
+  --cv-bg: var(--d-pill-warning-bg);
+  --cv-ink: var(--d-pill-warning);
+}
+.d-course-art { width: 78%; height: 78%; display: block; }
+.d-course-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-inline: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.d-course-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.d-course-chev { display: none; }
+@media (max-width: 1023px) {
+  .d-courses-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .d-courses-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  html[data-design="new"] .d-courses-grid .d-course-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 4px;
+  }
+  .d-course-item:first-child .d-course-card { border-start-start-radius: 20px; border-start-end-radius: 20px; }
+  .d-course-item:last-child .d-course-card { border-end-start-radius: 20px; border-end-end-radius: 20px; }
+  .d-course-cover { width: 64px; height: 64px; border-radius: 14px; }
+  .d-course-body { padding-inline: 0; }
+  .d-course-top { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .d-course-chev { display: inline-flex; flex: none; margin-inline-start: auto; }
+}
+
+/* Course page right rail cards & boxless M3E chapters/lessons */
+.d-list-plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.d-course-rail-card {
+  background: var(--d-raised);
+  border-radius: 20px;
+  padding: 18px 20px;
+  width: 100%;
+}
+.d-details-row--wide { grid-template-columns: minmax(0, 1fr) !important; }
+.d-home-col .d-details-row { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
+html[data-design="new"] .d-content-list { gap: 18px; }
+html[data-design="new"] .d-content-chapter { border-top: 0; padding-top: 0; display: flex; flex-direction: column; gap: 8px; }
+html[data-design="new"] .d-content-lessons { border-inline-start: 0; margin-inline-start: 0; padding-inline-start: 0; padding-bottom: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+html[data-design="new"] .d-content-lessons > .d-content-list { gap: 2px; }
+html[data-design="new"] .d-content-lesson { border-top: 0; background: var(--d-raised); border-radius: 4px; padding: 4px 12px; }
+html[data-design="new"] .d-content-lesson:first-child { border-start-start-radius: 20px; border-start-end-radius: 20px; }
+html[data-design="new"] .d-content-lessons:not(:has(.d-content-add-row)) .d-content-lesson:last-child { border-end-start-radius: 20px; border-end-end-radius: 20px; }
+html[data-design="new"] .d-content-add-row { width: 100%; background: var(--d-raised); border-radius: 4px 4px 20px 20px; padding: 4px 10px; }
+html[data-design="new"] .d-content-lessons:not(:has(.d-content-lesson)) .d-content-add-row { border-radius: 20px; }
+
+/* Lesson editor boxless flat layout + grouped white parts */
+.d-lesson-col { width: 100%; max-width: 760px; }
+.d-lesson-col .d-details-card { max-width: none; }
+.d-parts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.d-part-item {
+  background: var(--d-raised);
+  border-radius: 4px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.d-part-item:first-child { border-start-start-radius: 20px; border-start-end-radius: 20px; }
+.d-part-item:last-child { border-end-start-radius: 20px; border-end-end-radius: 20px; }
+.d-part-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+
 /* ---------------------------------------------------------------- The Helper (TEACHER_UI_SPEC.md, "Helper animation": soft, never harsh)
    The dim fades in (250 ms) in a soft dark green, never black; the spotlight glides between targets (350 ms, ease-out) with a rounded cut-out
    and a thin green outline; the box rises 8 px while it fades in (200 ms); on a step change only the text cross-fades. Transform and opacity
