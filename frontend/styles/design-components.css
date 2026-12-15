@@ -434,6 +434,7 @@ html[data-design="new"]:has([data-glass="on"]) .d-dialog-overlay {
   backdrop-filter: blur(6px);
 }
 html[data-design="new"]:has([data-glass="on"]) .d-menu,
+html[data-design="new"]:has([data-glass="on"]) .d-menu-trigger[data-state="open"],
 html[data-design="new"]:has([data-glass="on"]) .d-dialog,
 html[data-design="new"]:has([data-glass="on"]) .d-select-list,
 html[data-design="new"]:has([data-glass="on"]) .d-picker-pop,
@@ -470,6 +471,7 @@ html[data-design="new"] .d-shell[data-glass="on"] .d-pdock {
   html[data-design="new"] .d-shell[data-glass="on"] .d-hneck,
   html[data-design="new"] .d-shell[data-glass="on"] .d-hcap,
   html[data-design="new"]:has([data-glass="on"]) .d-menu,
+  html[data-design="new"]:has([data-glass="on"]) .d-menu-trigger[data-state="open"],
   html[data-design="new"]:has([data-glass="on"]) .d-dialog,
   html[data-design="new"]:has([data-glass="on"]) .d-select-list,
   html[data-design="new"]:has([data-glass="on"]) .d-picker-pop,
@@ -485,6 +487,7 @@ html[data-design="new"] .d-shell[data-glass="on"] .d-pdock {
   html[data-design="new"] .d-shell[data-glass="on"] .d-hneck,
   html[data-design="new"] .d-shell[data-glass="on"] .d-hcap,
   html[data-design="new"]:has([data-glass="on"]) .d-menu,
+  html[data-design="new"]:has([data-glass="on"]) .d-menu-trigger[data-state="open"],
   html[data-design="new"]:has([data-glass="on"]) .d-dialog,
   html[data-design="new"]:has([data-glass="on"]) .d-select-list,
   html[data-design="new"]:has([data-glass="on"]) .d-picker-pop,
@@ -1840,7 +1843,8 @@ html[data-design="new"] .d-picker-pop[data-side="top"] {
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-design="new"] .d-select,
-  html[data-design="new"] .d-picker-trigger {
+  html[data-design="new"] .d-picker-trigger,
+  html[data-design="new"] .d-menu-trigger {
     transition: background-color 140ms var(--d-ease-fx), border-color 140ms var(--d-ease-fx), border-radius 150ms cubic-bezier(0.2, 0, 0, 1);
   }
   html[data-design="new"] .d-select-chevron {
@@ -1869,20 +1873,20 @@ html[data-design="new"] .d-picker-pop[data-side="top"] {
     pointer-events: none;
   }
   @keyframes d-ext-down {
-    from { opacity: 0.72; clip-path: inset(0 0 100% 0 round 0 0 20px 20px); transform: translateY(-6px); }
-    to { opacity: 1; clip-path: inset(0 0 0 0 round 0 0 20px 20px); transform: translateY(0); }
+    from { opacity: 0.72; clip-path: inset(0 -24px 100% -24px); transform: translateY(-6px); }
+    to { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
   }
   @keyframes d-ext-down-close {
-    from { opacity: 1; clip-path: inset(0 0 0 0 round 0 0 20px 20px); transform: translateY(0); }
-    to { opacity: 0; clip-path: inset(0 0 100% 0 round 0 0 20px 20px); transform: translateY(-4px); }
+    from { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
+    to { opacity: 0; clip-path: inset(0 -24px 100% -24px); transform: translateY(-4px); }
   }
   @keyframes d-ext-up {
-    from { opacity: 0.72; clip-path: inset(100% 0 0 0 round 20px 20px 0 0); transform: translateY(6px); }
-    to { opacity: 1; clip-path: inset(0 0 0 0 round 20px 20px 0 0); transform: translateY(0); }
+    from { opacity: 0.72; clip-path: inset(100% -24px 0 -24px); transform: translateY(6px); }
+    to { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
   }
   @keyframes d-ext-up-close {
-    from { opacity: 1; clip-path: inset(0 0 0 0 round 20px 20px 0 0); transform: translateY(0); }
-    to { opacity: 0; clip-path: inset(100% 0 0 0 round 20px 20px 0 0); transform: translateY(4px); }
+    from { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
+    to { opacity: 0; clip-path: inset(100% -24px 0 -24px); transform: translateY(4px); }
   }
 
   /* Desktop framed profile dock: smooth, unclipped CSS grid-row expansion & collapse straight upward */
@@ -2440,6 +2444,95 @@ html[data-design="new"] .d-correct-rail .d-correct-student[aria-current="true"] 
     .d-fscroll-thumb {
       transition: width 140ms var(--d-spr-fast), inset-inline-end 140ms var(--d-spr-fast), background-color 140ms var(--d-ease-fx);
     }
+  }
+}
+
+html[data-design="new"] .d-menu-trigger[data-state="open"] {
+  background: var(--d-raised);
+  color: var(--d-ink);
+  border: 1px solid var(--d-line-2);
+  border-bottom-color: transparent;
+  border-start-start-radius: 16px;
+  border-start-end-radius: 16px;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: none;
+  position: relative;
+  z-index: 111;
+}
+html[data-design="new"] .d-menu-trigger[data-state="open"][data-menu-side="top"] {
+  border-top-color: transparent;
+  border-bottom-color: var(--d-line-2);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-end-start-radius: 16px;
+  border-end-end-radius: 16px;
+}
+html[data-design="new"] .d-menu {
+  z-index: 110;
+  border: 1px solid var(--d-line-2);
+  border-start-start-radius: 20px;
+  border-start-end-radius: 0;
+  border-end-start-radius: 20px;
+  border-end-end-radius: 20px;
+  padding: 6px;
+  transform-origin: top center;
+}
+html[data-design="new"] .d-menu[data-side="top"] {
+  border-start-start-radius: 20px;
+  border-start-end-radius: 20px;
+  border-end-start-radius: 20px;
+  border-end-end-radius: 0;
+  transform-origin: bottom center;
+}
+.d-notif-cols {
+  display: grid;
+  grid-template-columns: repeat(2, 76px);
+  justify-content: end;
+  gap: 12px;
+  padding-inline: 16px 20px;
+}
+.d-notif-cols > span {
+  text-align: center;
+  white-space: nowrap;
+}
+.d-notif-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, 76px);
+  align-items: center;
+  justify-items: center;
+  gap: 12px;
+  flex: none;
+}
+.d-notif-toggles .d-control-block { gap: 0; }
+.d-notif-toggles .d-switch { gap: 0; min-width: 52px; justify-content: center; }
+.d-notif-browser {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: var(--d-raised);
+}
+@media (max-width: 767px) {
+  .d-notif-pref-row.d-row--action {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-inline: 16px;
+  }
+  .d-notif-cols {
+    grid-template-columns: repeat(2, 62px);
+    gap: 8px;
+    padding-inline: 16px;
+  }
+  .d-notif-toggles {
+    grid-template-columns: repeat(2, 62px);
+    gap: 8px;
   }
 }
 
