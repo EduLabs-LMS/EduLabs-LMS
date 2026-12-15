@@ -88,8 +88,8 @@ test('migration: report_group and report_groups are the 20261128130000 bodies by
   assert.doesNotMatch(code, /grant [^;]*report_moved_out/, 'no client may call it');
 });
 
-test('seed version 11 in the service constant and DEMO_DATA.md; the suite runs before live-class', () => {
-  assert.match(read('shared/contracts/platform-demo.ts'), /latestDemoSeedVersion = 11;/);
+test('the service constant is the latest seed version and DEMO_DATA.md has the version 11 row; the suite runs before live-class', () => {
+  assert.match(read('shared/contracts/platform-demo.ts'), /latestDemoSeedVersion = 12;/);
   assert.match(read('docs/ai/DEMO_DATA.md'), /^\| Moving a student between Groups \| `student_move` \| 11 \| /m);
   const suites = JSON.parse(/const SUITES = (\[[^\]]*\]);/.exec(read('scripts/exam-sql-local.cjs'))[1].replace(/'/g, '"'));
   assert.ok(suites.includes('group-move')); assert.equal(suites.at(-1), 'live-class');

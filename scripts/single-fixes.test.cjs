@@ -23,7 +23,7 @@ test('migration: one transaction, LF, no cascade, no grant to anon, lock_timeout
 });
 test('registrations: the suite, the race, the migration registry and .gitattributes', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'support-push-email','single-fixes','live-class'\];/); assert.match(runner, /'support-proof','single-fixes-proof'\];/);
+  assert.match(runner, /'support-push-email','single-fixes','demo-polish','live-class'\];/); assert.match(runner, /'support-proof','single-fixes-proof'\];/);
   assert.ok(fs.existsSync('supabase/tests/single-fixes.sql') && fs.existsSync('scripts/single-fixes-proof.cjs'));
   assert.equal(read('scripts/migrations.sha256').split('\n').filter(l => l.endsWith('  20261224120000_single_fixes.sql')).length, 1, 'exactly one registry line');
   assert.match(read('.gitattributes'), /^supabase\/migrations\/20261224120000_single_fixes\.sql -text$/m);

@@ -132,12 +132,23 @@ function service(rpc) {
 }
 test('service: each operation calls exactly one platform function with only the space id (and the on/off flag); no actor, user or role is sent', async () => {
  const { calls, svc } = service(async name => ({ data: name === 'platform_demo_status' ? { demo: true, filled: true, seedVersion: 2, filledAt: '2030-01-01T00:00:00Z', latestSeedVersion: 2 } : name === 'platform_set_demo_space' ? { demo: true } : name === 'platform_demo_fill' ? { seedVersion: 2, courses: 2, lessons: 5, groups: 2, sessions: 9, students: 28 } : { removedRows: 108 }, error: null }));
- assert.deepEqual(plain(await svc.status(uuid(1))), { demo: true, filled: true, seedVersion: 2, filledAt: '2030-01-01T00:00:00Z', latestSeedVersion: 2 });
+ assert.deepEqual(plain(await svc.status(uuid(1))), { demo: true, filled: true, seedVersion: 2, filledAt: '2030-01-01T00:00:00Z', filledDaysAgo: null, latestSeedVersion: 2 });
  assert.deepEqual(plain(await svc.setDemo(uuid(1), true)), { organizationId: uuid(1), demo: true });
  assert.deepEqual(plain(await svc.fill(uuid(1))), { seedVersion: 2, courses: 2, lessons: 5, groups: 2, sessions: 9, students: 28 });
  assert.deepEqual(plain(await svc.clear(uuid(1))), { removedRows: 108 });
  assert.deepEqual(calls.map(c => c[0]), ['platform_demo_status', 'platform_set_demo_space', 'platform_demo_fill', 'platform_demo_clear']);
  assert.deepEqual(calls.map(c => Object.keys(c[1]).sort().join()), ['p_org', 'p_on,p_org', 'p_org', 'p_org']);
+});
+test('service: Refresh is one database call with only the space id; the answer is the Fill counts plus the rows removed; a malformed answer is unavailable', async () => {
+ const { calls, svc } = service(async () => ({ data: { seedVersion: 12, courses: 2, lessons: 6, groups: 2, sessions: 10, students: 28, removedRows: 1500 }, error: null }));
+ assert.deepEqual(plain(await svc.refresh(uuid(1))), { seedVersion: 12, courses: 2, lessons: 6, groups: 2, sessions: 10, students: 28, removedRows: 1500 });
+ assert.deepEqual(plain(calls), [['platform_demo_refresh', { p_org: uuid(1) }]]);
+ for (const data of [null, {}, { seedVersion: 12, courses: 2, lessons: 6, groups: 2, sessions: 10, students: 28 }, { seedVersion: 12, courses: 2, lessons: 6, groups: 2, sessions: 10, students: 28, removedRows: -1 }]) {
+  const { svc: bad } = service(async () => ({ data, error: null }));
+  await assert.rejects(bad.refresh(uuid(1)), e => e.status === 503 && e.reason === 'unavailable');
+ }
+ const { svc: refused } = service(async () => ({ data: null, error: { code: 'PT409', message: 'This demo space holds content that Clear does not remove: enrolled students. Remove it first.' } }));
+ await assert.rejects(refused.refresh(uuid(1)), e => e.status === 409 && e.reason === 'has_students');
 });
 test('service: database refusals map to a closed vocabulary; unknown text and unknown codes never leak', () => {
  const { mod } = service(async () => ({}));
@@ -188,14 +199,15 @@ function http({ status = 'ok', origin = true, svc = {} } = {}) {
   status: async id => { calls.push(['status', id]); return { demo: false, filled: false, seedVersion: null, filledAt: null, latestSeedVersion: 2 }; },
   setDemo: async (id, on) => { calls.push(['setDemo', id, on]); return { organizationId: id, demo: on }; },
   fill: async id => { calls.push(['fill', id]); return { seedVersion: 2, courses: 2, lessons: 5, groups: 2, sessions: 9, students: 28 }; },
-  clear: async id => { calls.push(['clear', id]); return { removedRows: 108 }; }, ...svc,
+  clear: async id => { calls.push(['clear', id]); return { removedRows: 108 }; },
+  refresh: async id => { calls.push(['refresh', id]); return { seedVersion: 12, courses: 2, lessons: 6, groups: 2, sessions: 10, students: 28, removedRows: 108 }; }, ...svc,
  };
  const mod = load('server/http/platform-admin-demo.ts', { 'server-only': {}, 'next/server': { NextRequest: class {} }, '@/shared/contracts/platform-demo': contract, '@/server/http/platform-admin-portals': portals, '@/server/services/platform-demo': { platformDemoService: () => service } });
  return { mod, calls };
 }
 test('HTTP: anonymous, unavailable and non-administrators never reach any demo operation', async () => {
  for (const [status, expected] of [['anonymous', 401], ['forbidden', 403], ['unavailable', 404]]) {
-  for (const body of [undefined, { action: 'mark' }, { action: 'unmark' }, { action: 'fill' }, { action: 'clear' }]) {
+  for (const body of [undefined, { action: 'mark' }, { action: 'unmark' }, { action: 'fill' }, { action: 'clear' }, { action: 'refresh' }]) {
    const h = http({ status }); const r = await h.mod.platformDemoHTTP(req(body === undefined ? 'GET' : 'POST', body), uuid(1));
    assert.equal(r.status, expected, status + JSON.stringify(body)); assert.deepEqual(h.calls.map(c => c[0]), ['access']);
   }
@@ -208,7 +220,7 @@ test('HTTP: writes need an exact origin first, JSON, a bounded size and a strict
  assert.equal((await http().mod.platformDemoHTTP(req('POST', '{'), uuid(1))).status, 400);
  for (const bad of [{ action: 'fill', organizationId: uuid(2) }, { action: 'fill', userId: uuid(3) }, { action: 'mark', role: 'owner' }, { action: 'clear', email: 'x@example.test' }, { action: 'delete' }, { action: ['fill'] }, {}, []]) {
   const h = http(); const r = await h.mod.platformDemoHTTP(req('POST', bad), uuid(1)); assert.equal(r.status, 400, JSON.stringify(bad));
-  assert.equal(h.calls.some(c => ['setDemo', 'fill', 'clear'].includes(c[0])), false, 'nothing ran for ' + JSON.stringify(bad));
+  assert.equal(h.calls.some(c => ['setDemo', 'fill', 'clear', 'refresh'].includes(c[0])), false, 'nothing ran for ' + JSON.stringify(bad));
  }
  assert.equal((await http().mod.platformDemoHTTP(req('POST', { action: 'fill' }, { url: 'https://admin.example/x?org=1' }), uuid(1))).status, 400);
  assert.equal((await http().mod.platformDemoHTTP(req('GET', undefined, { url: 'https://admin.example/x?org=1' }), uuid(1))).status, 400);

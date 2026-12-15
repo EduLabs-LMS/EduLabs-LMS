@@ -1962,6 +1962,7 @@ export type Database = {
       platform_set_demo_space: { Args: { p_org: string; p_on: boolean }; Returns: Json }
       platform_demo_fill: { Args: { p_org: string }; Returns: Json }
       platform_demo_clear: { Args: { p_org: string }; Returns: Json }
+      platform_demo_refresh: { Args: { p_org: string }; Returns: Json }
       platform_demo_status: { Args: { p_org: string }; Returns: Json }
       space_is_demo: { Args: { p_org: string }; Returns: boolean }
       walkthrough_set: { Args: { p_walkthrough: string; p_outcome: string | null }; Returns: Json }

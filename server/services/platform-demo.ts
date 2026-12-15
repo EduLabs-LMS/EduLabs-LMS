@@ -1,7 +1,7 @@
 import 'server-only';
 import type { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { provisioningFailure } from '@/server/services/platform-provisioning';
-import { latestDemoSeedVersion, type DemoClearResult, type DemoFillResult, type DemoMarkResult, type DemoStatus } from '@/shared/contracts/platform-demo';
+import { latestDemoSeedVersion, type DemoClearResult, type DemoFillResult, type DemoMarkResult, type DemoRefreshResult, type DemoStatus } from '@/shared/contracts/platform-demo';
 
 type Client = Awaited<ReturnType<typeof getSupabaseServerClient>>;
 type DbError = { code?: string; message?: string };
@@ -35,7 +35,7 @@ export function platformDemoService(client: Client) {
    if (error) throw demoError(error);
    const row = data as Record<string, unknown> | null;
    if (!row || typeof row.demo !== 'boolean' || typeof row.filled !== 'boolean') throw unavailable();
-   return { demo: row.demo, filled: row.filled, seedVersion: count(row.seedVersion), filledAt: typeof row.filledAt === 'string' ? row.filledAt : null, latestSeedVersion: count(row.latestSeedVersion) ?? latestDemoSeedVersion };
+   return { demo: row.demo, filled: row.filled, seedVersion: count(row.seedVersion), filledAt: typeof row.filledAt === 'string' ? row.filledAt : null, filledDaysAgo: count(row.filledDaysAgo), latestSeedVersion: count(row.latestSeedVersion) ?? latestDemoSeedVersion };
   },
   /** Marks (on) or unmarks (off). Unmarking is refused by the database while demo data is still present. */
   async setDemo(organizationId: string, on: boolean): Promise<DemoMarkResult> {
@@ -52,6 +52,15 @@ export function platformDemoService(client: Client) {
    const [seedVersion, courses, lessons, groups, sessions, students] = ['seedVersion', 'courses', 'lessons', 'groups', 'sessions', 'students'].map((k) => count(row?.[k]));
    if (seedVersion === null || courses === null || lessons === null || groups === null || sessions === null || students === null) throw unavailable();
    return { seedVersion, courses, lessons, groups, sessions, students };
+  },
+  /** Clear and Fill in one database transaction: a refusal of either half leaves the demo as it was. */
+  async refresh(organizationId: string): Promise<DemoRefreshResult> {
+   const { data, error } = await client.rpc('platform_demo_refresh', { p_org: organizationId });
+   if (error) throw demoError(error);
+   const row = data as Record<string, unknown> | null;
+   const [seedVersion, courses, lessons, groups, sessions, students, removedRows] = ['seedVersion', 'courses', 'lessons', 'groups', 'sessions', 'students', 'removedRows'].map((k) => count(row?.[k]));
+   if (seedVersion === null || courses === null || lessons === null || groups === null || sessions === null || students === null || removedRows === null) throw unavailable();
+   return { seedVersion, courses, lessons, groups, sessions, students, removedRows };
   },
   async clear(organizationId: string): Promise<DemoClearResult> {
    const { data, error } = await client.rpc('platform_demo_clear', { p_org: organizationId });

@@ -59,7 +59,7 @@ test('migration: new tables and functions are closed to every client role; push 
 
 test('the SQL runner registers the suite and the two races; no earlier migration changes', () => {
   const runner = read('scripts/exam-sql-local.cjs');
-  assert.match(runner, /'lock-set-content','time-limits-fanout',(?:'enrollment-reports',)?(?:'worker-retention',)?(?:'support-push-email',)?(?:'single-fixes',)?'live-class'/);
+  assert.match(runner, /'lock-set-content','time-limits-fanout',(?:'enrollment-reports',)?(?:'worker-retention',)?(?:'support-push-email',)?(?:'single-fixes',)?(?:'demo-polish',)?'live-class'/);
   assert.match(runner, /'time-limits-concurrency','fanout-proof'(?:,'enrollment-reports-concurrency')?(?:,'notification-bell-proof')?(?:,'worker-retention-concurrency')?(?:,'support-proof')?(?:,'single-fixes-proof')?\]/);
   for (const f of ['supabase/tests/time-limits-fanout.sql', 'scripts/time-limits-concurrency.cjs', 'scripts/fanout-proof.cjs']) assert.ok(fs.existsSync(f), f);
   const pinned = new Map(read('scripts/migrations.sha256').split('\n').filter(l => /^[0-9a-f]{64}  /.test(l)).map(l => l.split(/\s+/).reverse()));

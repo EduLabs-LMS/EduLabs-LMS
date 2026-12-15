@@ -82,7 +82,7 @@ test('migration: platform_demo_status is the 20261119120000 body byte for byte w
 });
 
 test('migration: the seed version is 10 in this SQL and the Helper row of DEMO_DATA.md (the service constant is the latest), and the Helper row says why it creates nothing', () => {
-  assert.match(read('shared/contracts/platform-demo.ts'), /latestDemoSeedVersion = 11;/, 'the service constant is the latest version: 11 since the student move (20261214120000)');
+  assert.match(read('shared/contracts/platform-demo.ts'), /latestDemoSeedVersion = 12;/, 'the service constant is the latest version: 11 since the student move (20261214120000)');
   const doc = read('docs/ai/DEMO_DATA.md');
   assert.match(doc, /^\| [^|]+ \| `helper` \| 10 \| Nothing is created\./m);
   assert.match(doc, /never recorded in `private\.demo_seed_rows`/);

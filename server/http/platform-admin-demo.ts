@@ -5,7 +5,7 @@ import { adminAccess, failure, readJson, reply, uuid } from '@/server/http/platf
 import { platformDemoService } from '@/server/services/platform-demo';
 
 /**
- * GET: the demo status of one teaching space. POST: mark, unmark, fill or clear it. The body is only a verb; the space comes from the
+ * GET: the demo status of one teaching space. POST: mark, unmark, fill, clear or refresh it. The body is only a verb; the space comes from the
  * path, and the actor is the verified administrator session. No user, role or recipient can be supplied.
  */
 export async function platformDemoHTTP(request: NextRequest, portalId: string) {
@@ -25,6 +25,7 @@ export async function platformDemoHTTP(request: NextRequest, portalId: string) {
    case 'unmark': return reply(await service.setDemo(portalId, false));
    case 'fill': return reply(await service.fill(portalId));
    case 'clear': return reply(await service.clear(portalId));
+   case 'refresh': return reply(await service.refresh(portalId));
   }
  } catch (error) { return failure(error); }
 }
