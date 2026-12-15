@@ -29,7 +29,7 @@ export function TeacherNotifications({ rows, unread, labels, filter, page, loadi
       ? <div role="status" data-state="loading" className="d-list d-card d-card--pad"><div aria-hidden="true" className="d-stack-sm">{[0, 1, 2].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}</div><span className="sr-only"><L id="th.state.loading" /></span></div>
       : !error && rows?.length === 0
         ? <div data-state="empty" className="d-card d-card--pad"><p className="d-body"><L id={filter === 'all' ? 'notifications.empty' : filter === 'unread' ? 'notifications.emptyUnread' : 'notifications.emptyRead'} /></p></div>
-        : rows && rows.length > 0 && <ul data-notification-list className="d-list d-card">{rows.map(n => <li key={n.id} data-notification={n.id} className="d-row d-row--action">
+        : rows && rows.length > 0 && <ul data-notification-list className="d-list">{rows.map(n => <li key={n.id} data-notification={n.id} className="d-row d-row--action">
           <span aria-hidden className={n.read_at ? 'd-note-dot' : 'd-note-dot d-note-dot--unread'} />
           <span className="d-row-body"><span className="d-label"><L text={labels[n.event_type]} /></span><time className="d-meta" dateTime={n.created_at}>{new Date(n.created_at).toLocaleString(language)}</time>
             {!n.link && n.event_type !== 'account_approved' && <span className="d-meta"><L id="notifications.resource_currently_unavailable" /></span>}</span>
@@ -43,7 +43,7 @@ export function TeacherNotifications({ rows, unread, labels, filter, page, loadi
       <span className="d-meta"><L id="notifications.page" />{' '}{page + 1}</span>
       <Button type="button" disabled={loading || !rows || rows.length < 25} onClick={() => onPage(page + 1)}><L id="notifications.next" /></Button>
     </div>
-    <section aria-labelledby="tn-prefs" className="d-card d-card--pad d-stack">
+    <section aria-labelledby="tn-prefs" className="d-stack d-stretch">
       <h2 id="tn-prefs" className="d-section"><L id="notifications.preferences" /></h2>
       <p className="d-meta"><L id="notifications.push_permission_is_requested_only" /></p>
       <Switch data-browser-push checked={pushOn === true} disabled={busy || pushOn === null || !pushSupported || (pushOn !== true && !publicKey)} reasonId="browser-push-status" onChange={onPush} label={<L id="notifications.browser_push" />} />
