@@ -171,11 +171,11 @@ createRoot(document.getElementById('root')).render(
   assert.equal(await page.locator('[data-teacher-nav] a[data-nav="classwork"][href="/teacher/homework"]').count(), 1, 'Classwork is a link'); assert.doesNotMatch(await page.locator('[data-teacher-nav] [data-nav="classwork"]').innerText(), /Soon/);
   assert.equal(await page.locator('[data-teacher-nav] a[aria-current="page"]').innerText(), 'Home');
   const me = page.locator('[data-teacher-me]'); assert.equal(await me.locator('[data-profile-name]').innerText(), 'Synthetic Teacher'); assert.equal(await me.locator('[data-profile-space]').innerText(), 'Synthetic space');
-  const footer = page.locator('[data-teacher-footer]');
-  const settings = footer.locator('[data-nav="settings"]'); assert.equal(await settings.getAttribute('href'), '/teacher/settings'); const cb = await settings.boundingBox(); assert.ok(cb.width >= 44 && cb.height >= 44, 'Settings is a 44px target');
+  assert.equal(await page.locator('[data-teacher-sidebar] [data-nav="settings"]').count(), 0, 'no duplicate Settings button above the desktop profile');
   assert.match(await me.locator('[data-nav="notifications"]').innerText(), /3/, 'the unread count on the bell');
   await me.locator('[data-teacher-profile]').click(); const menu = page.locator('[data-profile-menu]'); await menu.waitFor();
   assert.equal(await menu.locator('[data-profile-email]').innerText(), 'synthetic.teacher@example.test'); assert.equal(await menu.locator('[data-teacher-settings-link]').getAttribute('href'), '/teacher/settings'); assert.equal(await menu.locator('[data-teacher-support]').getAttribute('href'), '/support');
+  const sb = await menu.locator('[data-teacher-settings-link]').boundingBox(); assert.ok(sb.width >= 44 && sb.height >= 44, 'Settings inside the growing profile menu is a 44px target');
   await menu.locator('[data-teacher-signout]').click(); await page.waitForFunction(() => window.__signedOut === true); await page.keyboard.press('Escape');
   assert.ok(await overflow(page));
   await page.screenshot({ path: path.join(shots, 'home-en-1440.png'), fullPage: true });

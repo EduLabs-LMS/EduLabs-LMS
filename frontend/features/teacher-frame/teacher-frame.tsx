@@ -1,11 +1,11 @@
 'use client';
 import { TeacherSurface } from '@/frontend/components/design/surface';
-import * as Menu from '@radix-ui/react-dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTheme } from 'next-themes';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { BrandLogo } from '@/frontend/components/brand-logo';
-import { Avatar, Icon, type IconName } from '@/frontend/components/design';
+import { Avatar, Icon, Switch, type IconName } from '@/frontend/components/design';
 import Footer, { FooterCredits } from '@/frontend/components/footer';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { useApplicationAuth, useWebsiteNavigation } from '@/frontend/components/providers/application-auth-provider';
@@ -16,15 +16,18 @@ import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { notePageRender, usePageEntry } from '@/frontend/lib/page-entry';
 import { attendancePathPattern } from '@/shared/teacher-attendance';
 import { teacherHomeHref, teacherNav, teacherSettingsActive } from '@/shared/teacher-home';
-import { useFramePrefs } from './frame-prefs';
+import { setGlassPref, useFramePrefs } from './frame-prefs';
 import { UnreadProvider, useUnread } from './unread';
 
 const SETTINGS = '/teacher/settings';
 const ACCOUNT = '/teacher/settings/account';
+const LANGUAGE_SETTINGS = '/teacher/settings/language';
+const NOTIFICATION_SETTINGS = '/teacher/settings/notifications';
 const HELP = '/support';
 const NOTIFICATIONS = '/notifications';
 const HOLD_MS = 420;
 const MOVE_CANCEL_PX = 10;
+const CLOSE_MS = 220;
 
 /** Signing out while an attendance save is running asks first, like every other way out of that page. */
 function useSignOut() {
@@ -59,53 +62,211 @@ function useReplayWalkthrough() {
   }, [helper, pathname, router]);
 }
 
-/** Teacher photo, name and space in the desktop sidebar; opens the account menu. */
-function ProfileMenu() {
+/**
+ * Desktop profile button + M3 Expressive growing collected pop-up menu:
+ * - Clicking the profile pill smoothly extends a unified pop-up directly upward out of the pill itself.
+ * - Settings lives solely inside this pop-up (no duplicate sidebar Settings button) and smoothly expands
+ *   its collected sub-menu (Language & appearance, Notifications, live Dark mode & See-through toggles) inside the same container.
+ */
+function ProfileMenu({ pathname, glass, onOpenChange }: { pathname: string; glass: boolean; onOpenChange?: (open: boolean) => void }) {
   const { t } = useLanguage();
   const { id, name, space, email, imageUrl } = useTeacherIdentity();
   const signOut = useSignOut();
   const replayWalkthrough = useReplayWalkthrough();
-  return <Menu.Root>
-    <Menu.Trigger data-teacher-profile aria-label={t('th.profile.menu')} className="d-profile">
+  const { resolvedTheme, setTheme } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const settingsActive = teacherSettingsActive(pathname);
+  const isDark = resolvedTheme === 'dark';
+
+  const clearTimer = useCallback(() => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }, []);
+
+  const closeMenu = useCallback((restoreFocus = false) => {
+    if (!open || closing) return;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      clearTimer();
+      setOpen(false);
+      setClosing(false);
+      setSubOpen(false);
+      if (restoreFocus) requestAnimationFrame(() => triggerRef.current?.focus());
+      return;
+    }
+    setClosing(true);
+    clearTimer();
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      setOpen(false);
+      setClosing(false);
+      setSubOpen(false);
+      if (restoreFocus) triggerRef.current?.focus();
+    }, CLOSE_MS);
+  }, [clearTimer, closing, open]);
+
+  const openMenu = useCallback(() => {
+    clearTimer();
+    setClosing(false);
+    setOpen(true);
+  }, [clearTimer]);
+
+  // Close when navigating to another page.
+  useEffect(() => {
+    clearTimer();
+    setOpen(false);
+    setClosing(false);
+    setSubOpen(false);
+  }, [clearTimer, pathname]);
+
+  // Escape closes and returns focus to the profile pill.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMenu(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [closeMenu, open]);
+
+  useEffect(() => () => clearTimer(), [clearTimer]);
+
+  const toggleDark = (next: boolean) => {
+    setTheme(next ? 'dark' : 'light');
+    try { window.localStorage.setItem('edulabs-lms-appearance', next ? 'dark' : 'light'); } catch { /* ignore */ }
+  };
+
+  const shown = open || closing;
+
+  useEffect(() => {
+    onOpenChange?.(shown);
+  }, [onOpenChange, shown]);
+
+  return <div className="d-me-anchor">
+    <button ref={triggerRef} type="button" data-teacher-profile
+      data-active={settingsActive ? 'true' : undefined}
+      aria-label={t('th.profile.menu')}
+      aria-haspopup="menu"
+      aria-expanded={open && !closing}
+      onClick={() => (open && !closing ? closeMenu(true) : openMenu())}
+      className={['d-profile', shown ? 'd-profile--hidden' : ''].filter(Boolean).join(' ')}>
       <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
       <span className="d-profile-text">
         <span className="d-label" data-profile-name><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
         {space && <span className="d-meta" data-profile-space><bdi dir="auto">{space}</bdi></span>}
       </span>
-    </Menu.Trigger>
-    <Menu.Portal><Menu.Content side="top" align="start" sideOffset={8} collisionPadding={12} data-profile-menu className="d-menu">
-      {email && <p className="d-menu-meta" data-profile-email><bdi dir="ltr">{email}</bdi></p>}
-      <Menu.Item asChild className="d-menu-item"><Link href={ACCOUNT} data-teacher-account-link><Icon name="students" size={20} /><L id="ts.account.title" /></Link></Menu.Item>
-      <Menu.Item className="d-menu-item" data-teacher-walkthrough onSelect={() => { void replayWalkthrough(); }}><Icon name="play" size={20} /><L id="th.account_menu.walkthrough" /></Menu.Item>
-      <Menu.Item asChild className="d-menu-item"><Link href={SETTINGS} data-teacher-settings-link><Icon name="settings" size={20} /><L id="th.nav.settings" /></Link></Menu.Item>
-      <Menu.Item asChild className="d-menu-item"><a href={HELP} data-teacher-support><Icon name="help" size={20} /><L id="th.nav.help" /></a></Menu.Item>
-      <Menu.Separator className="d-menu-sep" />
-      <Menu.Item className="d-menu-item d-menu-item--danger" data-teacher-signout onSelect={signOut}><Icon name="logout" size={20} /><L id="navigation.sign_out" /></Menu.Item>
-    </Menu.Content></Menu.Portal>
-  </Menu.Root>;
+    </button>
+
+    {shown && <>
+      <div className="d-desktop-scrim" aria-hidden="true" onClick={() => closeMenu(false)} />
+      <div data-profile-menu data-state={closing ? 'closing' : 'open'} className="d-pgrow" role="menu" aria-label={t('th.account_menu.label')}>
+        <div className="d-pgrow-seg d-pgrow-out">
+          <button type="button" role="menuitem" className="d-pgrow-item d-pgrow-item--danger" style={{ '--pm-i': 5 } as CSSProperties}
+            data-teacher-signout onClick={() => { closeMenu(false); signOut(); }}>
+            <Icon name="logout" size={20} />
+            <span className="d-pgrow-grow"><L id="navigation.sign_out" /></span>
+          </button>
+        </div>
+
+        <div className="d-pgrow-seg d-pgrow-card">
+          {email && <p className="d-pgrow-email" data-profile-email><bdi dir="ltr">{email}</bdi></p>}
+
+          <Link href={ACCOUNT} role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 4 } as CSSProperties}
+            data-teacher-account-link onClick={() => closeMenu(false)}>
+            <Icon name="students" size={20} />
+            <span className="d-pgrow-grow"><L id="ts.account.title" /></span>
+          </Link>
+
+          <div className={['d-pgrow-split', subOpen ? 'd-pgrow-split--open' : ''].filter(Boolean).join(' ')} style={{ '--pm-i': 3 } as CSSProperties}>
+            <Link href={SETTINGS} role="menuitem" className="d-pgrow-item d-pgrow-split-main"
+              data-teacher-settings-link onClick={() => closeMenu(false)}>
+              <Icon name="settings" size={20} />
+              <span className="d-pgrow-grow"><L id="th.nav.settings" /></span>
+            </Link>
+            <button type="button" className="d-pgrow-subbtn" data-settings-sub-toggle
+              aria-expanded={subOpen} aria-label={t('th.account_menu.settings_more')}
+              onClick={() => setSubOpen(v => !v)}>
+              <Icon name="chevron" size={18} className="d-pgrow-chev" />
+            </button>
+          </div>
+
+          <div className="d-psub" data-open={subOpen ? 'true' : 'false'} aria-hidden={!subOpen}>
+            <div className="d-psub-clip">
+              <div className="d-psub-inner" data-settings-submenu>
+                <Link href={LANGUAGE_SETTINGS} tabIndex={subOpen ? 0 : -1} className="d-psub-item" onClick={() => closeMenu(false)}>
+                  <Icon name="settings" size={18} />
+                  <span><L id="ts.language.title" /></span>
+                </Link>
+                <Link href={NOTIFICATION_SETTINGS} tabIndex={subOpen ? 0 : -1} className="d-psub-item" onClick={() => closeMenu(false)}>
+                  <Icon name="bell" size={18} />
+                  <span><L id="ts.notifications.title" /></span>
+                </Link>
+                <div className="d-psub-toggle">
+                  <span className="d-psub-toggle-label"><L id="th.account_menu.dark_mode" /></span>
+                  <Switch checked={isDark} onChange={toggleDark} tabIndex={subOpen ? 0 : -1} aria-label={t('th.account_menu.dark_mode')} />
+                </div>
+                <div className="d-psub-toggle">
+                  <span className="d-psub-toggle-label"><L id="th.account_menu.glass" /></span>
+                  <Switch checked={glass} onChange={setGlassPref} tabIndex={subOpen ? 0 : -1} aria-label={t('th.account_menu.glass')} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 2 } as CSSProperties}
+            data-teacher-walkthrough onClick={() => { closeMenu(false); void replayWalkthrough(); }}>
+            <Icon name="play" size={20} />
+            <span className="d-pgrow-grow"><L id="th.account_menu.walkthrough" /></span>
+          </button>
+
+          <a href={HELP} role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 1 } as CSSProperties}
+            data-teacher-support onClick={() => closeMenu(false)}>
+            <Icon name="help" size={20} />
+            <span className="d-pgrow-grow"><L id="th.nav.help" /></span>
+          </a>
+
+          <div className="d-pgrow-sep" />
+
+          <button type="button" className="d-pgrow-base" onClick={() => closeMenu(true)} aria-label={t('ds.close')}>
+            <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
+            <span className="d-profile-text">
+              <span className="d-label"><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
+              {space && <span className="d-meta"><bdi dir="auto">{space}</bdi></span>}
+            </span>
+            <Icon name="close" size={18} className="d-pgrow-close-ic" />
+          </button>
+        </div>
+      </div>
+    </>}
+  </div>;
 }
 
 /**
- * Desktop sidebar (reference PNGs & edulabs.css):
+ * Desktop sidebar:
  * - EduLabs logo at top
  * - Main menu: Home, Groups, Students, Classwork, Courses
- * - Bottom section: Settings, then teacher photo/name/space with the notification bell & unread count (no separate Notifications row)
+ * - Bottom section: teacher photo/name/space (extends into the collected profile & settings pop-up) + notification bell with unread count
  */
-function DesktopSidebar({ pathname }: { pathname: string }) {
+function DesktopSidebar({ pathname, glass }: { pathname: string; glass: boolean }) {
   const { t, number } = useLanguage();
   const unread = useUnread();
+  const [profileOpen, setProfileOpen] = useState(false);
   const notificationsActive = pathname === NOTIFICATIONS;
   return <aside data-teacher-sidebar className="d-sidebar">
     <div className="d-sidebar-logo"><BrandLogo href={teacherHomeHref} /></div>
-    <TeacherNav />
-    <div className="d-sidebar-spacer" />
+    <div className="d-sidebar-scroll"><TeacherNav /></div>
     <div data-teacher-footer className="d-sidebar-bottom">
-      <Link href={SETTINGS} data-nav="settings" aria-current={teacherSettingsActive(pathname) ? 'page' : undefined} className="d-nav">
-        <Icon name="settings" size={24} />
-        <span><L id="th.nav.settings" /></span>
-      </Link>
-      <div className="d-me" data-teacher-me>
-        <ProfileMenu />
+      <div className="d-me" data-teacher-me data-profile-open={profileOpen ? 'true' : undefined}>
+        <ProfileMenu pathname={pathname} glass={glass} onOpenChange={setProfileOpen} />
         <Link href={NOTIFICATIONS} data-nav="notifications" data-teacher-bell aria-current={notificationsActive ? 'page' : undefined}
           aria-label={unread === null ? t('settings.notifications') : t('notifications.bell', { count: number(unread) })} className="d-bell-btn d-focus">
           <Icon name="bell" size={20} />
@@ -327,7 +488,7 @@ export function TeacherFrame({ children }: { children: React.ReactNode }) {
       data-bar-labels={prefs.iconsOnly ? 'icons' : undefined}
       className="d-shell">
       <PhoneHeader />
-      <DesktopSidebar pathname={pathname} />
+      <DesktopSidebar pathname={pathname} glass={prefs.glass} />
       <div className="d-main">
         <div className="d-panel">
           <main ref={main} data-enter="" className="d-main-inner"><TeacherSurface>{children}</TeacherSurface></main>

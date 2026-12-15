@@ -12,7 +12,11 @@ export type FramePrefs = {
   iconsOnly: boolean;
 };
 
-function readBool(key: string, queryName: string): boolean {
+const overrides: Partial<FramePrefs> = {};
+
+function readBool(key: string, queryName: string, field: keyof FramePrefs): boolean {
+  const ov = overrides[field];
+  if (typeof ov === 'boolean') return ov;
   if (typeof window === 'undefined') return false;
   try {
     const q = new URLSearchParams(window.location.search).get(queryName);
@@ -28,17 +32,19 @@ function readBool(key: string, queryName: string): boolean {
 
 export function readFramePrefs(): FramePrefs {
   return {
-    glass: readBool(GLASS_PREF_KEY, 'glass'),
-    iconsOnly: readBool(ICONS_ONLY_PREF_KEY, 'ionly'),
+    glass: readBool(GLASS_PREF_KEY, 'glass', 'glass'),
+    iconsOnly: readBool(ICONS_ONLY_PREF_KEY, 'ionly', 'iconsOnly'),
   };
 }
 
 export function setGlassPref(on: boolean) {
+  overrides.glass = on;
   try { window.localStorage.setItem(GLASS_PREF_KEY, on ? '1' : '0'); } catch { /* ignore */ }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
 }
 
 export function setIconsOnlyPref(on: boolean) {
+  overrides.iconsOnly = on;
   try { window.localStorage.setItem(ICONS_ONLY_PREF_KEY, on ? '1' : '0'); } catch { /* ignore */ }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
 }
