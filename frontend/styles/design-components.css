@@ -1851,6 +1851,136 @@ html[data-design="new"] .d-picker-pop { border-width: 0; }
   }
 }
 
+/* ---- Wave 4: Students, Student profile, Invite students, Take attendance (1-to-1 with reference/{students,student,invite,attendance}/*.png) ---- */
+.d-attn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--d-line-2);
+  background: var(--d-raised);
+  color: var(--d-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.d-attn-pill:hover { background: var(--d-hover); }
+.d-attn-pill:focus-visible { outline: 2px solid var(--d-focus); outline-offset: var(--d-focus-offset); }
+.d-attn-pill[aria-pressed="true"] {
+  background: var(--d-secc);
+  border-color: transparent;
+  color: var(--d-ink);
+}
+.d-invite-ready {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--d-hero-bg);
+  color: var(--d-ink);
+}
+.d-invite-ready-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.d-invite-ready .d-field-input {
+  background: var(--d-sc-hi);
+  border: 0;
+  border-radius: 14px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.d-student-title-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  vertical-align: middle;
+}
+.d-student-title-inline .d-avatar {
+  width: 44px;
+  height: 44px;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.d-att-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+}
+.d-att-big {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--d-ink);
+  font-variant-numeric: tabular-nums;
+}
+.d-att-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 2px 0 4px;
+}
+.d-att-bar {
+  width: 11px;
+  height: 24px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.d-att-bar--ok { background: var(--d-deep); }
+.d-att-bar--no { background: var(--d-danger-text); }
+html[data-design="new"] .d-attendance-status {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--d-divider);
+}
+html[data-design="new"] [data-mark-all] {
+  background: var(--d-secc);
+  color: var(--d-ink);
+  padding-inline: 18px;
+}
+html[data-design="new"] [data-mark-all]:not([disabled]):hover {
+  background: color-mix(in srgb, var(--d-secc) 84%, var(--d-deep));
+}
+html[data-design="new"] .d-seg--marks .d-seg-option {
+  min-width: 84px;
+  min-height: 38px;
+  padding-inline: 14px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1.5px solid transparent;
+}
+html[data-design="new"] .d-seg--marks [data-mark-button="attended"][aria-pressed="true"] {
+  background: var(--d-hero-bg);
+  color: var(--d-ink);
+  border-color: var(--d-deep);
+  border-radius: 999px;
+  font-weight: 600;
+}
+html[data-design="new"] .d-seg--marks [data-mark-button="absent"][aria-pressed="true"] {
+  background: var(--d-pill-danger-bg);
+  color: var(--d-danger-text);
+  border-color: var(--d-danger-text);
+  border-radius: 999px;
+  font-weight: 600;
+}
+@media (min-width: 1024px) {
+  html[data-design="new"] .d-attendance-actions:not(:has([data-confirm-finalize], [data-confirm-reopen])) {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+  }
+  html[data-design="new"] .d-attendance-actions > .d-btn { min-width: 0; }
+}
+
 /* ---------------------------------------------------------------- The Helper (TEACHER_UI_SPEC.md, "Helper animation": soft, never harsh)
    The dim fades in (250 ms) in a soft dark green, never black; the spotlight glides between targets (350 ms, ease-out) with a rounded cut-out
    and a thin green outline; the box rises 8 px while it fades in (200 ms); on a step change only the text cross-fades. Transform and opacity

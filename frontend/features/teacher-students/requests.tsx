@@ -63,7 +63,7 @@ function RequestItem({ item, groups, groupsError, label, onDone, onStale, onNoti
     });
   };
 
-  return <li data-request={request.id} className="d-request">
+  return <li data-request={request.id} className="d-row d-row--stack">
     <div className="d-request-main">
       <Avatar id={request.user_id} name={request.display_name} />
       <div className="d-row-body">
@@ -122,10 +122,11 @@ export function RequestsSection({ rows, failed, more, labels, groups, groupsErro
   const [opened, setOpened] = useState(false);
   if (!rows.length && !notices.length && !failed) return null;
   const showRows = rows.length > 0 && (!phone || opened);
-  return <section aria-labelledby="ts-requests" data-join-requests data-tour="join-requests" className="d-banner d-stack">
-    <h2 id="ts-requests" className="d-section-label"><L id="ts.requests.title" /></h2>
-    {rows.length > 0 && !phone && <p className="d-label"><L id={rows.length === 1 ? 'ts.requests.waiting_one' : 'ts.requests.waiting'} values={{ count: rows.length }} /></p>}
-    {rows.length > 0 && phone && <button type="button" data-requests-toggle aria-expanded={opened} onClick={() => setOpened(v => !v)} className="d-banner-toggle d-focus"><span className="d-label"><L id={rows.length === 1 ? 'ts.requests.waiting_one' : 'ts.requests.waiting'} values={{ count: rows.length }} /></span><Icon name="chevron" className={opened ? 'd-chevron d-rotate-90' : 'd-chevron'} /></button>}
+  return <section aria-labelledby="ts-requests" data-join-requests data-tour="join-requests" className="d-stack-sm">
+    <div className="d-card-head">
+      <h2 id="ts-requests" className="d-section"><L id="ts.requests.title" />{rows.length > 0 && <span className="d-meta"> {rows.length}</span>}</h2>
+      {rows.length > 0 && phone && <button type="button" data-requests-toggle aria-expanded={opened} onClick={() => setOpened(v => !v)} className="d-btn d-btn--tertiary"><L id={rows.length === 1 ? 'ts.requests.waiting_one' : 'ts.requests.waiting'} values={{ count: rows.length }} /><Icon name="chevron" size={16} className={opened ? 'd-chevron d-rotate-90' : 'd-chevron'} /></button>}
+    </div>
     {notices.length > 0 && <Notices notices={notices} onClose={onCloseNotice} />}
     {failed > 0 && <div role="alert" data-state="error" className="d-alert"><p className="d-alert-text"><L id="ts.requests.load_failed" /></p><Button type="button" onClick={onRetryFailed}><L id="tg.retry" /></Button></div>}
     {showRows && <ul className="d-list d-stretch">{rows.map(item => <RequestItem key={item.request.id} item={item} groups={groups} groupsError={groupsError} label={labels.get(item.offering.id) ?? ''}

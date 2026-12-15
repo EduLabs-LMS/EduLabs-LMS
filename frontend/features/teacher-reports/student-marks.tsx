@@ -48,12 +48,12 @@ function Body({ report }: { report: StudentReport }) {
     <section className="d-rp-section" data-student-homework>
       <h3 className="d-rp-h"><L id="rp.student.homework" /></h3>
       {report.homeworkList.length === 0 ? <p className="d-body"><L id="rp.student.nothing" /></p>
-        : <ul className="d-rp-rows d-card d-card--pad">{report.homeworkList.map(h => <HomeworkRow key={h.id} line={h} />)}</ul>}
+        : <ul className="d-list">{report.homeworkList.map(h => <HomeworkRow key={h.id} line={h} />)}</ul>}
     </section>
     <section className="d-rp-section" data-student-exams>
       <h3 className="d-rp-h"><L id="rp.student.exams" /></h3>
       {report.examList.length === 0 ? <p className="d-body"><L id="rp.student.nothing" /></p>
-        : <ul className="d-rp-rows d-card d-card--pad">{report.examList.map(e => <ExamRow key={e.id} line={e} />)}</ul>}
+        : <ul className="d-list">{report.examList.map(e => <ExamRow key={e.id} line={e} />)}</ul>}
     </section>
   </>;
 }
@@ -66,20 +66,20 @@ function Mark({ score, max }: { score: number | null; max: number | null }) {
 function HomeworkRow({ line }: { line: HomeworkLine }) {
   const { language } = useLanguage();
   const due = new Date(line.dueAt).toLocaleDateString(language, dayOnly);
-  return <li><div className="d-rp-row" data-homework-state={line.state}>
-    <span className="d-rp-row-body"><span className="d-label"><bdi dir="auto">{line.title}</bdi></span><span className="d-meta"><L id="rp.hw.due" values={{ date: due }} /></span></span>
+  return <li className="d-row" data-homework-state={line.state}>
+    <span className="d-row-body"><span className="d-label"><bdi dir="auto">{line.title}</bdi></span><span className="d-meta"><L id="rp.hw.due" values={{ date: due }} /></span></span>
     {line.state === 'open' ? <StatusPill tone="info"><L id="rp.hw.open" /></StatusPill>
       : line.state === 'missing' ? <StatusPill tone="danger"><L id="rp.hw.missing" /></StatusPill>
       : line.score !== null ? <Mark score={line.score} max={line.max} />
         : <StatusPill tone="neutral"><L id={line.detail === 'waiting' ? 'rp.hw.waiting' : 'rp.hw.handed'} /></StatusPill>}
-  </div></li>;
+  </li>;
 }
 
 function ExamRow({ line }: { line: ExamLine }) {
-  return <li><div className="d-rp-row" data-exam-state={line.state}>
-    <span className="d-rp-row-body"><span className="d-label"><bdi dir="auto">{line.title}</bdi></span><span className="d-meta"><L id={line.kind === 'online' ? 'rp.exam.online' : 'rp.exam.paper'} /> · <LocalDate value={line.at} options={dayOnly} /></span></span>
+  return <li className="d-row" data-exam-state={line.state}>
+    <span className="d-row-body"><span className="d-label"><bdi dir="auto">{line.title}</bdi></span><span className="d-meta"><L id={line.kind === 'online' ? 'rp.exam.online' : 'rp.exam.paper'} /> · <LocalDate value={line.at} options={dayOnly} /></span></span>
     {line.state === 'absent' ? <StatusPill tone="danger"><L id="rp.exam.absent" /></StatusPill>
       : line.state === 'waiting' ? <StatusPill tone="neutral"><L id="rp.exam.waiting" /></StatusPill>
         : <Mark score={line.score} max={line.max} />}
-  </div></li>;
+  </li>;
 }

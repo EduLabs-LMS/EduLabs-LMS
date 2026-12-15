@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { Avatar } from '@/frontend/components/design/avatar';
 import { Button } from '@/frontend/components/design/button';
 import { Icon } from '@/frontend/components/design/icon';
 import { PageHeader } from '@/frontend/components/design/page-header';
@@ -54,11 +55,18 @@ function StudentBody({ studentId, offering, initial }: { studentId: string; offe
   const date = useDate();
   const status = displayStatus(row, Date.now());
   return <>
-    <PageHeader back={{ href: '/teacher/students', label: <L id="ts.student.back" />, data: { 'data-back': '' } }} title={<StudentName name={row.display_name} />} pill={<StatusPill status={status} />}
+    <PageHeader back={{ href: '/teacher/students', label: <L id="ts.student.back" />, data: { 'data-back': '' } }} title={<span className="d-student-title-inline"><Avatar id={studentId} name={row.display_name} /><StudentName name={row.display_name} /></span>} pill={<StatusPill status={status} />}
       meta={<><span data-student-course><bdi dir="auto">{courseName(offering)}</bdi></span>{row.expires_at && status === 'active' && <> · <L id="ts.student.access_until" values={{ date: date(row.expires_at) }} /></>}</>} />
-    {offering.manage && (status === 'active' || status === 'suspended' || status === 'expired') && <AccessChange row={row} offering={offering} status={status} onChanged={next => setRow(r => ({ ...r, ...next }))} />}
-    <Groups studentId={studentId} offering={offering} name={row.display_name} />
-    <StudentMarks studentId={studentId} offeringId={offering.id} />
+    <div className="d-home-grid">
+      <div className="d-home-col">
+        <StudentAttendanceBlock studentId={studentId} offering={offering} name={row.display_name} />
+        <StudentMarks studentId={studentId} offeringId={offering.id} />
+      </div>
+      <div className="d-home-col">
+        <StudentGroupsCard studentId={studentId} offering={offering} />
+        {offering.manage && (status === 'active' || status === 'suspended' || status === 'expired') && <AccessChange row={row} offering={offering} status={status} onChanged={next => setRow(r => ({ ...r, ...next }))} />}
+      </div>
+    </div>
   </>;
 }
 
@@ -74,21 +82,43 @@ function AccessChange({ row, offering, status, onChanged }: { row: RosterRow; of
     attempt.id = null;
     onChanged({ status: result.status, version: result.version, expires_at: suspending ? row.expires_at : null });
   });
-  return <section data-access-change data-tour="student-access" className="d-card d-card--pad d-stack">
+  return <section data-access-change data-tour="student-access" className="d-stack-sm">
     <h2 className="d-section"><L id="ts.student.status" /></h2>
-    {!asking && <Button type="button" variant={suspending ? 'secondary' : 'primary'} data-ask-access onClick={() => setAsking(true)}><L id={suspending ? 'ts.student.suspend' : 'ts.student.reactivate'} /></Button>}
-    {asking && <div data-access-confirm className="d-stack">
-      <p className="d-body"><L id={suspending ? 'ts.student.suspend_confirm' : 'ts.student.reactivate_confirm'} values={{ name: row.display_name?.trim() || '', course: courseName(offering) }} /></p>
-      <div className="d-actions">
-        <Button type="button" variant={suspending ? 'destructive' : 'primary'} data-confirm-access onClick={confirm} disabled={busy}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id={suspending ? 'ts.student.suspend_yes' : 'ts.student.reactivate_yes'} /></Button>
-        <Button type="button" data-keep-access onClick={() => setAsking(false)} disabled={busy}><L id="ts.student.keep" /></Button>
-      </div>
-    </div>}
-    {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.kind === 'changed' || error.status === null ? () => window.location.reload() : confirm} retryLabel={error.kind === 'changed' || error.status === null ? 'tg.reload' : 'tg.retry'} pending={busy} />}
+    <div className="d-signout-row">
+      {!asking && <>
+        <span className="d-row-body d-meta"><L id={suspending ? 'ts.students.status.active' : 'ts.students.status.suspended'} /></span>
+        <Button type="button" variant={suspending ? 'destructive' : 'primary'} data-ask-access onClick={() => setAsking(true)}><L id={suspending ? 'ts.student.suspend' : 'ts.student.reactivate'} /></Button>
+      </>}
+      {asking && <div data-access-confirm className="d-stack w-full">
+        <p className="d-body"><L id={suspending ? 'ts.student.suspend_confirm' : 'ts.student.reactivate_confirm'} values={{ name: row.display_name?.trim() || '', course: courseName(offering) }} /></p>
+        <div className="d-actions">
+          <Button type="button" variant={suspending ? 'destructive' : 'primary'} data-confirm-access onClick={confirm} disabled={busy}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id={suspending ? 'ts.student.suspend_yes' : 'ts.student.reactivate_yes'} /></Button>
+          <Button type="button" data-keep-access onClick={() => setAsking(false)} disabled={busy}><L id="ts.student.keep" /></Button>
+        </div>
+      </div>}
+      {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.kind === 'changed' || error.status === null ? () => window.location.reload() : confirm} retryLabel={error.kind === 'changed' || error.status === null ? 'tg.reload' : 'tg.retry'} pending={busy} />}
+    </div>
   </section>;
 }
 
-function Groups({ studentId, offering, name }: { studentId: string; offering: AdminOffering; name: string | null }) {
+function StudentGroupsCard({ studentId, offering }: { studentId: string; offering: AdminOffering }) {
+  const groups = useGroups();
+  const groupRows = groups.data.state === 'ready' ? groups.data.value : null;
+  const members = useGroupMembers(groupRows, [offering.id]);
+  const mine = members.index.get(studentId) ?? [];
+  const loading = groups.data.state === 'loading' || members.loading;
+  const failed = groups.data.state === 'error' || members.failedGroups.length > 0 || members.failedOfferings.has(offering.id);
+  return <section aria-labelledby="ts-student-groups" data-student-groups-section data-tour="student-groups" className="d-stack-sm">
+    <h2 id="ts-student-groups" className="d-section"><L id="ts.student.groups" /></h2>
+    {loading && <Loading label="tg.loading" className="h-12" />}
+    {!loading && failed && <GroupError kind={groups.data.state === 'error' ? groups.data.error.kind : 'unavailable'} onRetry={() => { if (groups.data.state === 'error') groups.retry(); members.retry(); }} />}
+    {!loading && !failed && (mine.length === 0
+      ? <p data-state="empty" className="d-body"><L id="ts.student.no_groups" /></p>
+      : <ul className="d-list">{mine.map(g => <li key={g.id} className="d-row"><Link href={`/teacher/groups/${g.id}`} data-group-link={g.id} className="d-row-link d-focus"><span className="d-row-body d-label d-wrap"><span><bdi dir="auto">{g.name}</bdi></span></span><Icon name="chevron" className="d-chevron" /></Link></li>)}</ul>)}
+  </section>;
+}
+
+function StudentAttendanceBlock({ studentId, offering, name }: { studentId: string; offering: AdminOffering; name: string | null }) {
   const groups = useGroups();
   const groupRows = groups.data.state === 'ready' ? groups.data.value : null;
   const members = useGroupMembers(groupRows, [offering.id]);
@@ -96,17 +126,8 @@ function Groups({ studentId, offering, name }: { studentId: string; offering: Ad
   const mineKey = mine.map(g => g.id).join(',');
   const loading = groups.data.state === 'loading' || members.loading;
   const failed = groups.data.state === 'error' || members.failedGroups.length > 0 || members.failedOfferings.has(offering.id);
-  return <>
-    <section aria-labelledby="ts-student-groups" data-student-groups-section data-tour="student-groups" className="d-card d-card--pad d-stack">
-      <h2 id="ts-student-groups" className="d-section"><L id="ts.student.groups" /></h2>
-      {loading && <Loading label="tg.loading" className="h-12" />}
-      {!loading && failed && <GroupError kind={groups.data.state === 'error' ? groups.data.error.kind : 'unavailable'} onRetry={() => { if (groups.data.state === 'error') groups.retry(); members.retry(); }} />}
-      {!loading && !failed && (mine.length === 0
-        ? <p data-state="empty" className="d-body"><L id="ts.student.no_groups" /></p>
-        : <ul className="d-list">{mine.map(g => <li key={g.id} className="d-row"><Link href={`/teacher/groups/${g.id}`} data-group-link={g.id} className="d-row-link d-focus"><span className="d-row-body d-label d-wrap"><span><bdi dir="auto">{g.name}</bdi></span></span><Icon name="chevron" className="d-chevron" /></Link></li>)}</ul>)}
-    </section>
-    {!loading && !failed && <Attendance studentId={studentId} groups={mine} key={mineKey} name={name} />}
-  </>;
+  if (loading || failed) return null;
+  return <Attendance studentId={studentId} groups={mine} key={mineKey} name={name} />;
 }
 
 /** Date, Group and Present or Absent, newest first, from the existing attendance history of each of the student's Groups. */
@@ -137,14 +158,22 @@ function Attendance({ studentId, groups }: { studentId: string; groups: { id: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId, groupsKey, revision]);
   const counts = useMemo(() => state.state === 'ready' ? attendanceCounts(state.value.entries) : null, [state]);
-  return <section aria-labelledby="ts-student-attendance" data-student-attendance data-tour="student-attendance" className="d-card d-card--pad d-stack">
+  const total = counts ? counts.attended + counts.absent : 0;
+  const pct = counts && total > 0 ? Math.round((counts.attended / total) * 100) : null;
+  return <section aria-labelledby="ts-student-attendance" data-student-attendance data-tour="student-attendance" className="d-stack-sm">
     <h2 id="ts-student-attendance" className="d-section"><L id="ts.student.attendance" /></h2>
     {state.state === 'loading' && <Loading label="tg.loading" className="h-16" />}
     {state.state === 'error' && <GroupError kind={state.error.kind} onRetry={() => setRevision(v => v + 1)} />}
     {state.state === 'ready' && (state.value.entries.length === 0
       ? <p data-state="empty" className="d-body"><L id="ts.student.no_attendance" /></p>
       : <>
-        {counts && <p data-attendance-counts className="d-label"><L id="ts.student.attendance_summary" values={counts} /></p>}
+        {counts && <div className="d-att-summary">
+          {pct !== null && <span className="d-att-big">{pct}%</span>}
+          <p data-attendance-counts className="d-label"><L id="ts.student.attendance_summary" values={counts} /></p>
+        </div>}
+        <div className="d-att-strip" aria-hidden="true">
+          {state.value.entries.slice(0, 20).map(e => <span key={e.sessionId} className={e.status === 'attended' ? 'd-att-bar d-att-bar--ok' : 'd-att-bar d-att-bar--no'} />)}
+        </div>
         <ul className="d-list">{state.value.entries.map(e => <li key={e.sessionId} data-attendance-row className="d-row">
           <span className="d-row-body"><span className="d-label"><LocalDate value={e.startsAt} options={{ day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }} /></span><span className="d-meta d-wrap"><bdi dir="auto">{e.groupName}</bdi></span></span>
           <Pill tone={e.status === 'attended' ? 'success' : 'danger'} data-attendance-status={e.status}><L id={e.status === 'attended' ? 'ts.student.present' : 'ts.student.absent'} /></Pill>

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { cn } from '@/shared/utils';
+import { Avatar } from '@/frontend/components/design/avatar';
 import { Button } from '@/frontend/components/design/button';
 import { SearchField } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
@@ -332,7 +333,7 @@ export function TeacherAttendanceView({ groupId, sessionId }: { groupId: string;
         ? <div data-state="empty"><p className="d-body"><L id="ta.empty" /></p></div>
         : shown.length === 0
           ? <p data-search-empty className="d-body"><L id="ta.search_none" /></p>
-          : <ul data-tour="student-rows" data-student-list className="d-list d-card d-card--pad">
+          : <ul data-tour="student-rows" data-student-list className="d-list">
             {shown.map(r => <StudentRow key={r.user_id} row={r} joined={joined.has(r.user_id)} mark={marks[r.user_id] ?? 'not_marked'} editable={editable} onMark={m => mark({ ...marksRef.current, [r.user_id]: m })} />)}
           </ul>}
       <div data-tour="save-actions" data-actions className={locked ? (canEdit && phone ? 'd-float-bar' : 'd-attendance-actions') : 'd-attendance-actions d-attendance-bar'}>
@@ -374,6 +375,7 @@ export function TeacherAttendanceView({ groupId, sessionId }: { groupId: string;
 
 function StudentRow({ row, mark, editable, onMark, joined = false }: { row: GroupRow; mark: Mark; editable: boolean; onMark: (m: Mark) => void; joined?: boolean }) {
   return <li data-student={row.user_id} data-mark={mark} data-joined-online={joined ? 'true' : undefined} className="d-row">
+    <Avatar id={row.user_id} name={row.display_name} />
     <p className="d-row-body d-label d-wrap"><span><bdi dir="auto">{row.display_name}</bdi></span>{joined && <span data-joined-tag className="d-joined-tag"><Icon name="video" size={14} /><L id="lc.joined_online" /></span>}</p>
     {editable
       ? <div role="group" aria-label={row.display_name} className="d-seg d-seg--marks">
