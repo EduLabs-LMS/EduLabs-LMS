@@ -152,8 +152,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     // Parts of the student page that are not about a part's video, notes and files.
     '@/frontend/components/preview': 'import React from "react"; export function Preview({ value }) { return React.createElement("div", { "data-preview": "" }, value); }',
     '@/frontend/features/courses/lesson/video-player': 'export default function VideoPlayer() { return null; }',
-    '@/frontend/features/courses/lesson/homework-submission-form': 'export default function HomeworkSubmissionForm() { return null; }',
-    '@/frontend/features/courses/lesson/homework-questions-list': 'export default function HomeworkQuestionsList() { return null; }',
   };
   const resolveAlias = p => { for (const c of [p + '.tsx', p + '.ts', path.join(p, 'index.tsx'), path.join(p, 'index.ts')]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c; return p; };
   await esbuild.build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, outfile: path.join(out, 'app.js'), platform: 'browser', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"development"' },

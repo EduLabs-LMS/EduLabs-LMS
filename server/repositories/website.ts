@@ -62,13 +62,5 @@ export function createWebsiteRepository(client: SupabaseClient<Database>, profil
       return result;
     },
     segmentProgress: (offeringIds:string[]) => offeringIds.length?completeProgress(client.from('lesson_segment_progress').select('offering_id,lesson_id,segment_id,status,video_position_seconds,revision,updated_at', { count: 'exact' }).eq('user_id',profileId).in('offering_id',offeringIds).order('offering_id').order('segment_id').limit(5001)):Promise.resolve({ rows: [], incomplete: false }),
-    roster: (offeringId: string, page: number) => rows(client.from('enrollments').select('id,user_id,status,enrolled_at,profiles!enrollments_user_id_fkey(display_name)').eq('offering_id', offeringId).order('id').range(page * 50, page * 50 + 50)),
-    enrollmentCount: async (offeringIds: string[], status?: string) => {
-      if (!offeringIds.length) return 0;
-      const query = client.from('enrollments').select('id', { count: 'exact', head: true }).in('offering_id', offeringIds);
-      const { count, error } = await (status ? query.eq('status', status) : query);
-      if (error || count === null) throw new Error('Unable to count enrollments');
-      return count;
-    },
   };
 }

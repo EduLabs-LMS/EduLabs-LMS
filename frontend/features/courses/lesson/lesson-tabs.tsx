@@ -6,7 +6,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { LessonBlocks,type LessonBlockView } from './lesson-blocks';
-import { useRouter } from 'next/navigation';
 import {
 	ArrowLeft,
 	CheckCircle2,
@@ -17,7 +16,6 @@ import {
 	Download,
 	FileText,
 	Layers,
-	Lock,
 	PlayCircle,
 	Video,
 } from 'lucide-react';
@@ -29,9 +27,7 @@ import { getEmbeddableVideoUrl } from '@/shared/video-embed';
 import { resolveSegmentContentType, type SegmentContentType } from '@/shared/segment';
 import { TextbookWaveTopRight } from '@/frontend/components/textbook-accent';
 
-import HomeworkQuestionsList from '@/frontend/features/courses/lesson/homework-questions-list';
 import type { HomeworkQuestion } from '@/shared/contracts/courses';
-import HomeworkSubmissionForm from '@/frontend/features/courses/lesson/homework-submission-form';
 import VideoPlayer from '@/frontend/features/courses/lesson/video-player';
 import { SecureLessonPlayer, type SecurePlayerData } from './secure-player';
 
@@ -97,17 +93,10 @@ const LessonTabs = ({
 	isCompleted,
 	isWatched,
 	userId,
-	hasSubmission: initialHasSubmission,
-	reviewNote = null,
-	submissionStatus = null,
-	homeworkMode = 'FILE_UPLOAD',
-	homeworkQuestions = [],
 	attachments,
 	segments,
 }: LessonTabsProps) => {
-	const router = useRouter();
  const segmentHref=(id:string)=>segments.find(s=>s.id===id)?.href??`/courses/${courseId}/chapters/${id}${secure?'?offering='+secure.offeringId:''}`;
-	const [hasSubmission, setHasSubmission] = useState(initialHasSubmission);
 	const [isMobilePlaylistOpen, setIsMobilePlaylistOpen] = useState(false);
 
 	// Resolve the active segment content type
@@ -119,7 +108,6 @@ const LessonTabs = ({
 	});
 
 	const embedUrl = getEmbeddableVideoUrl(videoUrl);
-	const solutionEmbedUrl = getEmbeddableVideoUrl(solutionVideoUrl);
 
 	// Find currentIndex in segments playlist
 	const currentSegmentIndex = segments.findIndex((s) => s.id === chapterId);
@@ -132,11 +120,6 @@ const LessonTabs = ({
 
 	const completedCount = segments.filter((s) => s.isCompleted).length;
 	const chapterWords = useChapterLabel();
-
-	const onHomeworkSubmitted = () => {
-		setHasSubmission(true);
-		router.refresh();
-	};
 
 	return (
 		<div className="space-y-6 animate-in fade-in-50 duration-200">
@@ -328,73 +311,6 @@ const LessonTabs = ({
 										</div>
 									</div>
 								)}
-							</div>
-						)}
-
-						{/* 2. IF CONTENT TYPE == "HOMEWORK_ASSIGNMENT" */}
-						{activeContentType === 'HOMEWORK_ASSIGNMENT' && (
-							<div className="space-y-8">
-								{homeworkMode === 'PLATFORM_QUESTIONS' && (
-									<HomeworkQuestionsList
-										questions={homeworkQuestions}
-										hasSubmission={hasSubmission}
-									/>
-								)}
-
-								{/* Homework Submission Dropzone */}
-								<div className="space-y-4">
-									<div className="flex items-center gap-2 text-slate-900 font-bold text-base">
-										<ClipboardCheck className="h-5 w-5 text-amber-600" />
-										<span><L id="common.textbook_homework_submission"/></span>
-									</div>
-
-									<HomeworkSubmissionForm
-										chapterId={chapterId}
-										courseId={courseId}
-										hasSubmission={hasSubmission}
-										reviewNote={reviewNote}
-										submissionStatus={submissionStatus}
-										onSubmitted={onHomeworkSubmitted}
-									/>
-								</div>
-
-								{/* Unlocked Homework Solution Video Player */}
-								<div className="border-t border-slate-200 pt-6 space-y-4">
-									<div className="flex items-center gap-2 text-slate-900 font-bold text-base">
-										<PlayCircle className="h-5 w-5 text-sky-600" />
-										<span><L id="common.homework_solution_walkthrough"/></span>
-									</div>
-
-									{!hasSubmission ? (
-										<div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
-											<div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-												<Lock className="h-6 w-6" />
-											</div>
-											<h2 className="text-base font-bold text-slate-900"><L id="common.solution_video_is_locked"/></h2>
-											<p className="max-w-md text-sm text-slate-500 leading-relaxed"><L id="common.upload_a_clear_photo_or"/></p>
-										</div>
-									) : solutionEmbedUrl ? (
-										<div className="aspect-video w-full rounded-xl overflow-hidden border border-slate-200 bg-black shadow-sm">
-											<iframe
-												allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-												allowFullScreen
-												className="aspect-video w-full bg-black"
-												src={solutionEmbedUrl}
-												title={`${title} solution video`}
-											/>
-										</div>
-									) : solutionVideoUrl ? (
-										<video
-											controls
-											className="aspect-video w-full rounded-xl border border-slate-200 bg-black shadow-sm"
-											src={solutionVideoUrl}
-										/>
-									) : (
-										<div className="flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-slate-500">
-											<p className="text-sm font-medium"><L id="common.your_homework_is_submitted_the"/></p>
-										</div>
-									)}
-								</div>
 							</div>
 						)}
 

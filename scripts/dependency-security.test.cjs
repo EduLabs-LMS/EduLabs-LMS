@@ -38,50 +38,14 @@ test('middleware protects student, teacher and API routes, allowing only explici
     await middleware({ url: `http://localhost${route}`, nextUrl: new URL(`http://localhost${route}`) }, {});
     assert.equal(protects, before + 1, route);
   }
-  for (const route of ['/sign-in', '/sign-in/factor-one', '/sign-up', '/test-page', '/api/uploadthing']) {
+  for (const route of ['/sign-in', '/sign-in/factor-one', '/sign-up', '/test-page']) {
     const before = protects;
     await middleware({ url: `http://localhost${route}`, nextUrl: new URL(`http://localhost${route}`) }, {});
     assert.equal(protects, before, route);
   }
 });
 
-test('promised route params and asynchronous Clerk identity reach the progress query intact', async () => {
-  let writes = 0;
-  class NextResponse extends Response { static json(data) { return new Response(JSON.stringify(data)); } }
-  const { PUT } = load('server/http/courses/[courseId]/chapters/[chapterId]/progress/route.ts', {
-    '@clerk/nextjs/server': { auth: async () => ({ userId: 'student-a' }) },
-    'next/server': { NextResponse },
-    '@/server/db': { db: { userProgress: { upsert: async value => {
-      writes++;
-      assert.equal(value.where.userId_chapterId.userId, 'student-a');
-      assert.equal(value.where.userId_chapterId.chapterId, 'chapter-a');
-      return value.create;
-    } } } },
-  });
-  const response = await PUT(new Request('http://localhost', { method: 'PUT', body: JSON.stringify({ isWatched: true }) }), {
-    params: Promise.resolve({ courseId: 'course-a', chapterId: 'chapter-a' }),
-  });
-  assert.equal(response.status, 200);
-  assert.equal(writes, 1);
-});
 
-test('UploadThing preserves separate teacher and student authorization with async Clerk', async () => {
-  let identity = null;
-  let teacher = false;
-  function fileRoute() { return { middleware(handler) { this.authorize = handler; return this; }, onUploadComplete() { return this; } }; }
-  const { ourFileRouter } = load('server/integrations/uploadthing.ts', {
-    '@clerk/nextjs/server': { auth: async () => ({ userId: identity }) },
-    '@/server/services/teacher': { isTeacher: async () => teacher },
-    'uploadthing/next': { createUploadthing: () => fileRoute },
-  }, { UPLOADTHING_TOKEN: 'test-only-placeholder' });
-  await assert.rejects(ourFileRouter.courseImage.authorize(), /sign in/);
-  await assert.rejects(ourFileRouter.homeworkSubmission.authorize(), /sign in/);
-  identity = 'student-a';
-  await assert.rejects(ourFileRouter.courseImage.authorize(), /Only teacher/);
-  assert.equal((await ourFileRouter.homeworkSubmission.authorize()).userId, identity);
-  teacher = true;
-  assert.equal((await ourFileRouter.chapterVideo.authorize()).userId, identity);
-});
 
 test('Supabase client awaits request cookies and passes only the publishable key', async () => {
   const writes = [];

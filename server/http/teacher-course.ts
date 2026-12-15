@@ -2,18 +2,17 @@ import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isFirebaseStaging } from '@/shared/auth-config';
-import { createCourseInput, updateCourseInput, organizationInput } from '@/shared/teacher-course';
+import { createCourseInput, updateCourseInput } from '@/shared/teacher-course';
 import { getApplicationViewer } from '@/server/services/application-auth';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { teacherCourseRepository } from '@/server/repositories/teacher-course';
 import { validFirebaseOrigin } from '@/server/http/firebase/route';
 const reply = (error:string,status:number) => NextResponse.json({error},{status});
-export const createOrganizationPOST = (request:NextRequest) => teacherWrite(request,'organization');
 export const createCoursePOST = (request:NextRequest) => teacherWrite(request,'create');
 export async function updateCoursePATCH(request:NextRequest, context:{params:Promise<{courseId:string}>}) {
   return teacherWrite(request,'update',(await context.params).courseId);
 }
-export async function teacherWrite(request:NextRequest, action:'organization'|'create'|'update', id?:string) {
+export async function teacherWrite(request:NextRequest, action:'create'|'update', id?:string) {
   if (!isFirebaseStaging()) return reply('Not found',404);
   if (!validFirebaseOrigin(request)) return reply('Invalid origin',403);
   if (!request.headers.get('content-type')?.startsWith('application/json')) return reply('JSON required',415);
@@ -32,10 +31,7 @@ export async function teacherWrite(request:NextRequest, action:'organization'|'c
     try { body=JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return reply('Invalid JSON',400); }
     const repository=teacherCourseRepository(await getSupabaseServerClient(),viewer.id);
     let result;
-    if(action==='organization') {
-      const input=organizationInput.safeParse(body); if(!input.success) return reply('Invalid name or slug',400);
-      result=await repository.organization(input.data);
-    } else if(action==='create') {
+    if(action==='create') {
       const input=createCourseInput.safeParse(body); if(!input.success) return reply('Invalid course details',400);
       result=await repository.create(input.data);
     } else {

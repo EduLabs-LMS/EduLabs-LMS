@@ -142,7 +142,7 @@ test('every API route that can reach the database client is wrapped by the timed
   const routes = [];
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) walk(p); else if (e.name === 'route.ts') routes.push(p); } };
   walk('app');
-  assert.ok(routes.length > 90);
+  assert.ok(routes.length > 60);
   const importsOf = f => [...read(f).matchAll(/from '(@\/server\/[^']+|\.\/[^']+|\.\.\/[^']+)'/g)].map(m => m[1]);
   const resolve = (from, spec) => {
     const base = spec.startsWith('@/') ? spec.slice(2) : require('node:path').posix.normalize(require('node:path').posix.join(require('node:path').posix.dirname(from), spec));

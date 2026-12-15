@@ -4,7 +4,6 @@ import { isLanguage, languageCookieKey, languageDirection } from '@/shared/langu
 import { designCookieKey, designFromCookie } from '@/shared/design';
 import { ApplicationAuthProvider } from '@/frontend/components/providers/application-auth-provider';
 import { ClerkProvider } from '@clerk/nextjs';
-import { auth } from '@clerk/nextjs/server';
 import './globals.css';
 import '@/frontend/styles/appearance.css';
 import '@/frontend/styles/language.css';
@@ -16,7 +15,6 @@ import { Figtree, Caprasimo, Cairo, Lalezar } from 'next/font/google';
 import { ToastProvider } from '@/frontend/components/providers/toast-provider';
 import { ThemeProvider } from '@/frontend/components/theme-provider';
 import FacebookMessenger from '@/frontend/components/facebook-messenger';
-import { isTeacher } from '@/server/services/teacher';
 import { LoadingProvider } from '@/frontend/components/providers/loading-provider';
 import FirstOpenCurtain from '@/frontend/components/first-open-curtain';
 import { firstOpenScript } from '@/frontend/lib/first-load';
@@ -48,8 +46,6 @@ export default async function RootLayout({
 	const design = designFromCookie(cookieStore.get(designCookieKey)?.value);
  const language = isLanguage(savedLanguage) ? savedLanguage : 'en';
  const firebase = isFirebaseStaging();
-	const session = firebase ? null : await auth();
-	const isStaff = session ? await isTeacher(session.userId, session.sessionClaims) : false;
 	const AuthProvider = firebase ? FirebaseAuthProvider : ClerkProvider;
 
 	return (
@@ -73,7 +69,7 @@ export default async function RootLayout({
 
 							{children}
 
-							{!firebase && !isStaff && <FacebookMessenger />}
+							{!firebase && <FacebookMessenger />}
 						</LoadingProvider></ApplicationAuthProvider>
 					</ThemeProvider></LanguageProvider>
 					<FirstOpenCurtain />

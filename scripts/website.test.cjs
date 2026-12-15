@@ -57,10 +57,9 @@ test('website reads are allowlisted, bounded, and pinned to the verified profile
   const calls = [];
   const query = new Proxy({}, { get: (_, method) => method === 'then' ? (resolve => resolve({ data: [], error: null, count: 0 })) : (...args) => { calls.push([method, ...args]); return query; } });
   const repository = load('server/repositories/website.ts').createWebsiteRepository({ from: table => { calls.push(['from', table]); return query; } }, 'trusted-profile');
-  await repository.myEnrollments(); await repository.progress(['o']); await repository.lessons(['m']); await repository.roster('o', 2);
+  await repository.myEnrollments(); await repository.progress(['o']); await repository.lessons(['m']);
   assert.ok(calls.some(c => c[0] === 'eq' && c[1] === 'user_id' && c[2] === 'trusted-profile'));
   assert.ok(calls.some(c => c[0] === 'eq' && c[1] === 'status' && c[2] === 'published'));
-  assert.ok(calls.some(c => c[0] === 'range' && c[1] === 100 && c[2] === 150));
   assert.ok(!calls.some(c => c[0] === 'select' && /is_correct|\*/.test(c[1])));
   assert.ok(!calls.some(c => ['insert', 'update', 'upsert', 'delete'].includes(c[0])));
 });

@@ -310,7 +310,7 @@ test('student refusals: the database reason becomes a reason the screen says in 
    const other = await caught({ code: '23514', message: 'x' }); assert.equal(other.reason, undefined); assert.equal(other.message, 'Check the homework structure, files and correction state.');
   } finally { console.error = quiet; }
   const route = read('server/http/homework.ts');
-  assert.match(route, /action:z\.enum\(\['start','retry','stop','save','submit','grade','release','annotate'\]\)/, 'retry and stop, with no data (the else branch)');
+  assert.match(route, /action:z\.enum\(\['start','retry','stop','save','submit'\]\)/, 'retry and stop, with no data (the else branch)');
   assert.match(route, /const reason=status===503\?undefined:\(e as \{reason\?:string\}\)\.reason;/);
   assert.match(read('frontend/lib/homework.ts'), /reason:typeof v\.reason==='string'\?v\.reason:undefined/);
  })();

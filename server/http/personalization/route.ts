@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { isFirebaseStaging } from '@/shared/auth-config';
 import { getApplicationViewer } from '@/server/services/application-auth';
 import { validFirebaseOrigin } from '@/server/http/firebase/route';
-import { legacyPersonalizationWrite,settingsResponse } from '@/shared/contracts/settings';
+import { settingsResponse } from '@/shared/contracts/settings';
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 const failed=(message:string,status:number)=>Object.assign(new Error(message),{status});
 export async function personalizationHTTP(request:Request){
@@ -25,11 +25,8 @@ export async function personalizationHTTP(request:Request){
    if(write)throw failed('No configurable application settings are available.',400);
    return reply(settingsResponse.parse({kind:'application',settings:[]}));
   }
-  // The original Clerk records remain scoped to that identity. Firebase never reaches Prisma.
-  const {db}=await import('@/server/db');
-  if(write){const input=legacyPersonalizationWrite.safeParse(body);if(!input.success)throw failed('Check the legacy dashboard preferences.',400);const saved=await db.personalization.upsert({where:{userId:viewer.id},update:{dashboard:input.data.dashboard},create:{userId:viewer.id,dashboard:input.data.dashboard}});return reply(saved);}
-  const saved=await db.personalization.findUnique({where:{userId:viewer.id}});
-  return reply(saved);
+  // The original Clerk/Prisma records are gone (audit track J). A Clerk viewer has no settings.
+  throw failed('Settings are unavailable. Check the application configuration.',503);
  }catch(error){const status=(error as {status?:number}).status;return reply({error:status&&[400,401,403,413,415,503].includes(status)?(error as Error).message:'Settings could not be loaded or saved. Please retry.'},status&&[400,401,403,413,415,503].includes(status)?status:503);}
 }
 export const GET=personalizationHTTP;

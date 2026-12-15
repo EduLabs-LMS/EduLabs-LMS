@@ -18,7 +18,6 @@ export function teacherCourseRepository(client: SupabaseClient<Database>, userId
     },
     create: (input: {organization_id: string; title: string; slug: string}) =>
       client.rpc('create_teacher_course', {p_organization_id:input.organization_id,p_title:input.title,p_slug:input.slug}),
-    organization: (input: {name:string;slug:string}) => client.rpc('create_organization',{p_name:input.name,p_slug:input.slug}),
     // A course is saved by one database function (public.course_update): it checks who may change what (publish, unpublish and archive
     // need the course owner, its instructor or the space owner or admin), locks the course row and refuses a stale revision with PT409.
     // The browser role has no direct write on courses.

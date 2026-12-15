@@ -1,7 +1,6 @@
 import { z } from 'zod';
 const title = z.string().trim().min(1).max(200);
 const slug = z.string().min(1).max(100).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-export const organizationInput = z.object({ name: title, slug }).strict();
 export const createCourseInput = z.object({ organization_id: z.string().uuid(), title, slug }).strict();
 export const updateCourseInput = z.object({
   updated_at: z.string().datetime({ offset: true }), title: title.optional(), slug: slug.optional(),

@@ -6,7 +6,6 @@ import { isFirebaseStaging } from '@/shared/auth-config';
 const isPublicRoute = createRouteMatcher([
 	'/sign-in(.*)',
 	'/sign-up(.*)',
-	'/api/uploadthing',
 	'/test-page',
 ]);
 
@@ -73,7 +72,7 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   // scores, so they are kept out of caches and referrers.
   if (path === '/api/exams' || /^\/api\/exams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:work|upload))?$/.test(path)) return NextResponse.next();
   if (path === '/exams' || /^\/exams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
-  if (/^\/api\/homework\/(new|[0-9a-f-]{36})\/(list|offerings|save|get|lifecycle|copy-media|assignments|revisions|inbox|history|work|upload-intent|finish-upload|cleanup|media)$/.test(path)) return NextResponse.next();
+  if (/^\/api\/homework\/(new|[0-9a-f-]{36})\/(list|get|revisions|history|work|upload-intent|finish-upload|cleanup|media)$/.test(path)) return NextResponse.next();
   // A lesson with no part was opened (lesson_opened, owner 2026-11-27). Exact path only.
   if (path === '/api/learning/opened') return NextResponse.next();
   if (/^\/api\/learning\/[0-9a-f-]{36}\/(edit|progress|upload|media|cleanup|upload-intent|finish-upload)$/.test(path)) return NextResponse.next();
@@ -82,7 +81,7 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   if (path === '/api/student-administration' || path === '/api/communications' || path === '/api/study-groups' || path === '/api/study-groups/course-run' || path.startsWith('/sign-in') || path.startsWith('/sign-up') || path === '/lms-staging' || isPhaseOneRoute(path)) return NextResponse.next();
   // Password reset: these two pages only. The reset link carries a one-time code in its address, so they stay out of caches, indexes and referrers.
   if (path === '/forgot-password' || path === '/reset-password') {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');response.headers.set('X-Robots-Tag','noindex, nofollow');return response;}
-  // No Firebase UID may enter an unmigrated Clerk/Prisma or UploadThing handler.
+  // Every other /api route and /trpc path is a retired legacy workflow (Prisma and UploadThing are gone): the fixed 503 stays for them.
   if (path.startsWith('/api/') || path.startsWith('/trpc/')) return NextResponse.json({ error: 'This legacy workflow is unavailable in Firebase staging.' }, { status: 503 });
   return NextResponse.redirect(new URL('/unavailable', request.url));
 }

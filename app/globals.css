@@ -196,8 +196,6 @@ html[data-first-open="leaving"] [data-first-open-curtain] {
   font-size: 16px !important;
 }
 
-@import "@uploadthing/react/styles.css";
-
 /* FIX: Clerk Profile Popover Touch Lock inside Radix Mobile Sheet */
 .cl-userButtonPopoverCard,
 .cl-popoverBox,
