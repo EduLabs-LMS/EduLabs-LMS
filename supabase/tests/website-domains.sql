@@ -70,6 +70,6 @@ select pg_temp.cmd('create',jsonb_build_object('slug','other-domain-fixture','co
 select pg_temp.denied($q$select pg_temp.cmd('domain.claim','{"hostname":"domain-fixture.org"}',null,'20000000-0000-0000-0000-000000000002')$q$,'23505','disabled claims cannot be taken over by another tenant');
 select pg_temp.denied($q$select pg_temp.cmd('domain.rotate',jsonb_build_object('id',current_setting('m6d.domain'),'revision',6),null,'20000000-0000-0000-0000-000000000002')$q$,'42501','domain id cannot cross website scope');
 reset role;
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'manual organization provisioning restriction retained');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'manual organization provisioning restriction retained');
 select count(*)::int domain_tests from pg_temp.domain_results;
 rollback;

@@ -88,6 +88,6 @@ select pg_temp.ok((select count(*)>20 and bool_and(join_url='https://meet.jit.si
 select pg_temp.ok(not has_table_privilege('authenticated','public.study_groups','update'),'direct metadata table write remains revoked');
 select pg_temp.ok(not has_function_privilege('anon','public.group_view(uuid,text,integer,text)','execute'),'anonymous summary RPC remains denied');
 select pg_temp.ok(has_function_privilege('authenticated','private.group_view(uuid,text,integer,text)','execute'),'existing authenticated wrapper delegation preserved');
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'organization provisioning restriction preserved');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'organization provisioning restriction preserved');
 select count(*) as milestone3_group_tests from ga_results;
 rollback;

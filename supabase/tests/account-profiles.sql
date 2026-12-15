@@ -48,7 +48,7 @@ delete from storage.objects where bucket_id='lms-avatars' and name=current_setti
 set local role authenticated;select pg_temp.claim(5);select public.account_profile('prune-avatar',null,jsonb_build_object('id',current_setting('account.asset')::jsonb->>'id'));
 reset role;select pg_temp.ok(not exists(select 1 from private.account_avatar_assets where id=(current_setting('account.asset')::jsonb->>'id')::uuid),'completed owner cleanup prunes ledger');
 select pg_temp.ok((select display_name='Synthetic Learner' from public.profiles where id='10000000-0000-0000-0000-000000000005'),'shared profile name stays consistent');
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'manual organization provisioning restriction preserved');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'manual organization provisioning restriction preserved');
 
 set local role authenticated;select pg_temp.claim(5);
 select set_config('account.expired',public.account_profile('begin-avatar',3,jsonb_build_object('size',50,'sha256',repeat('b',64)))::text,true);

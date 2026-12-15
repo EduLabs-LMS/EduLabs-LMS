@@ -45,8 +45,8 @@ select pg_temp.expect_error($sql$insert into public.lesson_progress(offering_id,
 select pg_temp.expect_error($sql$insert into public.lesson_progress(offering_id,lesson_id,user_id,status,started_at) values('60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000005','in_progress',now())$sql$,'42501','a direct progress insert is closed (progress is saved by save_segment_progress)');
 select pg_temp.expect_error($sql$update public.lesson_progress set status='completed',completed_at=now() where user_id=auth.uid()$sql$,'42501','a student cannot mark a lesson completed directly');
 -- Managed provisioning: a student cannot bootstrap a tenant through either layer.
-select pg_temp.expect_error($sql$select public.create_organization('Temporary test tenant','temporary-rls-test')$sql$,'42501','student cannot create organization through public RPC');
-select pg_temp.expect_error($sql$select private.create_organization('Temporary test tenant','temporary-rls-test')$sql$,'42501','student cannot invoke private organization creator');
+select pg_temp.expect_error($sql$select public.create_organization('Temporary test tenant','temporary-rls-test')$sql$,'42883','create_organization is gone: a student cannot create an organization through the public RPC');
+select pg_temp.expect_error($sql$select private.create_organization('Temporary test tenant','temporary-rls-test')$sql$,'42883','create_organization is gone: a student cannot invoke the private organization creator');
 
 -- Organization A owner has no role in B.
 select set_config('request.jwt.claims','{"iss":"https://gmvouqgjbtbkbhrdruzu.supabase.co/auth/v1","aud":"authenticated","sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',true);
@@ -96,7 +96,7 @@ set local role anon;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 select pg_temp.expect_error('select * from public.courses','42501','anonymous cannot read private catalog');
 select pg_temp.expect_error('select * from public.profiles','42501','anonymous cannot read profiles');
-select pg_temp.expect_error($sql$select public.create_organization('attack','attack')$sql$,'42501','anonymous cannot invoke write RPC');
+select pg_temp.expect_error($sql$select public.create_organization('attack','attack')$sql$,'42883','create_organization is gone: anonymous cannot invoke it');
 reset role;
 select jsonb_build_object('passed',count(*),'failed',0,'checks',jsonb_agg(name order by name)) as authorization_test_results from test_results;
 rollback;

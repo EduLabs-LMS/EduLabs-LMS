@@ -24,6 +24,6 @@ reset role;set local role authenticated;select pg_temp.claim(5);
 select pg_temp.ok(public.notification_command('preferences','{}') @> '[{"event_type":"exam_released","in_app":false}]','fresh role/session context restores persisted values');
 reset role;
 select pg_temp.ok((select count(*)=2 from public.notification_preferences where user_id='10000000-0000-0000-0000-000000000005'),'privileged persisted-state verification confirms two own rows');
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'organization provisioning security unchanged');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'organization provisioning security unchanged');
 select count(*) settings_tests from pg_temp.settings_results;
 rollback;

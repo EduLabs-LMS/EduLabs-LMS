@@ -13,7 +13,7 @@ select pg_temp.ok(not has_function_privilege('anon','public.student_administrati
 select pg_temp.ok(not has_table_privilege('authenticated','private.student_access_links','select'),'link hashes private');
 select pg_temp.ok(not has_table_privilege('authenticated','public.enrollment_requests','insert'),'no direct request writes');
 select pg_temp.ok(not has_function_privilege('authenticated','private.student_link_issuer(uuid,uuid)','execute'),'internal issuer helper private');
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'manual provisioning unchanged');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'manual provisioning unchanged');
 select pg_temp.ok(bool_and(proconfig=array['search_path=""']||case when proname='student_administration' then array['lock_timeout=3s'] else array[]::text[] end),'new definer paths fixed (student_administration also carries lock_timeout 3s, track 6)') from pg_proc where pronamespace='private'::regnamespace and proname in ('student_administration','student_link_issuer','bump_enrollment_admin_version');
 select pg_temp.claim(31);set local role authenticated;
 select pg_temp.ok((select count(*)=0 from public.courses),'registration alone grants no course');

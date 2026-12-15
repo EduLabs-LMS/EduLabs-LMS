@@ -12,7 +12,7 @@ select pg_temp.ok(not has_function_privilege('authenticated','private.materializ
 select pg_temp.ok(not has_function_privilege('authenticated','private.snapshot_group_roster(uuid)','execute'),'internal snapshot not exposed');
 select pg_temp.ok(not has_table_privilege('authenticated','public.study_groups','insert'),'direct group insert revoked');
 select pg_temp.ok(not has_table_privilege('authenticated','public.session_attendance','update'),'direct attendance update revoked');
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'organization provisioning restriction preserved');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'organization provisioning restriction preserved');
 set local role authenticated;
 select pg_temp.claim(5);
 select pg_temp.denied($q$select public.group_command(null,'create',null,'{"offeringId":"60000000-0000-0000-0000-000000000001","name":"Forbidden","mode":"online"}')$q$,'42501','student create denied');

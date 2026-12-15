@@ -147,6 +147,6 @@ select pg_temp.ok((select content->>'text'='Updated lesson-wide notes' and conte
 select pg_temp.claim(6);
 select pg_temp.denied($s$select public.edit_learning_content(current_setting('lessons.course')::uuid,'edit_block',current_setting('lessons.block')::uuid,null,(select updated_at from public.lesson_blocks where id=current_setting('lessons.block')::uuid),'{"text":"Student overwrite"}')$s$,'42501','student cannot edit lesson-wide blocks');
 reset role;
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'organization provisioning restriction preserved');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'organization provisioning restriction preserved');
 select count(*) as lesson_tests from lesson_results;
 rollback;

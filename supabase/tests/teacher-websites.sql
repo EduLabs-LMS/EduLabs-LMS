@@ -180,6 +180,6 @@ select pg_temp.denied($q$select pg_temp.cmd('domain.rotate',jsonb_build_object('
 reset role;update public.organizations set status='suspended' where id='20000000-0000-0000-0000-000000000001';
 set local role anon;select pg_temp.ok(public.public_teacher_catalog('fictional-academy') is null,'inactive organization suppresses public website');
 reset role;select pg_temp.ok((select count(*)>8 from private.website_audit),'immutable audit evidence recorded');
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'manual organization provisioning restriction unchanged');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'manual organization provisioning restriction unchanged');
 select count(*) as teacher_website_tests from website_results;
 rollback;

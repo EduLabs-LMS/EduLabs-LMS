@@ -9,7 +9,7 @@ select pg_temp.ok(not has_function_privilege('authenticated','public.notificatio
 select pg_temp.ok(not has_function_privilege('authenticated','private.emit_notification(text,text,uuid,uuid,uuid[])','execute'),'student cannot invent events');
 select pg_temp.ok(not has_table_privilege('authenticated','private.support_operators','insert'),'no self operator provisioning');
 select pg_temp.ok(not has_table_privilege('authenticated','private.organization_support_staff','insert'),'no self support assignment');
-select pg_temp.ok(not has_function_privilege('authenticated','public.create_organization(text,text)','execute'),'organization security preserved');
+select pg_temp.ok(to_regprocedure('public.create_organization(text,text)') is null,'organization security preserved');
 select pg_temp.ok(bool_and(proconfig=array['search_path=""']||case when proname in ('support_command','notification_command','notification_worker','emit_notification') then array['lock_timeout=3s'] else array[]::text[] end),'all new definer search paths fixed (the four that lock also carry lock_timeout 3s, track 6)') from pg_proc where pronamespace='private'::regnamespace and proname in ('support_staff_for','support_access','support_command','notification_command','notification_worker','emit_notification');
 select set_config('ns.initial_unread',(select count(*) from public.notifications where recipient_id='10000000-0000-0000-0000-000000000005' and in_app and read_at is null)::text,true);
 select set_config('ns.initial_lessons',(select count(*) from public.notifications where event_type='lesson_published')::text,true);

@@ -25,15 +25,17 @@ begin
   'role','authenticated','email_verified',true,'auth_time',floor(extract(epoch from now()))::bigint,
   'sub','org-security-'||current_setting('org_test.run')||'-'||label)::text,true);
 end $$;
+create function pg_temp.gone(statement text,label text) returns void language plpgsql set search_path='' as $$
+declare caught text;
+begin
+ begin execute statement; exception when others then get stacked diagnostics caught=returned_sqlstate; end;
+ if caught is null or caught not in ('42883','42501') then raise exception 'FAILED %, SQLSTATE %',label,caught; end if;
+ insert into pg_temp.org_test_results values(label);
+end $$;
 
-select pg_temp.ok(not has_function_privilege(r,f,'EXECUTE'),r||' cannot execute '||f)
-from unnest(array['anon','authenticated']) r
-cross join unnest(array['public.create_organization(text,text)','private.create_organization(text,text)']) f;
-select pg_temp.ok(has_function_privilege('postgres',f,'EXECUTE'),'postgres retains '||f)
+-- create_organization is dropped (cleanup migration 20261226120000, A1-08): manual organization creation is not closed by a grant any more, it does not exist.
+select pg_temp.ok(to_regprocedure(f) is null,f||' no longer exists')
 from unnest(array['public.create_organization(text,text)','private.create_organization(text,text)']) f;
-select pg_temp.ok(has_function_privilege('service_role','public.create_organization(text,text)','EXECUTE')
- and not has_function_privilege('service_role','private.create_organization(text,text)','EXECUTE'),
- 'existing service_role function privileges unchanged');
 
 -- Create synthetic active Firebase profiles through the unchanged identity workflow.
 set local role authenticated;
@@ -95,8 +97,8 @@ set local role authenticated;
 do $$ declare label text; begin
  foreach label in array array['student','owner-a','admin-a','teacher-a'] loop
   perform pg_temp.claim(label);
-  perform pg_temp.denied($s$select public.create_organization('Forbidden','org-security-forbidden-'||current_setting('org_test.run'))$s$,label||' denied public RPC');
-  perform pg_temp.denied($s$select private.create_organization('Forbidden','org-security-forbidden-'||current_setting('org_test.run'))$s$,label||' denied private function');
+  perform pg_temp.gone($s$select public.create_organization('Forbidden','org-security-forbidden-'||current_setting('org_test.run'))$s$,label||' public RPC is gone');
+  perform pg_temp.gone($s$select private.create_organization('Forbidden','org-security-forbidden-'||current_setting('org_test.run'))$s$,label||' private function is gone');
  end loop;
 end $$;
 select pg_temp.claim('student');
@@ -105,8 +107,8 @@ select pg_temp.denied($s$insert into public.organization_memberships(organizatio
 select pg_temp.denied($s$select public.create_teacher_course(current_setting('org_test.a')::uuid,'Forbidden','forbidden')$s$,'student cannot create teacher content');
 set local role anon;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
-select pg_temp.denied($s$select public.create_organization('Forbidden','org-security-anon')$s$,'anonymous public RPC denied');
-select pg_temp.denied($s$select private.create_organization('Forbidden','org-security-anon')$s$,'anonymous private function denied');
+select pg_temp.gone($s$select public.create_organization('Forbidden','org-security-anon')$s$,'anonymous public RPC is gone');
+select pg_temp.gone($s$select private.create_organization('Forbidden','org-security-anon')$s$,'anonymous private function is gone');
 reset role;
 select pg_temp.ok((select count(*)::text from public.organizations)=current_setting('org_test.organization_count'),'denied calls create no organizations');
 select pg_temp.ok((select count(*)::text from public.organization_memberships)=current_setting('org_test.membership_count'),'denied calls create no memberships');

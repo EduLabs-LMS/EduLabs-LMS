@@ -2013,10 +2013,6 @@ export type Database = {
         Args: { p_asset_id: string }
         Returns: undefined
       }
-      create_organization: {
-        Args: { p_name: string; p_slug: string }
-        Returns: string
-      }
       course_run: { Args: { p_course_id: string }; Returns: string }
       course_update: {
         Args: { p_course_id: string; p_fields: Json; p_revision: string }
@@ -2082,15 +2078,6 @@ export type Database = {
       }
       homework_history: {
         Args: { p_page?: number; p_submission: string }
-        Returns: Json
-      }
-      homework_inbox: {
-        Args: {
-          p_assignment?: string | null
-          p_offering: string
-          p_page?: number
-          p_search?: string
-        }
         Returns: Json
       }
       homework_lifecycle: {

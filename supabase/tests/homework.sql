@@ -124,7 +124,6 @@ select pg_temp.ok((public.get_homework(current_setting('hw.file')::uuid)->'submi
 select pg_temp.ok((public.homework_history(current_setting('hw.file_sub')::uuid)->'rows'->0->'annotations'->0->>'page')::int=2,'prior released annotation snapshot preserved');
 select pg_temp.claim(2);
 select pg_temp.ok((public.homework_history(current_setting('hw.file_sub')::uuid)->>'total')::int=4,'staff correction and annotation audit persists');
-select pg_temp.ok((public.homework_inbox('60000000-0000-0000-0000-000000000001',null,'',0)->>'total')::int=2,'inbox counts actual submissions without a hard 100 cap');
 select set_config('hw.file_clone',public.homework_lifecycle(current_setting('hw.file')::uuid,'clone',2)::text,true);
 select set_config('hw.clone_task',(public.homework_upload(current_setting('hw.file_clone')::uuid,'clone-tasks')->0)::text,true);
 select pg_temp.ok(current_setting('hw.clone_task')::jsonb->>'path'<>current_setting('hw.solution_path'),'clone has an independent physical solution path');
@@ -153,7 +152,6 @@ select pg_temp.ok(not private.homework_storage('lms-homework',current_setting('h
 select pg_temp.claim(4);
 select pg_temp.denied($s$select public.homework_lifecycle(current_setting('hw.file')::uuid,'unpublish',1)$s$,'PT409','author revision checked independently of grading');
 select pg_temp.claim(3);
-select pg_temp.denied($s$select public.homework_inbox('60000000-0000-0000-0000-000000000001')$s$,'42501','cross tenant inbox denied');
 select pg_temp.denied($s$select public.homework_history(current_setting('hw.file_sub')::uuid)$s$,'42501','cross tenant correction history denied');
 select pg_temp.claim(2);
 do $$ declare d jsonb;q jsonb;items jsonb:='[]';qid uuid;optid uuid;begin
@@ -188,8 +186,6 @@ select pg_temp.denied($s$select public.homework_revisions(current_setting('hw.fi
 select pg_temp.claim(3);
 select pg_temp.denied($s$select public.homework_revisions(current_setting('hw.file')::uuid,0)$s$,'42501','cross tenant revision pagination denied');
 select pg_temp.claim(2);
-select pg_temp.ok((public.homework_inbox('60000000-0000-0000-0000-000000000001',current_setting('hw.file')::uuid,'',2)->>'total')::int=62,'inbox assignment filter keeps full total across pages');
-select pg_temp.ok(jsonb_array_length(public.homework_inbox('60000000-0000-0000-0000-000000000001',current_setting('hw.file')::uuid,'',2)->'rows')=12,'inbox last page has remaining synthetic submissions');
 reset role;
 update public.enrollments set expires_at=now()-interval '1 second' where offering_id='60000000-0000-0000-0000-000000000001' and user_id='10000000-0000-0000-0000-000000000005';
 set local role authenticated;select pg_temp.claim(5);
