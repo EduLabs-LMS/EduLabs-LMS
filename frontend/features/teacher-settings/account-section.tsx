@@ -51,7 +51,6 @@ export function TeacherAccountSection({ spaces = [] }: { spaces?: SpaceRow[] }) 
                 <span className="d-filled-val d-wrap-all"><bdi dir="ltr">{user.email || ui('Email not available')}</bdi></span>
               </div>
             </div>
-            <p className="d-meta"><L id="settings.manage_your_name_photo_and" /></p>
           </div>
           {accountStatus?.loading && <p role="status" className="d-meta"><L id="settings.refreshing_your_profile" /></p>}
         </>}
@@ -62,7 +61,6 @@ export function TeacherAccountSection({ spaces = [] }: { spaces?: SpaceRow[] }) 
     {user && <section aria-labelledby="ts-session-h" className="d-signout-row">
       <div className="d-row-body">
         <h2 id="ts-session-h" className="d-label"><L id="navigation.sign_out" /></h2>
-        <p className="d-meta"><L id="settings.sign_out_of_edulabs_on" /></p>
       </div>
       <Button type="button" variant="destructive" onClick={() => void logout()} disabled={busy}><Icon name="logout" size={18} />{busy ? <L id="account.signingOut" /> : <L id="navigation.sign_out" />}</Button>
       {error && <p role="alert" className="d-field-error d-row-note">{error}</p>}

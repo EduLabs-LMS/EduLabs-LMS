@@ -43,7 +43,6 @@ export function FrameSettings() {
           },
         ]}
       />
-      <p className="d-meta"><L id={prefs.sidebarStyle === 'floating' ? 'ts.frame.sidebar.floating_desc' : 'ts.frame.sidebar.docked_desc'} /></p>
     </section>
 
     <section aria-labelledby="frame-bar-h" className="d-card d-card--pad d-stack-sm d-mobile-only" data-mobile-settings>
@@ -68,7 +67,6 @@ export function FrameSettings() {
           },
         ]}
       />
-      <p className="d-meta"><L id={prefs.iconsOnly ? 'ts.frame.bar.icons_desc' : 'ts.frame.bar.labels_desc'} /></p>
     </section>
 
     <section aria-labelledby="frame-surface-h" className="d-card d-card--pad d-stack-sm" data-surface-settings>
@@ -93,7 +91,6 @@ export function FrameSettings() {
           },
         ]}
       />
-      <p className="d-meta"><L id="ts.frame.glass.help" /></p>
     </section>
   </div>;
 }

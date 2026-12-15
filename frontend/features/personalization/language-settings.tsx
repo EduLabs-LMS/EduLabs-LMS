@@ -25,7 +25,6 @@ export function LanguageSettings() {
           }))}
         />
       </div>
-      <p id="language-scope" className="d-meta"><L id="language.scope" /></p>
       <p role="status" className="sr-only"><L id={mounted ? 'language.active' : 'language.loading'} /></p>
       {storageError && <p role="alert" className="d-field-error"><L id="language.blocked" /></p>}
     </section>;

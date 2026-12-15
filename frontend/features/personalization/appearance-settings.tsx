@@ -43,7 +43,7 @@ export function AppearanceSettings() {
    const { Icon, label, description } = options[mode];
    return { value: mode, name: ui(label), label: <L text={label}/>, icon: teacher ? undefined : <Icon aria-hidden className="h-5 w-5" />, preview: teacher ? <AppearancePreview mode={mode} /> : undefined, description: teacher ? undefined : <L text={description}/> };
   })} /></div>
-  <p role="status" aria-live="polite" className={teacher ? 'd-meta' : 'mt-4 text-sm text-muted-foreground'}>{!mounted ? <L id="appearance.loading"/> : theme === 'system' ? <L id="appearance.following" values={{mode:ui(resolvedTheme === 'dark'?'Dark':'Light').toLowerCase()}}/> : <L id={theme === 'dark'?'appearance.darkActive':'appearance.lightActive'}/>}</p>
+  <p role="status" aria-live="polite" className={teacher ? 'sr-only' : 'mt-4 text-sm text-muted-foreground'}>{!mounted ? <L id="appearance.loading"/> : theme === 'system' ? <L id="appearance.following" values={{mode:ui(resolvedTheme === 'dark'?'Dark':'Light').toLowerCase()}}/> : <L id={theme === 'dark'?'appearance.darkActive':'appearance.lightActive'}/>}</p>
   {storageError && <p role="alert" className={teacher ? 'd-field-error' : 'mt-3 text-sm text-amber-800'}><L id="settings.this_browser_is_preventing_appearance"/></p>}
  </section>;
 }

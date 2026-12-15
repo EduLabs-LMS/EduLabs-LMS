@@ -2,7 +2,7 @@
 import { TeacherSurface } from '@/frontend/components/design/surface';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { BrandLogo } from '@/frontend/components/brand-logo';
 import { Avatar, Icon, type IconName } from '@/frontend/components/design';
 import Footer, { FooterCredits } from '@/frontend/components/footer';
@@ -379,6 +379,136 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
 }
 
 /**
+ * Native Material You overlay scrollbar integrated into the rounded desktop tab frame (.d-panel).
+ * Hidden when idle; smoothly reveals on scroll or pointer hover along the inline-end edge,
+ * supports direct thumb dragging and track jumping, and never shifts page layout.
+ */
+function PanelScrollbar({ target, pathname }: { target: RefObject<HTMLDivElement | null>; pathname: string }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragRef = useRef<{ startY: number; startTop: number; maxScroll: number; maxThumbTop: number } | null>(null);
+  const [metrics, setMetrics] = useState<{ visible: boolean; height: number; top: number }>({ visible: false, height: 0, top: 0 });
+  const [scrolling, setScrolling] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [dragging, setDragging] = useState(false);
+
+  const measure = useCallback(() => {
+    const el = target.current;
+    const track = trackRef.current;
+    if (!el) return;
+    const { scrollHeight, clientHeight, scrollTop } = el;
+    const maxScroll = scrollHeight - clientHeight;
+    if (maxScroll <= 2) {
+      setMetrics(prev => (prev.visible ? { visible: false, height: 0, top: 0 } : prev));
+      return;
+    }
+    const trackH = track?.clientHeight || Math.max(1, clientHeight - 44);
+    const ratio = clientHeight / scrollHeight;
+    const height = Math.max(36, Math.min(trackH, Math.round(trackH * ratio)));
+    const maxThumbTop = Math.max(1, trackH - height);
+    const top = Math.round((scrollTop / maxScroll) * maxThumbTop);
+    setMetrics(prev => (prev.visible && prev.height === height && prev.top === top ? prev : { visible: true, height, top }));
+  }, [target]);
+
+  useEffect(() => {
+    const el = target.current;
+    if (!el) return;
+    const scheduleMeasure = () => requestAnimationFrame(measure);
+    scheduleMeasure();
+
+    const onScroll = () => {
+      measure();
+      setScrolling(true);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+      hideTimer.current = setTimeout(() => setScrolling(false), 900);
+    };
+
+    el.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', scheduleMeasure);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleMeasure) : null;
+    if (ro) {
+      ro.observe(el);
+      if (el.firstElementChild) ro.observe(el.firstElementChild);
+    }
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(scheduleMeasure) : null;
+    if (mo) mo.observe(el, { childList: true, subtree: true });
+
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', scheduleMeasure);
+      ro?.disconnect();
+      mo?.disconnect();
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, [measure, pathname, target]);
+
+  const onThumbDown = (e: PointerEvent<HTMLDivElement>) => {
+    const el = target.current;
+    const track = trackRef.current;
+    if (!el || !track || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
+    const maxThumbTop = Math.max(1, track.clientHeight - metrics.height);
+    dragRef.current = { startY: e.clientY, startTop: el.scrollTop, maxScroll, maxThumbTop };
+    setDragging(true);
+  };
+
+  const onThumbMove = (e: PointerEvent<HTMLDivElement>) => {
+    const el = target.current;
+    const d = dragRef.current;
+    if (!el || !d) return;
+    const deltaY = e.clientY - d.startY;
+    el.scrollTop = Math.max(0, Math.min(d.maxScroll, d.startTop + (deltaY / d.maxThumbTop) * d.maxScroll));
+  };
+
+  const onThumbUp = () => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  const onTrackDown = (e: PointerEvent<HTMLDivElement>) => {
+    const el = target.current;
+    const track = trackRef.current;
+    if (!el || !track || e.target !== track || e.button !== 0) return;
+    const rect = track.getBoundingClientRect();
+    const clickY = e.clientY - rect.top - metrics.height / 2;
+    const maxThumbTop = Math.max(1, rect.height - metrics.height);
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    const nextTop = Math.max(0, Math.min(1, clickY / maxThumbTop)) * maxScroll;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: nextTop, behavior: calm ? 'auto' : 'smooth' });
+  };
+
+  const shown = metrics.visible && (scrolling || hovered || dragging);
+
+  return <div
+    aria-hidden="true"
+    data-frame-scrollbar
+    data-overflow={metrics.visible ? 'true' : 'false'}
+    data-shown={shown ? 'true' : 'false'}
+    data-hovered={hovered ? 'true' : 'false'}
+    data-dragging={dragging ? 'true' : 'false'}
+    className="d-fscroll"
+    onPointerEnter={() => setHovered(true)}
+    onPointerLeave={() => setHovered(false)}
+  >
+    <div ref={trackRef} className="d-fscroll-track" onPointerDown={onTrackDown}>
+      {metrics.visible && <div
+        className="d-fscroll-thumb"
+        style={{ height: `${metrics.height}px`, transform: `translateY(${metrics.top}px)` }}
+        onPointerDown={onThumbDown}
+        onPointerMove={onThumbMove}
+        onPointerUp={onThumbUp}
+        onPointerCancel={onThumbUp}
+      />}
+    </div>
+  </div>;
+}
+
+/**
  * The teacher app frame:
  * - Desktop: 232 px sidebar on canvas beside a rounded 28 px content panel.
  * - Phone: 64 px logo header with soft bottom fade, and a 5-slot M3 Expressive bottom bar with center photo Home + hold-for-account menu.
@@ -388,6 +518,7 @@ export function TeacherFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
   const noTabs = attendancePathPattern.test(pathname);
   const main = useRef<HTMLElement>(null);
+  const panelScroll = useRef<HTMLDivElement>(null);
   const prefs = useFramePrefs();
   notePageRender(pathname);
   usePageEntry(main, pathname);
@@ -401,11 +532,12 @@ export function TeacherFrame({ children }: { children: React.ReactNode }) {
       <DesktopSidebar pathname={pathname} />
       <div className="d-main">
         <div className="d-panel">
-          <div className="d-panel-scroll">
+          <div ref={panelScroll} className="d-panel-scroll">
             <main ref={main} data-enter="" className="d-main-inner"><TeacherSurface>{children}</TeacherSurface></main>
             <div className="hidden md:block"><Footer audience="teacher" /></div>
             <p data-teacher-phone-footer className="d-phone-footer"><FooterCredits /></p>
           </div>
+          <PanelScrollbar target={panelScroll} pathname={pathname} />
         </div>
       </div>
       {!noTabs && <BottomTabs pathname={pathname} iconsOnly={prefs.iconsOnly} />}

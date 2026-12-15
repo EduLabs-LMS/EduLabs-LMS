@@ -250,8 +250,9 @@ html[data-design="new"] .d-logo--phone .d-logo-mark { height: 33px; }
   /* Permanent rounded frame around the opened tab on desktop: top, bottom, and sides stay visible while the tab scrolls inside */
   html[data-design="new"] .d-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
   html[data-design="new"] .d-main { height: 100%; min-height: 0; padding-block: 16px; padding-inline-end: 16px; overflow: hidden; }
-  html[data-design="new"] .d-panel { height: 100%; min-height: 0; background: var(--d-surface); border-radius: var(--d-radius-panel); overflow: hidden; }
-  html[data-design="new"] .d-panel-scroll { height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--d-meta) 36%, transparent) transparent; }
+  html[data-design="new"] .d-panel { position: relative; height: 100%; min-height: 0; background: var(--d-surface); border-radius: var(--d-radius-panel); overflow: hidden; }
+  html[data-design="new"] .d-panel-scroll { height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+  html[data-design="new"] .d-panel-scroll::-webkit-scrollbar { display: none; }
   html[data-design="new"] .d-panel footer { background: transparent; border-top: 1px solid var(--d-divider); }
   html[data-design="new"] .d-main-inner { padding: 30px 40px 44px; max-width: calc(var(--d-content-max) + 80px); }
 }
@@ -2366,6 +2367,81 @@ html[data-design="new"] .d-correct-rail .d-correct-student[aria-current="true"] 
 }
 [data-wizard-card] { align-items: stretch; width: 100%; }
 [data-wizard-card] .d-field { width: 100%; }
+
+/* Native M3E auto-hide overlay scrollbar integrated into the rounded desktop tab frame */
+.d-fscroll {
+  display: none;
+}
+@media (min-width: 768px) and (pointer: fine) {
+  .d-fscroll {
+    position: absolute;
+    inset-block: 22px;
+    inset-inline-end: 4px;
+    z-index: 35;
+    width: 16px;
+    display: flex;
+    justify-content: flex-end;
+    padding-inline: 4px;
+    pointer-events: auto;
+    user-select: none;
+    touch-action: none;
+  }
+  .d-fscroll[data-overflow="false"] {
+    display: none;
+  }
+  .d-fscroll-track {
+    position: relative;
+    width: 8px;
+    height: 100%;
+    border-radius: 999px;
+    background: transparent;
+    opacity: 0;
+  }
+  .d-fscroll[data-shown="true"] .d-fscroll-track {
+    opacity: 1;
+  }
+  .d-fscroll[data-hovered="true"] .d-fscroll-track,
+  .d-fscroll[data-dragging="true"] .d-fscroll-track {
+    background: color-mix(in srgb, var(--d-deep) 8%, transparent);
+  }
+  .d-fscroll-thumb {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 1.5px;
+    width: 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--d-deep) 34%, transparent);
+    cursor: grab;
+  }
+  .d-fscroll[data-hovered="true"] .d-fscroll-thumb {
+    inset-inline-end: 0;
+    width: 8px;
+    background: color-mix(in srgb, var(--d-deep) 56%, transparent);
+  }
+  .d-fscroll[data-dragging="true"] .d-fscroll-thumb {
+    inset-inline-end: 0;
+    width: 8px;
+    background: var(--d-deep);
+    cursor: grabbing;
+  }
+  html[data-design="new"] .d-shell[data-glass="on"] .d-fscroll[data-hovered="true"] .d-fscroll-track,
+  html[data-design="new"] .d-shell[data-glass="on"] .d-fscroll[data-dragging="true"] .d-fscroll-track {
+    background: color-mix(in srgb, var(--d-raised) 36%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .d-fscroll-track {
+      transition: opacity 320ms var(--d-ease-fx), background-color 150ms var(--d-ease-fx);
+    }
+    .d-fscroll[data-shown="true"] .d-fscroll-track {
+      transition: opacity 120ms var(--d-ease-fx), background-color 150ms var(--d-ease-fx);
+    }
+    .d-fscroll-thumb {
+      transition: width 140ms var(--d-spr-fast), inset-inline-end 140ms var(--d-spr-fast), background-color 140ms var(--d-ease-fx);
+    }
+  }
+}
 
 /* ---------------------------------------------------------------- The Helper (TEACHER_UI_SPEC.md, "Helper animation": soft, never harsh)
    The dim fades in (250 ms) in a soft dark green, never black; the spotlight glides between targets (350 ms, ease-out) with a rounded cut-out
