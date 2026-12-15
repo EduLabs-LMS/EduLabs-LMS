@@ -281,12 +281,19 @@ html[data-design="new"] .d-logo--phone .d-logo-mark { height: 33px; }
 .d-profile[data-active="true"]:hover { background: var(--d-nav-active-bg); }
 .d-profile:focus-visible { outline: 2px solid var(--d-focus); outline-offset: var(--d-focus-offset); }
 
-/* Desktop growing profile pop-up menu: physically extends upward out of the profile pill with M3E spring + collected Settings sub-menu */
+/* Desktop sideways-extending profile pop-out menu:
+   Keeps the profile pill in place on the sidebar and extends ONE continuous L-shaped surface (with a concave fillet)
+   directly sideways out of the sidebar edge into the workspace, plus a smoothly collected Settings sub-menu inside it. */
 .d-desktop-scrim { position: fixed; inset: 0; z-index: 55; background: transparent; }
-.d-pgrow { position: absolute; bottom: 0; inset-inline-start: 0; width: 256px; z-index: 60; display: flex; flex-direction: column; transform-origin: bottom center; }
-.d-pgrow-seg { width: 100%; background: var(--d-raised); border-radius: 24px; box-shadow: var(--d-menu-shadow); }
-.d-pgrow-out { padding: 6px; margin-bottom: 6px; border-radius: 20px; }
-.d-pgrow-card { padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.d-pwing { position: absolute; bottom: 0; inset-inline-start: 0; z-index: 60; display: flex; align-items: flex-end; transform-origin: 0 100%; filter: drop-shadow(0 12px 28px rgba(16, 24, 12, 0.16)) drop-shadow(0 1px 2px rgba(16, 24, 12, 0.08)); }
+[dir="rtl"] .d-pwing { transform-origin: 100% 100%; }
+html.dark .d-pwing { filter: drop-shadow(0 0 1px #2F372B) drop-shadow(0 14px 30px rgba(0, 0, 0, 0.52)); }
+.d-pwing-tab { position: relative; flex: none; width: 204px; height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; border: 0; background: var(--d-raised); color: var(--d-ink); font: inherit; text-align: start; cursor: pointer; border-start-start-radius: 26px; border-end-start-radius: 26px; border-start-end-radius: 0; border-end-end-radius: 0; }
+.d-pwing-tab .d-avatar { width: 32px; height: 32px; font-size: 12px; }
+.d-pwing-tab:focus-visible { outline: 2px solid var(--d-focus); outline-offset: -2px; }
+.d-pwing-fillet { position: absolute; bottom: 100%; inset-inline-end: 0; width: 18px; height: 18px; background: var(--d-raised); pointer-events: none; -webkit-mask: radial-gradient(circle at 0 0, transparent 17.5px, #000 18px); mask: radial-gradient(circle at 0 0, transparent 17.5px, #000 18px); }
+[dir="rtl"] .d-pwing-fillet { -webkit-mask: radial-gradient(circle at 100% 0, transparent 17.5px, #000 18px); mask: radial-gradient(circle at 100% 0, transparent 17.5px, #000 18px); }
+.d-pwing-panel { flex: none; width: 256px; padding: 8px; background: var(--d-raised); border-start-start-radius: 24px; border-start-end-radius: 24px; border-end-end-radius: 24px; border-end-start-radius: 0; display: flex; flex-direction: column; gap: 2px; }
 .d-pgrow-email { margin: 0; padding: 6px 12px 4px; font-size: 12px; line-height: 1.35; color: var(--d-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .d-pgrow-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--d-ink); text-align: start; cursor: pointer; text-decoration: none; }
 .d-pgrow-item .d-icon { color: var(--d-text-2); }
@@ -306,7 +313,7 @@ html[data-design="new"] .d-logo--phone .d-logo-mark { height: 33px; }
 .d-pgrow-split--open .d-pgrow-chev { transform: rotate(-90deg); }
 [dir="rtl"] .d-pgrow-split--open .d-pgrow-chev { transform: scaleX(-1) rotate(-90deg); }
 
-/* Collected Settings sub-menu animating smoothly inside the growing pop-up container */
+/* Collected Settings sub-menu animating smoothly inside the extended pop-out panel */
 .d-psub { display: grid; grid-template-rows: 0fr; opacity: 0; }
 .d-psub[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .d-psub-clip { overflow: hidden; min-height: 0; }
@@ -323,11 +330,6 @@ html[data-design="new"] .d-psub-toggle .d-switch-thumb { top: 6px; inset-inline-
 html[data-design="new"] .d-psub-toggle .d-switch[aria-checked="true"] .d-switch-thumb { top: 3px; inset-inline-start: 21px; width: 20px; height: 20px; }
 
 .d-pgrow-sep { height: 1px; background: var(--d-line); margin: 4px 6px; }
-.d-pgrow-base { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 8px; border: 0; border-radius: 18px; background: none; font: inherit; color: var(--d-ink); text-align: start; cursor: pointer; }
-.d-pgrow-base .d-avatar { width: 32px; height: 32px; font-size: 12px; }
-.d-pgrow-base:hover { background: var(--d-hover); }
-.d-pgrow-base:focus-visible { outline: 2px solid var(--d-focus); outline-offset: -2px; }
-.d-pgrow-close-ic { margin-inline-start: auto; color: var(--d-meta); }
 .d-profile-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .d-profile-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .d-profile-text .d-label { font-size: 14px; font-weight: 600; line-height: 1.25; }
@@ -440,7 +442,9 @@ html[data-design="new"]:has([data-glass="on"]) .d-menu,
 html[data-design="new"]:has([data-glass="on"]) .d-dialog,
 html[data-design="new"]:has([data-glass="on"]) .d-select-list,
 html[data-design="new"]:has([data-glass="on"]) .d-picker-pop,
-html[data-design="new"] .d-shell[data-glass="on"] .d-pgrow-seg {
+html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-tab,
+html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-fillet,
+html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-panel {
   background: color-mix(in srgb, var(--d-raised) 76%, transparent);
   -webkit-backdrop-filter: blur(32px) saturate(1.6);
   backdrop-filter: blur(32px) saturate(1.6);
@@ -479,7 +483,9 @@ html[data-design="new"] .d-shell[data-glass="on"] .d-psub-inner {
   html[data-design="new"]:has([data-glass="on"]) .d-dialog,
   html[data-design="new"]:has([data-glass="on"]) .d-select-list,
   html[data-design="new"]:has([data-glass="on"]) .d-picker-pop,
-  html[data-design="new"] .d-shell[data-glass="on"] .d-pgrow-seg { background: var(--d-raised); }
+  html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-tab,
+  html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-fillet,
+  html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-panel { background: var(--d-raised); }
 }
 @media (prefers-reduced-transparency: reduce) {
   html[data-design="new"] .d-shell[data-glass="on"] .d-phone-header,
@@ -493,7 +499,9 @@ html[data-design="new"] .d-shell[data-glass="on"] .d-psub-inner {
   html[data-design="new"]:has([data-glass="on"]) .d-dialog,
   html[data-design="new"]:has([data-glass="on"]) .d-select-list,
   html[data-design="new"]:has([data-glass="on"]) .d-picker-pop,
-  html[data-design="new"] .d-shell[data-glass="on"] .d-pgrow-seg { background: var(--d-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-tab,
+  html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-fillet,
+  html[data-design="new"] .d-shell[data-glass="on"] .d-pwing-panel { background: var(--d-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
   html[data-design="new"] .d-shell[data-glass="on"] .d-scrim,
   html[data-design="new"]:has([data-glass="on"]) .d-dialog-overlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
@@ -579,7 +587,7 @@ html[lang] h2.d-hero-heading { font-family: var(--d-font-body); font-weight: 400
   html[data-design="new"] .d-switch-thumb { transition: transform 120ms ease-out; }
 
   /* Cards and rows rise on a page's first render only: main[data-enter] exists for that moment and no longer (frontend/lib/page-entry.ts), so a data refresh never animates. */
-  html[data-design="new"] main[data-enter] :is(.d-card, .d-hero, .d-row, .shadow-hard, li):not(:has(.d-sticky-bar, .fixed)) { animation: d-enter 220ms ease-out backwards; animation-delay: calc(var(--d-i, 0) * 30ms); }
+  html[data-design="new"] main[data-enter] :is(.d-card, .d-hero, .d-row, .shadow-hard, li):not(:has(.d-sticky-bar, .fixed)) { animation: d-enter 140ms ease-out backwards; animation-delay: calc(var(--d-i, 0) * 30ms); }
   html[data-design="new"] main[data-enter] :is(.d-card, .d-hero, .d-row, .shadow-hard, li):nth-child(n+2) { --d-i: 1; }
   html[data-design="new"] main[data-enter] :is(.d-card, .d-hero, .d-row, .shadow-hard, li):nth-child(n+3) { --d-i: 2; }
   html[data-design="new"] main[data-enter] :is(.d-card, .d-hero, .d-row, .shadow-hard, li):nth-child(n+4) { --d-i: 3; }
@@ -1608,46 +1616,77 @@ html[data-design="new"] .d-picker-pop { border-width: 0; }
   }
   @keyframes d-m3-pop { from { opacity: 0; transform: scale(0.92); } }
 
-  /* Desktop growing profile pop-up: container-transform spring upward out of the profile pill + smooth collapse */
-  .d-pgrow[data-state="open"] {
-    animation: d-pgrow-open var(--d-dur-def) var(--d-spr-def) both;
+  /* Desktop sideways-extending profile wing: fast, snappy 210 ms extension out of the profile pill */
+  .d-pwing[data-state="open"] {
+    animation: d-pwing-open var(--d-dur-def) var(--d-spr-def) both;
   }
-  .d-pgrow[data-state="closing"] {
-    animation: d-pgrow-close 210ms var(--d-ease-fx) forwards;
+  .d-pwing[data-state="closing"] {
+    animation: d-pwing-close 130ms var(--d-ease-fx) forwards;
     pointer-events: none;
   }
-  .d-pgrow[data-state="open"] .d-pgrow-item,
-  .d-pgrow[data-state="open"] .d-pgrow-split {
-    animation: d-pgrow-item-in var(--d-dur-fx) var(--d-ease-fx) backwards;
-    animation-delay: calc(var(--pm-i, 1) * 28ms + 60ms);
+  [dir="rtl"] .d-pwing[data-state="open"] {
+    animation-name: d-pwing-open-rtl;
   }
-  @keyframes d-pgrow-open {
+  [dir="rtl"] .d-pwing[data-state="closing"] {
+    animation-name: d-pwing-close-rtl;
+  }
+  .d-pwing[data-state="open"] .d-pgrow-item,
+  .d-pwing[data-state="open"] .d-pgrow-split {
+    animation: d-pwing-item-in var(--d-dur-fx) var(--d-ease-fx) backwards;
+    animation-delay: calc(var(--pm-i, 1) * 14ms + 20ms);
+  }
+  @keyframes d-pwing-open {
     from {
-      clip-path: inset(calc(100% - 56px) 0 0 0 round 26px);
-      transform: translateY(4px) scale(0.96);
+      clip-path: inset(calc(100% - 52px) 256px 0 0 round 26px);
+      transform: scaleX(0.97);
     }
     to {
-      clip-path: inset(-28px -28px -28px -28px round 24px);
-      transform: translateY(0) scale(1);
+      clip-path: inset(-24px -24px -24px -24px round 24px);
+      transform: scaleX(1);
     }
   }
-  @keyframes d-pgrow-close {
+  @keyframes d-pwing-close {
     from {
-      clip-path: inset(-28px -28px -28px -28px round 24px);
+      clip-path: inset(-24px -24px -24px -24px round 24px);
       opacity: 1;
-      transform: translateY(0) scale(1);
     }
     to {
-      clip-path: inset(calc(100% - 56px) 0 0 0 round 26px);
+      clip-path: inset(calc(100% - 52px) 256px 0 0 round 26px);
       opacity: 0;
-      transform: translateY(4px) scale(0.96);
     }
   }
-  @keyframes d-pgrow-item-in {
-    from { opacity: 0; transform: translateY(8px); }
+  @keyframes d-pwing-open-rtl {
+    from {
+      clip-path: inset(calc(100% - 52px) 0 0 256px round 26px);
+      transform: scaleX(0.97);
+    }
+    to {
+      clip-path: inset(-24px -24px -24px -24px round 24px);
+      transform: scaleX(1);
+    }
+  }
+  @keyframes d-pwing-close-rtl {
+    from {
+      clip-path: inset(-24px -24px -24px -24px round 24px);
+      opacity: 1;
+    }
+    to {
+      clip-path: inset(calc(100% - 52px) 0 0 256px round 26px);
+      opacity: 0;
+    }
+  }
+  @keyframes d-pwing-item-in {
+    from { opacity: 0; transform: translateX(-6px); }
+  }
+  [dir="rtl"] .d-pwing[data-state="open"] .d-pgrow-item,
+  [dir="rtl"] .d-pwing[data-state="open"] .d-pgrow-split {
+    animation-name: d-pwing-item-in-rtl;
+  }
+  @keyframes d-pwing-item-in-rtl {
+    from { opacity: 0; transform: translateX(6px); }
   }
 
-  /* Collected Settings sub-menu spring accordion + chevron rotation */
+  /* Collected Settings sub-menu snappy spring accordion + chevron rotation */
   .d-psub {
     transition: grid-template-rows var(--d-dur-def) var(--d-spr-def), opacity var(--d-dur-fx) var(--d-ease-fx);
   }
@@ -1657,22 +1696,25 @@ html[data-design="new"] .d-picker-pop { border-width: 0; }
   .d-pgrow-chev {
     transition: transform var(--d-dur-fast) var(--d-spr-fast);
   }
-  .d-pgrow-item, .d-psub-item, .d-pgrow-base, .d-pgrow-subbtn {
+  .d-pgrow-item, .d-psub-item, .d-pwing-tab, .d-pgrow-subbtn {
     transition: background-color var(--d-dur-fx) var(--d-ease-fx), color var(--d-dur-fx) var(--d-ease-fx), transform var(--d-dur-fast) var(--d-spr-fast), border-radius var(--d-dur-fast) var(--d-spr-fast);
   }
-  .d-pgrow-item:active, .d-psub-item:active, .d-pgrow-base:active {
+  .d-pgrow-item:active, .d-psub-item:active {
     transform: scale(0.98);
     border-radius: 10px;
   }
+  .d-me .d-bell-btn {
+    transition: opacity 110ms var(--d-ease-fx), background-color var(--d-dur-fx) var(--d-ease-fx);
+  }
 
-  /* Smooth site-wide M3E transitions: nav pills, rows + chevron nudge, theme & glass morph */
+  /* Smooth, snappy site-wide M3E transitions: nav pills, rows + chevron nudge, theme & glass morph */
   html[data-design="new"] .d-shell,
   html[data-design="new"] .d-main,
   html[data-design="new"] .d-panel,
   html[data-design="new"] .d-sidebar,
   html[data-design="new"] .d-phone-header,
   html[data-design="new"] .d-bottom-tabs {
-    transition: background-color 220ms var(--d-ease-fx), border-color 220ms var(--d-ease-fx), color 220ms var(--d-ease-fx), border-radius var(--d-dur-def) var(--d-spr-def);
+    transition: background-color 150ms var(--d-ease-fx), border-color 150ms var(--d-ease-fx), color 150ms var(--d-ease-fx), border-radius var(--d-dur-def) var(--d-spr-def);
   }
   html[data-design="new"] .d-nav:active,
   html[data-design="new"] .d-profile:active,

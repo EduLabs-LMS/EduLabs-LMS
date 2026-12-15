@@ -22,9 +22,9 @@
   --d-spr-fast: linear(0, 0.071, 0.235, 0.435, 0.631, 0.8, 0.929, 1.017, 1.069, 1.092, 1.094, 1.083, 1.065, 1.046, 1.028, 1.014, 1.003, 0.996, 0.992, 0.991, 0.991, 0.993, 0.995, 0.996, 1);
   --d-spr-def: linear(0, 0.047, 0.155, 0.291, 0.432, 0.563, 0.677, 0.771, 0.846, 0.903, 0.945, 0.974, 0.994, 1.005, 1.012, 1.015, 1.015, 1.014, 1.012, 1.01, 1.008, 1.006, 1.004, 1.003, 1);
   --d-ease-fx: cubic-bezier(0.2, 0, 0, 1);
-  --d-dur-fast: 350ms;
-  --d-dur-def: 410ms;
-  --d-dur-fx: 200ms;
+  --d-dur-fast: 180ms;
+  --d-dur-def: 220ms;
+  --d-dur-fx: 120ms;
   /* The Helper (both looks): the dim is a soft dark green, never black; the spotlight's outline is the look's own green. */
   --d-helper-dim: rgb(12 38 22 / 0.58);
   --d-helper-line: var(--d-accent);

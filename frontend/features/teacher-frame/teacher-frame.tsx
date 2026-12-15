@@ -25,9 +25,9 @@ const LANGUAGE_SETTINGS = '/teacher/settings/language';
 const NOTIFICATION_SETTINGS = '/teacher/settings/notifications';
 const HELP = '/support';
 const NOTIFICATIONS = '/notifications';
-const HOLD_MS = 420;
+const HOLD_MS = 380;
 const MOVE_CANCEL_PX = 10;
-const CLOSE_MS = 220;
+const CLOSE_MS = 135;
 
 /** Signing out while an attendance save is running asks first, like every other way out of that page. */
 function useSignOut() {
@@ -168,25 +168,26 @@ function ProfileMenu({ pathname, glass, onOpenChange }: { pathname: string; glas
 
     {shown && <>
       <div className="d-desktop-scrim" aria-hidden="true" onClick={() => closeMenu(false)} />
-      <div data-profile-menu data-state={closing ? 'closing' : 'open'} className="d-pgrow" role="menu" aria-label={t('th.account_menu.label')}>
-        <div className="d-pgrow-seg d-pgrow-out">
-          <button type="button" role="menuitem" className="d-pgrow-item d-pgrow-item--danger" style={{ '--pm-i': 5 } as CSSProperties}
-            data-teacher-signout onClick={() => { closeMenu(false); signOut(); }}>
-            <Icon name="logout" size={20} />
-            <span className="d-pgrow-grow"><L id="navigation.sign_out" /></span>
-          </button>
-        </div>
+      <div data-profile-menu data-state={closing ? 'closing' : 'open'} className="d-pwing" role="menu" aria-label={t('th.account_menu.label')}>
+        <button type="button" className="d-pwing-tab" onClick={() => closeMenu(true)} aria-label={t('ds.close')}>
+          <span className="d-pwing-fillet" aria-hidden="true" />
+          <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
+          <span className="d-profile-text">
+            <span className="d-label"><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
+            {space && <span className="d-meta"><bdi dir="auto">{space}</bdi></span>}
+          </span>
+        </button>
 
-        <div className="d-pgrow-seg d-pgrow-card">
+        <div className="d-pwing-panel">
           {email && <p className="d-pgrow-email" data-profile-email><bdi dir="ltr">{email}</bdi></p>}
 
-          <Link href={ACCOUNT} role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 4 } as CSSProperties}
+          <Link href={ACCOUNT} role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 1 } as CSSProperties}
             data-teacher-account-link onClick={() => closeMenu(false)}>
             <Icon name="students" size={20} />
             <span className="d-pgrow-grow"><L id="ts.account.title" /></span>
           </Link>
 
-          <div className={['d-pgrow-split', subOpen ? 'd-pgrow-split--open' : ''].filter(Boolean).join(' ')} style={{ '--pm-i': 3 } as CSSProperties}>
+          <div className={['d-pgrow-split', subOpen ? 'd-pgrow-split--open' : ''].filter(Boolean).join(' ')} style={{ '--pm-i': 2 } as CSSProperties}>
             <Link href={SETTINGS} role="menuitem" className="d-pgrow-item d-pgrow-split-main"
               data-teacher-settings-link onClick={() => closeMenu(false)}>
               <Icon name="settings" size={20} />
@@ -222,13 +223,13 @@ function ProfileMenu({ pathname, glass, onOpenChange }: { pathname: string; glas
             </div>
           </div>
 
-          <button type="button" role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 2 } as CSSProperties}
+          <button type="button" role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 3 } as CSSProperties}
             data-teacher-walkthrough onClick={() => { closeMenu(false); void replayWalkthrough(); }}>
             <Icon name="play" size={20} />
             <span className="d-pgrow-grow"><L id="th.account_menu.walkthrough" /></span>
           </button>
 
-          <a href={HELP} role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 1 } as CSSProperties}
+          <a href={HELP} role="menuitem" className="d-pgrow-item" style={{ '--pm-i': 4 } as CSSProperties}
             data-teacher-support onClick={() => closeMenu(false)}>
             <Icon name="help" size={20} />
             <span className="d-pgrow-grow"><L id="th.nav.help" /></span>
@@ -236,13 +237,10 @@ function ProfileMenu({ pathname, glass, onOpenChange }: { pathname: string; glas
 
           <div className="d-pgrow-sep" />
 
-          <button type="button" className="d-pgrow-base" onClick={() => closeMenu(true)} aria-label={t('ds.close')}>
-            <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
-            <span className="d-profile-text">
-              <span className="d-label"><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
-              {space && <span className="d-meta"><bdi dir="auto">{space}</bdi></span>}
-            </span>
-            <Icon name="close" size={18} className="d-pgrow-close-ic" />
+          <button type="button" role="menuitem" className="d-pgrow-item d-pgrow-item--danger" style={{ '--pm-i': 5 } as CSSProperties}
+            data-teacher-signout onClick={() => { closeMenu(false); signOut(); }}>
+            <Icon name="logout" size={20} />
+            <span className="d-pgrow-grow"><L id="navigation.sign_out" /></span>
           </button>
         </div>
       </div>
