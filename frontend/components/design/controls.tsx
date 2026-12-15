@@ -107,7 +107,7 @@ export function Select({ value, onChange, options, placeholder, disabled = false
       </button>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content ref={list} id={listId} role="listbox" tabIndex={-1} align="start" sideOffset={4} collisionPadding={12} aria-activedescendant={rowId(row)} className="d-select-list" onOpenAutoFocus={e => { e.preventDefault(); list.current?.focus(); list.current?.querySelector(`[id="${rowId(row)}"]`)?.scrollIntoView({ block: 'nearest' }); }} onKeyDown={listKeys}>
+      <Popover.Content ref={list} id={listId} role="listbox" tabIndex={-1} align="start" sideOffset={-1} collisionPadding={12} aria-activedescendant={rowId(row)} className="d-select-list" onOpenAutoFocus={e => { e.preventDefault(); list.current?.focus(); list.current?.querySelector(`[id="${rowId(row)}"]`)?.scrollIntoView({ block: 'nearest' }); }} onKeyDown={listKeys}>
         {options.map((option, i) => <div key={option.value} id={rowId(i)} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} data-value={option.value} data-current={i === row ? 'true' : undefined} onPointerEnter={() => { if (selectable(i)) setRow(i); }} onClick={() => pick(i)} className="d-select-option">{option.label}</div>)}
       </Popover.Content>
     </Popover.Portal>

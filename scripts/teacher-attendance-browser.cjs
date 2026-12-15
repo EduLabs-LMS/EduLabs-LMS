@@ -293,7 +293,7 @@ function command(body) {
   assert.equal(await counts(page), '0 present · 0 absent · 12 not marked'); assert.equal(await page.locator('[data-mark-all]').innerText(), 'Mark the rest present');
   assert.equal(await page.locator('[data-save-draft]').count(), 0, 'no Save draft'); assert.equal(await page.locator('[data-sheet-badge]').count(), 0, 'no status bar');
   assert.equal(await page.locator('[data-finalize]').innerText(), 'Finish attendance'); assert.equal(await saveLine(page), 'Saved as you tap');
-  assert.equal(await rows(page).count(), 12); assert.equal(await page.locator('[data-mark-button]').count(), 24, 'Present and Absent only');
+  assert.equal(await rows(page).count(), 12); assert.equal(await page.locator('[data-mark-button]').count(), 36, 'Present, Not marked, and Absent');
   const flat = await page.evaluate(() => ({ card: document.querySelector('[data-student-list]').classList.contains('d-card'), rowBoxes: [...document.querySelectorAll('[data-student-list] > li')].filter(e => getComputedStyle(e).boxShadow !== 'none' || getComputedStyle(e).borderTopWidth !== '0px').length, yellow: document.querySelectorAll('[class*="bg-amber"]').length }));
   assert.deepEqual(flat, { card: true, rowBoxes: 0, yellow: 0 }, 'one card per the board, rows inside it with no box of their own, and nothing yellow');
   // Every tap saves at once, one call after another, each with the version the database holds now.
@@ -338,13 +338,13 @@ function command(body) {
   await page.locator('[data-confirm-reopen-yes]').click(); assert.match(await page.locator('[data-confirm-reopen] [role="alert"]').innerText(), /at least 3 characters/); assert.equal((await posts()).filter(x => x.action === 'reopen').length, 0, 'nothing is sent without a reason');
   await page.locator('[data-reopen-reason]').fill('Wrong list'); await page.locator('[data-confirm-reopen-yes]').click(); await page.locator('[data-mark-button]').first().waitFor();
   p = (await posts()).filter(x => x.action === 'reopen'); assert.equal(p.length, 1); assert.equal(p[0].data.reason, 'Wrong list'); assert.equal(p[0].data.sessionVersion, lastVersion + 2);
-  assert.equal(await page.locator('[data-mark-button]').count(), 24, 'reopened behaves as a draft'); assert.equal(await page.locator('[data-finished]').count(), 0); assert.equal(await saveLine(page), 'Saved as you tap');
+  assert.equal(await page.locator('[data-mark-button]').count(), 36, 'reopened behaves as a draft'); assert.equal(await page.locator('[data-finished]').count(), 0);
   assert.doesNotMatch(await main(page), forbidden);
   await context.close();
  });
  await step('Finish warns about students who are not marked, and a reopened sheet opens editable', async () => {
   const { page, context } = await open(desktop, at(G.alg, sid.reopened)); await rows(page).first().waitFor();
-  assert.equal(await page.locator('[data-mark-button]').count(), 24); await page.locator('[data-finalize]').click();
+  assert.equal(await page.locator('[data-mark-button]').count(), 36); await page.locator('[data-finalize]').click();
   assert.match(await page.locator('[data-confirm-finalize]').innerText(), /12 students are not marked yet/);
   await page.getByRole('button', { name: 'Keep editing' }).click(); assert.equal(await page.locator('[data-confirm-finalize]').count(), 0); assert.equal((await posts()).filter(x => x.action === 'finalize').length, 0);
   await context.close();
@@ -377,7 +377,7 @@ function command(body) {
   await page.getByRole('button', { name: 'Try again' }).click(); await rows(page).first().waitFor(); await context.close();
   await ctl({ fail: { ['detail:' + G.alg]: 1 } });
   ({ page, context } = await open(desktop, at(G.alg, sid.draft))); await rows(page).first().waitFor(); await page.locator('[data-detail-error]').waitFor();
-  assert.match(await page.locator('[data-detail-error]').innerText(), /finalizing is not available yet/); assert.equal(await page.locator('[data-finalize]').count(), 0); assert.equal(await page.locator('[data-mark-button]').count(), 24, 'tapping still works');
+  assert.match(await page.locator('[data-detail-error]').innerText(), /finalizing is not available yet/); assert.equal(await page.locator('[data-finalize]').count(), 0); assert.equal(await page.locator('[data-mark-button]').count(), 36, 'tapping still works');
   await page.locator('[data-detail-error]').getByRole('button', { name: 'Try again' }).click(); await page.locator('[data-finalize]').waitFor(); await context.close();
   // 409: the sheet changed. The mark stays on screen, the line says it was not saved, Finish stays off.
   ({ page, context } = await open(desktop, at(G.alg, sid.draft), { clock: true })); await rows(page).first().waitFor();

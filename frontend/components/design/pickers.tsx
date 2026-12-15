@@ -107,7 +107,7 @@ export function DatePicker({
       </button>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content id={popId} role="dialog" aria-label={monthTitle} align="start" sideOffset={6} collisionPadding={12} className="d-picker-pop">
+      <Popover.Content id={popId} role="dialog" aria-label={monthTitle} align="start" sideOffset={-1} collisionPadding={12} className="d-picker-pop">
         <div className="d-picker-head">
           <button type="button" className="d-picker-nav" aria-label={language === 'ar' ? 'الشهر السابق' : 'Previous month'} onClick={() => stepMonth(-1)}>
             <Icon name="back" size={18} />
@@ -200,7 +200,7 @@ export function TimePicker({
       </button>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content id={popId} role="dialog" aria-label={language === 'ar' ? 'اختيار الوقت' : 'Choose time'} align="start" sideOffset={6} collisionPadding={12} className="d-picker-pop">
+      <Popover.Content id={popId} role="dialog" aria-label={language === 'ar' ? 'اختيار الوقت' : 'Choose time'} align="start" sideOffset={-1} collisionPadding={12} className="d-picker-pop">
         <div className="d-picker-time-row">
           <span className="d-picker-title">{number(hour12)}:{pad2(minute)}</span>
           <SegmentedControl
@@ -273,7 +273,7 @@ export function MonthPicker({
       </button>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content id={popId} role="dialog" aria-label={display} align="start" sideOffset={6} collisionPadding={12} className="d-picker-pop">
+      <Popover.Content id={popId} role="dialog" aria-label={display} align="start" sideOffset={-1} collisionPadding={12} className="d-picker-pop">
         <div className="d-picker-head">
           <button type="button" className="d-picker-nav" aria-label={language === 'ar' ? 'السنة السابقة' : 'Previous year'} onClick={() => setYear(y => y - 1)}>
             <Icon name="back" size={18} />
