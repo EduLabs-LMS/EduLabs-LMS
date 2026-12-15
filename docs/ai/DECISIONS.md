@@ -940,3 +940,11 @@ devices and browsers, which a browser-only flag could not.
 - **A1-07:** an expired, never-accepted invitation blocks a second provisioning for the same email (23505, the words say to Reissue). A revoked one does not. The admin screen has words for it (`pa.err.expired_exists`, en and ar).
 - **Won't fix, recommended (rows stay open):** A8-13, A8-14, A9-09, A9-10, A9-12 (reasons in the FIX_LIST). A0-13 is fixed by `claude/fix-10-legacy-exams`; A3-12 goes to track J.
 - **Applying it:** the owner's chat reviews the draft, applies it on dev, and runs the checks in `docs/ai/fixes/TRACK-12-single-fixes.md`, "What the owner's chat checks on dev".
+
+## Demo polish (fix track 13, audit track I, 2026-12-15; branch `claude/fix-13-demo-polish`, migration draft `20261225120000_demo_polish.sql`)
+
+- **Demo seed version 12** (the versioning rule above): module `demo_polish`, no new table. `private.demo_fill_core`, `private.demo_homework_try` and `private.platform_demo_status` are replaced; `private.platform_demo_refresh` and its public wrapper are new.
+- **A8-10:** demo notices go to Demo Student 1, never to the real owner's bell, and each points at a real demo row (a lesson, a released result, a released correction). A notice that cannot get a real target is dropped (`support_reply`, `account_approved`). The `demo:` notices stay "always listed" in `notification_opens`.
+- **A8-11:** the demo answers are text only. A shared demo image was not shipped: it needs a storage object under every demo assignment's own path on every environment, a step the seed cannot do. Student 1's deleted photo row stays.
+- **A8-12:** the status shows `filledDaysAgo`; Refresh = Clear then Fill in one transaction, platform administrators only, with Clear's and Fill's own guards (not a demo space `PT409`; a real enrolled student blocks it, A8-14; an accepted teacher). An already filled space is not upgraded in place: Refresh it.
+

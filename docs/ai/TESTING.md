@@ -688,3 +688,9 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
   `homework_enrolled` carries the A5-07 rule), the md5 and lock pins of `legacy-exams-dropped.sql`, `lock-set-run.sql` and `lock-set-content.sql`, and the `track12` pins of `teacher-foundation.test.cjs`.
 - A migration that replaces `exam_save`, `exam_work`, `exam_lifecycle` or `edit_learning_content` must move those pins and set `lock_timeout` again. `listing-performance` already failed on the parent (its check that `student_administration` has only `search_path` in `proconfig`, since track E) and stays out of the full run.
   Run `LMS_SQL_ONLY=single-fixes,exams,exams-student,homework,homework-rules,lessons,groups-attendance,lock-set-run,lock-set-content,legacy-exams-dropped,time-limits-fanout,my-scope-2b,course-content-tree,chapter-metadata`, then `single-fixes-proof` by name.
+
+## Demo polish (`claude/fix-13-demo-polish`, migration draft `20261225120000_demo_polish.sql`)
+
+- Proof: `supabase/tests/demo-polish.sql` (registered in `SUITES` after `single-fixes`, before `live-class`; rolls back; synthetic data; passes on PostgreSQL 17 and PGlite 18) and `node --test scripts/demo-polish.test.cjs` (migration shape, registrations, the Refresh words in en and ar).
+- Seed version 12 moved many demo expectations (versions, 44 fewer recorded rows, text-only photos, the notices); each is listed in `docs/ai/fixes/TRACK-13-demo-polish.md`. A change to the demo seed runs `LMS_SQL_ONLY=demo-polish,demo-clear-robust,demo-students,demo-notifications,demo-students-screen,course-content-tree,demo-homework,homework-correct,homework-rules,exams-demo,exams-student,demo-seed-8,reports-demo,helper,live-class,group-move`.
+

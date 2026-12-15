@@ -40,7 +40,7 @@ highest version in this table is the **latest seed version**.
 | Groups and Sessions | `groups` | 1 | 2 Groups (one at a centre, one online) with the teacher as staff, 5 upcoming Sessions (1 cancelled) |
 | Students | `students` | 2 | 28 fake students, 14 per Group: a profile ("Demo Student 1" to "Demo Student 28"), an active enrollment (source `demo`) and an open Group membership each |
 | Attendance | `attendance` | 2 | 4 past Sessions, 2 per Group: one finalized (about a quarter of the students absent, every student marked) and one still a draft (8 of 14 marked, 6 not yet). Their attendance rows are removed with the Session |
-| Home Updates and Notifications | `notifications` | 3 | 5 notifications for the space's teacher, one per event type that can reach a teacher (see below) |
+| Home Updates and Notifications | `notifications` | 3 | 5 notifications for the space's teacher, one per event type that can reach a teacher (see below). From version 12 they go to a demo student instead (see "Demo polish") |
 | Course content tree | `courses` | 4 | The same 3 Chapters and 5 Lessons, now the tree on the board: in the published course 3, 2 and 0 lessons, named as on the board. The draft course has no chapters. |
 | Homework | `homework` | 5 | 4 questions-only homework in the published Physics course, for its whole offering: a draft, an open one, and two closed ones, with 58 tries by the demo students (waiting, corrected, released, late, a second try with a kept answer) and 20 photo rows with no stored file (see "Demo homework") |
 | Correcting, lesson page | `courses`, `homework` | 6 | A third Magnetism lesson, "Magnetism review", published with no part, and its homework (closed yesterday, late allowed): 14 tries for correcting (7 waiting, 2 of them late, 4 corrected and not released, 3 released), 3 photos, one deleted to free space (see "Correcting and a lesson with no parts") |
@@ -49,6 +49,7 @@ highest version in this table is the **latest seed version**.
 | Live classes | `live_class` | 9 | Demo Group 2 (online, no link) is an EduLabs class (migration `20261119120000_live_class.sql`). Its draft earlier Session was held as one: started by the teacher, opened by students 17 to 26. A one-off Group 2 Session, "Demo live class", starts 5 minutes after the fill and lasts an hour, not started (see "Demo live classes") |
 | Helper (first-run walkthrough) | `helper` | 10 | Nothing is created. Fill deletes the first-run walkthrough row (`public.user_walkthroughs`) of every active owner of the space, so its teacher sees the walkthrough on the next sign-in (migration `20261213120000_helper.sql`, see "The Helper and demo spaces") |
 | Moving a student between Groups | `student_move` | 11 | Demo Student 14 moved from Demo Group 1 to Demo Group 2 fourteen days before the Fill, with a reason: the Group 1 membership ends, a Group 2 membership starts (recorded), both Groups' history shows it (migration `20261214120000_student_move.sql`, see "Demo student move") |
+| Demo polish | `demo_polish` | 12 | No new rows. The five owner notices become three notices for Demo Student 1 that open (a lesson, a released result, a released correction); the 22 file-less photo rows are gone (text-only answers, one deleted photo row stays); the status shows "filled N days ago" and Refresh clears and fills in one step (migration `20261225120000_demo_polish.sql`, see "Demo polish") |
 
 Tables the seed may write (the `table_name` check of `private.demo_seed_rows`): `courses`, `course_modules`, `lessons`,
 `course_offerings`, `study_groups`, `group_staff`, `group_sessions`, and from seed version 2 (migration
@@ -79,10 +80,10 @@ question, and an essay (6 points, text and one photo). Deadlines are 20:00 Cairo
 | Kirchhoff's laws practice | Kirchhoff's laws | Draft, deadline in 7 days | From zero, 3 tries, solutions after the deadline | none |
 | Ohm's law: practice set | Ohm's law | Open, deadline in 4 days | Late allowed, fix mistakes, 2 tries, solutions after the deadline | students 1 to 10: 1 to 5 waiting, 6 to 8 corrected (not released), 9 released and on try 2 (a draft that kept the right textbook answer), 10 corrected and try 2 waiting |
 | Ohm's law: textbook page 34 | Ohm's law | Closed 3 days ago | Late allowed, one time, solutions after hand-in | students 1 to 26 (25 and 26 late), 27 and 28 missing: 1 to 9 waiting, 10 to 21 corrected, 22 to 26 released |
-| Magnetic field of a wire | Magnetic field of a wire | Closed 10 days ago | From zero, 2 tries, solutions after the deadline | students 1 to 20, all released, each with a photo |
+| Magnetic field of a wire | Magnetic field of a wire | Closed 10 days ago | From zero, 2 tries, solutions after the deadline | students 1 to 20, all released, each with a typed answer (no photo row from version 12) |
 
-- **Photos: no real file.** The 20 photos are `homework_uploads` rows (JPEG, 1 to 2 MB) whose path points at no stored object.
-  The closed homework's bytes, the storage counts and Delete images can be tried; opening such a photo shows it as unavailable.
+- **Photos (seed version 12): none.** Versions 5 to 11 added 22 ready `homework_uploads` rows whose path pointed at no stored object. Version 12 makes every demo answer
+  text only; only student 1's photo of "Magnetism review" stays, as a `deleted` row (a deleted photo has no file). The closed homework's bytes read 0.
   This was chosen over bundling sample images: demo data then never writes to Storage, and Clear stays SQL only.
 - Released tries notify their demo student through the existing `homework_released` trigger; Clear removes those
   notifications with the demo students.
@@ -240,3 +241,16 @@ the fake demo students above. Demo data is synthetic and is never copied from a 
 Model answer pictures (`homework_keys.model_image_id`, migration `20261112120000`) are not seeded: demo data never writes Storage,
 so a picture row would point at no file. The demo homework keeps `model_image_id` null. The owner confirmed this (2026-11-12): no
 model answer pictures in the demo.
+
+## Demo polish (seed version 12, migration `20261225120000_demo_polish.sql`, audit track I)
+
+- **Notices (A8-10).** Versions 3 to 11 inserted five notices into the real teacher's bell, three of them aimed at a Group id that no link can open. Version 12
+  inserts three notices for Demo Student 1 (keys `demo:<org id>:notification:1` to `:3`): `lesson_published` (the first published demo lesson), `exam_released` (the
+  student's released result of "Magnetism: unit test (released)") and `homework_released` (the released correction of "Magnetic field of a wire"). Each points at a real
+  demo row, so its link opens for that student (nobody signs in as a demo student; the seed only keeps the data honest). `support_reply` is dropped (a demo space has no
+  ticket) and so is `account_approved` (it never opens anything). The teacher's bell is empty after a Fill. The notices are inserted directly, so no push is queued;
+  `notification_opens` still lists `demo:` notices as before. Clear removes them by key prefix, as before.
+- **Photos (A8-11).** Text only. A shared image would need a storage object under every demo assignment's own path on every environment, a step the seed cannot do.
+- **Age (A8-12).** `platform_demo_status` adds `filledDaysAgo` (whole days since the Fill, `null` when not filled); the admin screen shows it next to the fill time.
+  `platform_demo_refresh` (platform administrators only; `public` wrapper for `authenticated`) runs Clear and Fill in one transaction, so a refusal (not a demo space,
+  `PT409`; a real enrolled student, A8-14; the teacher has not accepted) changes nothing. The admin screen has a Refresh button with a confirmation.
