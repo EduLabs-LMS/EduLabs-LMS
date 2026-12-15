@@ -167,7 +167,7 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
     {queueFailure && <SectionError status={queueFailure.status} onRetry={() => void readQueue()} pending={reading} />}
     {queue && queue.holds.length > 0 && <p className="d-content-line" data-holds><Icon name="info" /><span>{t('ex.c.holds', { groups: queue.holds.map(h => h.groupName).join('، ') })}</span></p>}
 
-    {queue && ready > 0 && <div data-release-many className="d-card d-card--pad d-hw-bar d-correct-ready">
+    {queue && ready > 0 && <div data-release-many className="d-hw-bar d-correct-ready d-release-bar">
       <span className="d-label">{t(`ex.c.ready.${countForm(ready)}` as MessageKey, { n: number(ready) })}</span>
       <span className="d-stack-xs">
         <Button variant="primary" data-release-many-open aria-disabled={!can.release || undefined} aria-describedby={can.release ? undefined : 'ex-c-many-why'} onClick={() => { if (can.release) setConfirmMany(true); }}>
@@ -177,7 +177,7 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
     </div>}
 
     <div className={phone ? 'd-stack-lg' : 'd-correct-split'}>
-      {showList && queue && <section aria-labelledby="ex-c-list" data-correct-students className="d-card d-card--pad d-stack-sm">
+      {showList && queue && <section aria-labelledby="ex-c-list" data-correct-students className="d-correct-rail d-stack-sm">
         <h2 id="ex-c-list" className="sr-only"><L id="hw.c.students" /></h2>
         <Tabs label={t('hw.c.students')} active={tab} onSelect={key => { setTab(key as QueueTab); setPage(0); }} items={EXAM_QUEUE_TABS.map(key => ({ key, label: t(`ex.c.tab.${key}` as MessageKey, { n: number(queue.counts[key]) }), 'data-tab': key }))} />
         <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
@@ -192,7 +192,7 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
       </section>}
       {!queue && !queueFailure && <Loading />}
 
-      {showTry && current && <section aria-labelledby="ex-c-try" data-correct-try={current} data-try-shown={attempt?.id} className="d-card d-card--pad d-stack-md">
+      {showTry && current && <section aria-labelledby="ex-c-try" data-correct-try={current} data-try-shown={attempt?.id} className="d-correct-card d-stack-md">
         {viewFailure && <p role="alert" data-try-failure={viewFailure.kind} className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" />{examFailureWords(t, viewFailure)}</p>}
         {!view && !viewFailure && <Loading />}
         {view && attempt && tryBody(attempt)}

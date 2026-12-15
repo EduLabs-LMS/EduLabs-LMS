@@ -130,7 +130,7 @@ export function PaperMarks({ examId }: { examId: string }) {
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
     {!sheet && !failure && <div role="status" data-state="loading" className="d-card d-card--pad d-stack-sm">{[0, 1, 2, 3].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}<span className="sr-only"><L id="th.state.loading" /></span></div>}
 
-    {sheet && <section aria-labelledby="ex-m-sheet" data-mark-sheet className="d-card d-card--pad d-stack-sm">
+    {sheet && <section aria-labelledby="ex-m-sheet" data-mark-sheet className="d-stack-sm">
       <div className="d-hw-qhead">
         <h2 id="ex-m-sheet" className="d-section"><L id="ex.m.title" /></h2>
         <label className="d-field d-ex-group-pick" data-group-pick><span className="d-field-label sr-only"><L id="ex.m.group" /></span>

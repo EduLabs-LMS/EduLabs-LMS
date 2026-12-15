@@ -2108,6 +2108,142 @@ html[data-design="new"] .d-content-lessons:not(:has(.d-content-lesson)) .d-conte
 .d-part-item:last-child { border-end-start-radius: 20px; border-end-end-radius: 20px; }
 .d-part-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 
+/* ---- Wave 6: Classwork (Homework & Exams), Wizards, Hand-ins, Correcting, Paper marks (1-to-1 with reference/{homework*,exam*}/*.png) ---- */
+.d-classwork-switch { align-self: flex-start; }
+html[data-design="new"] .d-classwork-switch .d-seg-option {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+html[data-design="new"] .d-classwork-switch .d-seg-option[aria-current="page"] {
+  background: var(--d-deep);
+  color: var(--d-on-deep);
+  border-radius: 999px;
+  font-weight: 600;
+}
+html[data-design="new"] .d-kpi {
+  background: var(--d-raised);
+  border: 0;
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: none;
+}
+.d-cw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+html[data-design="new"] .d-cw-tabs .d-tabs {
+  border-bottom: 0;
+  gap: 2px;
+  overflow: visible;
+}
+html[data-design="new"] .d-cw-tabs .d-tab {
+  min-height: 40px;
+  padding: 0 16px;
+  background: var(--d-sc-hi);
+  color: var(--d-text-2);
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+html[data-design="new"] .d-cw-tabs .d-tab:first-child { border-start-start-radius: 999px; border-end-start-radius: 999px; }
+html[data-design="new"] .d-cw-tabs .d-tab:last-child { border-start-end-radius: 999px; border-end-end-radius: 999px; }
+html[data-design="new"] .d-cw-tabs .d-tab[aria-selected="true"] {
+  background: var(--d-deep);
+  color: var(--d-on-deep);
+  border-radius: 999px;
+  box-shadow: none;
+  font-weight: 600;
+}
+.d-exams-live-hero {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.d-exams-live-h {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+.d-exams-live-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.d-exams-live-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.d-release-bar {
+  background: var(--d-raised);
+  border-radius: 20px;
+  padding: 14px 20px;
+}
+.d-correct-rail { min-width: 0; }
+.d-correct-card {
+  background: var(--d-raised);
+  border-radius: 24px;
+  padding: 22px 24px;
+  min-width: 0;
+}
+html[data-design="new"] .d-correct-rail .d-tabs {
+  border-bottom: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow: visible;
+  justify-content: flex-start;
+}
+html[data-design="new"] .d-correct-rail .d-tab {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--d-sc-hi);
+  color: var(--d-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+}
+html[data-design="new"] .d-correct-rail .d-tab[aria-selected="true"] {
+  background: var(--d-deep);
+  color: var(--d-on-deep);
+  box-shadow: none;
+}
+html[data-design="new"] .d-correct-rail .d-list { gap: 4px; }
+html[data-design="new"] .d-correct-rail .d-list > .d-row {
+  background: transparent;
+  padding: 2px;
+  min-height: 0;
+  border-radius: 999px !important;
+}
+html[data-design="new"] .d-correct-rail .d-list > .d-row:hover { background: transparent; }
+html[data-design="new"] .d-correct-rail .d-correct-student {
+  padding: 8px 12px;
+  border-radius: 999px;
+  box-shadow: none;
+}
+html[data-design="new"] .d-correct-rail .d-correct-student:hover { background: var(--d-hover); }
+html[data-design="new"] .d-correct-rail .d-correct-student[aria-current="true"] {
+  background: var(--d-secc);
+  box-shadow: none;
+}
+[data-wizard-card] { align-items: stretch; width: 100%; }
+[data-wizard-card] .d-field { width: 100%; }
+
 /* ---------------------------------------------------------------- The Helper (TEACHER_UI_SPEC.md, "Helper animation": soft, never harsh)
    The dim fades in (250 ms) in a soft dark green, never black; the spotlight glides between targets (350 ms, ease-out) with a rounded cut-out
    and a thin green outline; the box rises 8 px while it fades in (200 ms); on a step change only the text cross-fades. Transform and opacity

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { ChoiceGroup, Select, Switch } from '@/frontend/components/design/controls';
+import { DatePicker, TimePicker } from '@/frontend/components/design/pickers';
 import { Dialog } from '@/frontend/components/design/dialog';
 import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
@@ -21,7 +22,7 @@ import { buildTree, type CourseStructure } from '@/shared/course-content';
 import type { GroupPage, GroupSession } from '@/shared/contracts/groups';
 import { cairoDay, cairoFields, cairoIso, cairoTime } from '@/shared/teacher-homework';
 import {
-  cairoDate, clampLimit, closesIso, coreOf, dayLabel, detailsOnly, examIssues, examSavable, examStepIssues, examTotal, fromExamView, hasEssays, newExam, newExamQuestion,
+  clampLimit, closesIso, coreOf, dayLabel, detailsOnly, examIssues, examSavable, examStepIssues, examTotal, fromExamView, hasEssays, newExam, newExamQuestion,
   opensIso, PAPER_MAX, questionsComplete, setExamKind, stepsOf, TIME_LIMIT_MAX, toExamDefinition, toggleChapter,
   type ExamFailure, type ExamIssue, type ExamKind, type ExamPageLoad, type ExamQuestion, type ExamStep, type ExamView, type ExamWindow, type ExamWizard as Wizard,
 } from '@/shared/teacher-exams';
@@ -227,7 +228,8 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
     </fieldset>
     {state.kind === 'paper' && <div className="d-field-pair">
       <Field type="number" inputMode="numeric" min={1} max={PAPER_MAX} label={<L id="ex.w.max_marks" />} value={String(state.maxMarks)} onChange={e => change(s => ({ ...s, maxMarks: Math.round(Number(e.target.value)) || 0 }))} data-field="max-marks" />
-      <Field type="date" label={<><L id="ex.w.held_on" /> <span className="d-meta"><L id="hw.w.optional" /></span></>} value={state.heldOn} onChange={e => change(s => ({ ...s, heldOn: e.target.value }))} data-field="held-on" />
+      <label className="d-field"><span className="d-field-label"><L id="ex.w.held_on" /> <span className="d-meta"><L id="hw.w.optional" /></span></span>
+        <DatePicker value={state.heldOn} allowClear onChange={v => change(s => ({ ...s, heldOn: v }))} data-field="held-on" /></label>
     </div>}
     <TextArea label={<><L id="ex.w.description" /> <span className="d-meta"><L id="hw.w.optional" /></span></>} value={state.description} maxLength={8000} rows={3} onChange={v => change(s => ({ ...s, description: v }))} data="description" />
   </Card>;
@@ -246,7 +248,11 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
       { value: 'same_time', label: t('ex.timing.same_time'), description: t('ex.timing.same_time_hint'), 'data-timing': 'same_time' },
     ]} />
     {state.timing === 'per_group' ? <div className="d-stack-sm" data-per-group>
-      <Field type="date" label={<L id="ex.w.starting_from" />} value={state.startingFrom} min={cairoDate(now)} onChange={e => change(s => ({ ...s, startingFrom: e.target.value }))} data-field="starting-from" hint={<L id="ex.w.starting_from_hint" />} />
+      <div className="d-field">
+        <span className="d-field-label"><L id="ex.w.starting_from" /></span>
+        <DatePicker value={state.startingFrom} onChange={v => change(s => ({ ...s, startingFrom: v }))} data-field="starting-from" />
+        <span className="d-field-hint"><L id="ex.w.starting_from_hint" /></span>
+      </div>
       <div className="d-stack-xs" data-windows>
         <span className="d-field-label"><L id="ex.w.each_group" /></span>
         {!state.id || !state.startingFrom ? <p className="d-meta" data-windows-wait><L id={state.startingFrom ? 'ex.w.windows_wait' : 'ex.w.windows_pick_day'} /></p>
@@ -258,12 +264,16 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
     </div> : <fieldset className="d-stack-xs" data-same-time>
       <legend className="d-field-label"><L id="ex.w.window" /></legend>
       <div className="d-field-pair">
-        <Field type="date" label={<L id="ex.w.opens_date" />} value={state.opensDate} min={cairoDate(now)} onChange={e => change(s => ({ ...s, opensDate: e.target.value, closesDate: s.closesDate || e.target.value }))} data-field="opens-date" />
-        <Field type="time" label={<L id="ex.w.opens_time" />} value={state.opensTime} onChange={e => change(s => ({ ...s, opensTime: e.target.value }))} data-field="opens-time" />
+        <label className="d-field"><span className="d-field-label"><L id="ex.w.opens_date" /></span>
+          <DatePicker value={state.opensDate} onChange={v => change(s => ({ ...s, opensDate: v, closesDate: s.closesDate || v }))} data-field="opens-date" /></label>
+        <label className="d-field"><span className="d-field-label"><L id="ex.w.opens_time" /></span>
+          <TimePicker value={state.opensTime} onChange={v => change(s => ({ ...s, opensTime: v }))} data-field="opens-time" /></label>
       </div>
       <div className="d-field-pair">
-        <Field type="date" label={<L id="ex.w.closes_date" />} value={state.closesDate} min={state.opensDate || cairoDate(now)} onChange={e => change(s => ({ ...s, closesDate: e.target.value }))} data-field="closes-date" />
-        <Field type="time" label={<L id="ex.w.closes_time" />} value={state.closesTime} onChange={e => change(s => ({ ...s, closesTime: e.target.value }))} data-field="closes-time" />
+        <label className="d-field"><span className="d-field-label"><L id="ex.w.closes_date" /></span>
+          <DatePicker value={state.closesDate} onChange={v => change(s => ({ ...s, closesDate: v }))} data-field="closes-date" /></label>
+        <label className="d-field"><span className="d-field-label"><L id="ex.w.closes_time" /></span>
+          <TimePicker value={state.closesTime} onChange={v => change(s => ({ ...s, closesTime: v }))} data-field="closes-time" /></label>
       </div>
       {opens && closes && Date.parse(closes) > Date.parse(opens) && <p className="d-meta" data-window-shown>{t('ex.same_time_at', { day: cairoDay(opens, lang), from: cairoTime(opens, lang), to: cairoTime(closes, lang) })} · <L id="hw.w.cairo" /></p>}
       <p className="d-content-line" data-everyone-note><Icon name="info" /><span><L id="ex.w.same_time_note" /></span></p>
@@ -412,10 +422,13 @@ function WindowDialog({ examId, revision, popup, onClose, onDone }: { examId: st
         : sessions.length === 0 ? <p className="d-meta" data-no-sessions><L id="ex.w.no_sessions" /></p>
         : <ChoiceGroup label={t('ex.w.coming_sessions')} value={picked || null} onChange={setPicked} options={sessions.slice(0, 12).map(s => ({ value: s.id, label: `${cairoDay(s.starts_at, lang)} · ${cairoTime(s.starts_at, lang)}–${cairoTime(s.ends_at, lang)}`, 'data-session': s.id }))} />)}
       {mode === 'time' && <div className="d-stack-xs">
-        <Field type="date" label={<L id="ex.w.window_day" />} value={date} min={cairoDate(Date.now())} onChange={e => { setDate(e.target.value); setError(null); }} data-window-date="" />
+        <label className="d-field"><span className="d-field-label"><L id="ex.w.window_day" /></span>
+          <DatePicker value={date} onChange={v => { setDate(v); setError(null); }} data-window-date="" /></label>
         <div className="d-field-pair">
-          <Field type="time" label={<L id="ex.w.opens_time" />} value={from} onChange={e => { setFrom(e.target.value); setError(null); }} data-window-from="" />
-          <Field type="time" label={<L id="ex.w.closes_time" />} value={to} onChange={e => { setTo(e.target.value); setError(null); }} data-window-to="" />
+          <label className="d-field"><span className="d-field-label"><L id="ex.w.opens_time" /></span>
+            <TimePicker value={from} onChange={v => { setFrom(v); setError(null); }} data-window-from="" /></label>
+          <label className="d-field"><span className="d-field-label"><L id="ex.w.closes_time" /></span>
+            <TimePicker value={to} onChange={v => { setTo(v); setError(null); }} data-window-to="" /></label>
         </div>
         <p className="d-meta"><L id="hw.w.cairo" /></p>
       </div>}
@@ -449,7 +462,7 @@ function Frame({ title, status, phone = false, steps, step, kind, children }: { 
 }
 
 function Card({ title, hint, children }: { title: MessageKey; hint: MessageKey; children: ReactNode }) {
-  return <section aria-labelledby="ex-card" className="d-card d-card--pad d-stack-sm" data-wizard-card>
+  return <section aria-labelledby="ex-card" className="d-stack d-stretch" data-wizard-card>
     <div className="d-stack-xs"><h2 id="ex-card" className="d-section"><L id={title} /></h2><p className="d-meta"><L id={hint} /></p></div>
     {children}
   </section>;

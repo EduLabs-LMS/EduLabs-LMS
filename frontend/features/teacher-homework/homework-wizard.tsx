@@ -5,6 +5,7 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { ActionMenu } from '@/frontend/components/design/action-menu';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { ChoiceGroup, SegmentedControl, Select, Switch } from '@/frontend/components/design/controls';
+import { DatePicker, TimePicker } from '@/frontend/components/design/pickers';
 import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
@@ -16,7 +17,7 @@ import { homeworkApi, uploadHomeworkFile } from '@/frontend/lib/homework';
 import type { MessageKey } from '@/frontend/locales/messages';
 import { buildTree, contentFailure, type CourseStructure, type TreeLesson } from '@/shared/course-content';
 import {
-  addOption, allIssues, blankAnswers, cairoDay, cairoTime, cairoToday, choiceType, chooseCourse, clampMarks, clampTries, draftSavable, fromView, letter, MAX_OPTIONS, MAX_QUESTIONS, MAX_TRIES, MIN_OPTIONS, MIN_TRIES, moveQuestion, newQuestion, newWizard,
+  addOption, allIssues, blankAnswers, cairoDay, cairoTime, choiceType, chooseCourse, clampMarks, clampTries, draftSavable, fromView, letter, MAX_OPTIONS, MAX_QUESTIONS, MAX_TRIES, MIN_OPTIONS, MIN_TRIES, moveQuestion, newQuestion, newWizard,
   placeCourses, placeLocked, removeOption, setKind, solutionsRule, stepIssues, toDefinition, toggleCorrect, totalMarks, wizardDeadline, WIZARD_STEPS,
   type HomeworkFailure, type HomeworkPageLoad, type Issue, type TeacherHomeworkView, type WizardQuestion, type WizardState, type WizardStep,
 } from '@/shared/teacher-homework';
@@ -65,7 +66,6 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   const placed = useRef<{ offeringId: string; lessonId: string } | null>(null);
   const [moveRefused, setMoveRefused] = useState(false);
   latest.current = state;
-  const now = Date.now();
 
   // ---- reading
   const readHomework = useCallback(async (id: string) => {
@@ -252,8 +252,10 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
     <fieldset className="d-stack-xs" data-deadline>
       <legend className="d-field-label"><L id="hw.w.deadline" /></legend>
       <div className="d-field-pair">
-        <Field type="date" label={<L id="hw.w.deadline_date" />} value={state.deadlineDate} min={cairoToday(now)} onChange={e => change(s => ({ ...s, deadlineDate: e.target.value }))} data-field="deadline-date" />
-        <Field type="time" label={<L id="hw.w.deadline_time" />} value={state.deadlineTime} onChange={e => change(s => ({ ...s, deadlineTime: e.target.value }))} data-field="deadline-time" />
+        <label className="d-field"><span className="d-field-label"><L id="hw.w.deadline_date" /></span>
+          <DatePicker value={state.deadlineDate} allowClear onChange={v => change(s => ({ ...s, deadlineDate: v }))} data-field="deadline-date" /></label>
+        <label className="d-field"><span className="d-field-label"><L id="hw.w.deadline_time" /></span>
+          <TimePicker value={state.deadlineTime} onChange={v => change(s => ({ ...s, deadlineTime: v }))} data-field="deadline-time" /></label>
       </div>
       {deadline && <p className="d-meta" data-deadline-shown>{t('hw.due', { day: cairoDay(deadline, lang), time: cairoTime(deadline, lang) })} · <L id="hw.w.cairo" /></p>}
     </fieldset>
@@ -361,7 +363,7 @@ function Frame({ title, status, phone = false, step, onStep, children }: { title
 }
 
 function Card({ title, hint, children }: { title: MessageKey; hint: MessageKey; children: ReactNode }) {
-  return <section aria-labelledby="hw-card" className="d-card d-card--pad d-stack-sm" data-wizard-card>
+  return <section aria-labelledby="hw-card" className="d-stack d-stretch" data-wizard-card>
     <div className="d-stack-xs"><h2 id="hw-card" className="d-section"><L id={title} /></h2><p className="d-meta"><L id={hint} /></p></div>
     {children}
   </section>;

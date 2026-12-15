@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Avatar } from '@/frontend/components/design/avatar';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { Icon } from '@/frontend/components/design/icon';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
@@ -58,7 +59,7 @@ export function HomeworkStudentsScreen({ homeworkId }: { homeworkId: string }) {
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
     {!data && !failure && <div role="status" data-state="loading" className="d-card d-card--pad d-stack-sm">{[0, 1, 2].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}<span className="sr-only"><L id="th.state.loading" /></span></div>}
     {data && data.rows.length === 0 && <p data-state="empty" className="d-card d-card--pad d-body"><L id="hw.s.empty" /></p>}
-    {data && byGroup(data.rows).map(g => <section key={g.groupId ?? 'none'} data-students-group={g.groupId ?? ''} aria-busy={reading || undefined} className="d-card d-card--pad d-stack-sm">
+    {data && byGroup(data.rows).map(g => <section key={g.groupId ?? 'none'} data-students-group={g.groupId ?? ''} aria-busy={reading || undefined} className="d-stack-sm">
       <h2 className="d-section">{g.groupName ? <bdi dir="auto">{g.groupName}</bdi> : <L id="hw.s.no_group" />}</h2>
       <ul className="d-list">{g.rows.map(r => studentRow(r))}</ul>
     </section>)}
@@ -71,6 +72,7 @@ export function HomeworkStudentsScreen({ homeworkId }: { homeworkId: string }) {
 
   function studentRow(r: HomeworkStudentRow) {
     return <li key={r.userId} data-student-row={r.userId} data-state={r.state} className="d-row">
+      <Avatar id={r.userId} name={r.name} />
       <span className="d-row-body d-stack-xs">
         <span className="d-label"><bdi dir="auto">{r.name ?? '–'}</bdi></span>
         {r.state !== 'not_handed_in' && <span className="d-meta">
