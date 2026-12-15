@@ -97,14 +97,15 @@ test('create targets and course names: owners, admins and teachers may create; n
  for (const title of ['Physics 10', '  Chemistry & Lab!! ', 'فيزياء الصف العاشر', 'Café Élève', '---', 'x'.repeat(300)]) { const slug = home.courseSlug(title, () => 'AbC123-zzz'); assert.match(slug, rule, title); assert.ok(slug.length <= 100); }
  assert.match(home.courseSlug('فيزياء', () => 'abc123'), /^course-abc123$/);
 });
-test('navigation: Home, Groups, Students, Courses, Homework in that order, for active staff of the Firebase build only; Exams and Reports are Soon until they are built', () => {
- assert.deepEqual([...home.teacherNav.map(n => n.key)], ['home', 'groups', 'students', 'courses', 'homework', 'exams']);
+test('navigation: Home, Groups, Students, Classwork, Courses in that order, for active staff of the Firebase build only', () => {
+ assert.deepEqual([...home.teacherNav.map(n => n.key)], ['home', 'groups', 'students', 'classwork', 'courses']);
  assert.equal(home.showTeacherNav(true, [uuid(50)]), true);
  assert.equal(home.showTeacherNav(true, []), false, 'a student has no staff organizations');
  assert.equal(home.showTeacherNav(true, undefined), false); assert.equal(home.showTeacherNav(true, null), false);
  assert.equal(home.showTeacherNav(false, [uuid(50)]), false, 'the Clerk fallback keeps its own navigation');
  const active = path => [...home.teacherNav.filter(n => n.match(path)).map(n => n.key)];
  assert.deepEqual(active('/home'), ['home']); assert.deepEqual(active('/'), ['home']); assert.deepEqual(active('/teacher/groups'), ['groups']); assert.deepEqual(active('/teacher/groups/abc'), ['groups']);
+ assert.deepEqual(active('/teacher/homework'), ['classwork']); assert.deepEqual(active('/teacher/exams'), ['classwork'], 'Classwork combines Homework and Exams');
  assert.deepEqual(active('/teacher/courses'), ['courses']); assert.deepEqual(active('/teacher/courses/abc'), ['courses']); assert.deepEqual(active('/teacher/settings/courses/abc'), ['courses'], 'a course page keeps its address and belongs to Courses');
  assert.deepEqual(active('/teacher/settings'), []); assert.deepEqual(active('/self-learning'), []);
  assert.equal(home.teacherSettingsActive('/teacher/settings/account'), true); assert.equal(home.teacherSettingsActive('/teacher/settings/courses/abc'), false);
@@ -116,12 +117,11 @@ test('navigation: Home, Groups, Students, Courses, Homework in that order, for a
 });
 test('navigation: every link is a real page; what is not built yet is shown as Soon and is not a link', () => {
  const byKey = Object.fromEntries(home.teacherNav.map(n => [n.key, n.href]));
- assert.equal(byKey.home, '/home'); assert.equal(byKey.groups, '/teacher/groups'); assert.equal(byKey.students, '/teacher/students'); assert.equal(byKey.courses, '/teacher/courses');
+ assert.equal(byKey.home, '/home'); assert.equal(byKey.groups, '/teacher/groups'); assert.equal(byKey.students, '/teacher/students'); assert.equal(byKey.classwork, '/teacher/homework'); assert.equal(byKey.courses, '/teacher/courses');
  for (const key of ['groups', 'students', 'courses']) assert.ok(fs.existsSync('app/(dashboard)/(routes)' + byKey[key] + '/page.tsx'), key);
  assert.equal(home.teacherNav.some(n => n.href === null), false);
- // Owner decision (DECISIONS.md, "Owner feedback on the New look"): this replaces hiding them. V1 needs them gone, each one by becoming a real link (V1.md).
- assert.deepEqual([...home.teacherNavSoon], [], 'Reports left the menu (spread into existing pages): no Soon item is left');
- assert.deepEqual(JSON.parse(JSON.stringify(home.teacherNav.filter(n => n.key === 'homework').map(n => [n.href, n.match('/teacher/homework'), n.match('/teacher/homework/new'), n.match('/teacher/homeworks')]))), [['/teacher/homework', true, true, false]], 'Homework is built: a link, no Soon');
+ assert.deepEqual([...home.teacherNavSoon], [], 'no Soon item is left');
+ assert.deepEqual(JSON.parse(JSON.stringify(home.teacherNav.filter(n => n.key === 'classwork').map(n => [n.href, n.match('/teacher/homework'), n.match('/teacher/homework/new'), n.match('/teacher/exams'), n.match('/teacher/homeworks')]))), [['/teacher/homework', true, true, true, false]], 'Classwork links to Homework and matches both Homework and Exams');
  assert.equal(home.teacherNav.some(n => home.teacherNavSoon.includes(n.key)), false, 'never both a link and Soon');
  assert.match(read('frontend/features/teacher-home/teacher-nav.tsx'), /teacherNavSoon\.map\(key => <span key=\{key\} role="link" aria-disabled="true"/);
  assert.doesNotMatch(read('middleware.ts') + read('shared/website-routes.ts'), /teacher\/analytics/, 'no legacy path is allow-listed');
@@ -178,12 +178,12 @@ test('render: the Courses page states and the section errors render accessible, 
  }
 });
 
-test('frame: Help stays reachable for staff through the existing /support route, in both languages', () => {
+test('frame: Help stays reachable for staff through the existing /support route, and phone uses the 5-tab bar with hold-Home account menu', () => {
  const frame = read('frontend/features/teacher-frame/teacher-frame.tsx');
- assert.match(frame, /const HELP = '\/support'/); assert.match(frame, /data-teacher-support/); assert.match(frame, /data-more-item="help"/);
- assert.equal(home.teacherNav.length, 6, 'six main links (Homework joined on claude/homework-ui, Exams on claude/exams-ui)');
+ assert.match(frame, /const HELP = '\/support'/); assert.match(frame, /data-teacher-support/); assert.match(frame, /data-phone-account-menu/);
+ assert.equal(home.teacherNav.length, 5, 'five main links: Home, Groups, Students, Classwork, Courses (GUIDE.md)');
  assert.ok(messages.en['th.nav.help'] && messages.ar['th.nav.help'], 'Help label exists in en and ar');
- assert.equal(home.teacherNav.some(n => n.href === '/support'), false, 'Help is in the profile menu and in More, not in the main menu');
+ assert.equal(home.teacherNav.some(n => n.href === '/support'), false, 'Help is in the profile menu, not in the main menu');
 });
 
 // ------------------------------------------------------------------ attendance on Home

@@ -103,12 +103,11 @@ test('the logo: no box anywhere, the placeholder tokens are gone, sign-in has no
   assert.doesNotMatch(read('frontend/components/loading-overlay.tsx'), /EduLabsMark[^>]*className="[^"]*\bbg-/);
 });
 
-test('New carries Classic\'s personality: the lime pill and edge, the rounded shapes', () => {
+test('New uses Material 3 Expressive shapes and tonal selection pills while keeping Classic intact', () => {
   const tokens = read('frontend/styles/design-tokens.css'), blocks = start => { const from = tokens.indexOf(start + ' {'); assert.ok(from >= 0, start); return tokens.slice(from, tokens.indexOf('\n}', from)); };
   const newLight = blocks('html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))'), classic = blocks(':root, html[data-design="classic"]');
   const value = (block, name) => block.match(new RegExp(`${name}:\\s*([^;]+);`))[1].trim();
-  for (const [name, expected] of [['--d-nav-active-bg', '#7FD959'], ['--d-nav-active-text', '#14301A'], ['--d-nav-active-shadow', '3px 3px 0 #2B6416'], ['--d-primary', '#7FD959'], ['--d-primary-shadow', '3px 3px 0 #2B6416'], ['--d-primary-active-transform', 'translate(3px, 3px)'], ['--d-tab-active-bg', '#7FD959']]) assert.equal(value(newLight, name), expected, name);
-  for (const name of ['--d-radius-control', '--d-radius-field', '--d-radius-card', '--d-radius-hero', '--d-radius-nav', '--d-radius-badge']) assert.equal(value(newLight, name), value(classic, name), 'the same shape as Classic: ' + name);
+  for (const [name, expected] of [['--d-nav-active-bg', '#D5E9C9'], ['--d-nav-active-text', '#191C17'], ['--d-primary', '#7FD959'], ['--d-primary-shadow', '3px 3px 0 #2B6416'], ['--d-primary-active-transform', 'translate(3px, 3px)'], ['--d-tab-active-bg', '#D5E9C9'], ['--d-radius-panel', '28px'], ['--d-radius-card', '20px'], ['--d-radius-field', '16px'], ['--d-radius-control', '999px'], ['--d-radius-nav', '28px']]) assert.equal(value(newLight, name), expected, name);
   assert.equal(value(classic, '--d-primary-active-transform'), value(classic, '--d-active-transform'), 'Classic\'s press is what it was');
 });
 
@@ -118,8 +117,8 @@ test('Motion: all of it is inside no-preference and starts with the New look, so
   assert.ok(start > 0 && end > start);
   const block = components.slice(start, end);
   for (const rule of block.split('\n').map(l => l.trim()).filter(l => /\{.*\}$/.test(l) && !l.startsWith('@') && !l.startsWith('/*'))) assert.ok(rule.startsWith('html[data-design="new"]'), rule.slice(0, 90));
-  // Times within 120 to 250 ms, apart from the 30 ms stagger and the shimmer, the one thing that repeats.
-  for (const m of block.matchAll(/\b(\d+)ms\b/g)) { const ms = Number(m[1]); assert.ok((ms >= 120 && ms <= 250) || ms === 1400 || ms === 30, m[0]); }
+  // Literal durations stay bounded (30 ms stagger, 90 ms hold-menu lead-in, 120-250 ms transitions, 1400 ms shimmer); springs use tokens.
+  for (const m of block.matchAll(/\b(\d+)ms\b/g)) { const ms = Number(m[1]); assert.ok((ms >= 120 && ms <= 250) || ms === 1400 || ms === 30 || ms === 90, m[0]); }
   assert.equal((block.match(/infinite/g) || []).length, 1, 'only the shimmer loops');
   const hook = read('frontend/lib/motion.ts');
   assert.match(hook, /dataset\.design === 'new'/); assert.match(hook, /prefers-reduced-motion: reduce/);

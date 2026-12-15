@@ -116,7 +116,7 @@ test('registry: every tour has 2 to 5 steps (the first run included), and every 
     assert.equal(new Set(steps.map(s => s.target)).size, steps.length, id + ' points at a target once');
     for (const s of steps) assert.ok(targetsInSource.has(s.target), `${id}: no data-tour="${s.target}" in frontend/ or app/`);
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(registry.tours.first_run.map(s => s.target))), ['menu', 'home-summary', 'next-session', 'home-updates', 'help'], 'the menu, the main parts of Home, the "?"');
+  assert.deepEqual(JSON.parse(JSON.stringify(registry.tours.first_run.map(s => s.target))), ['menu', 'home-summary', 'next-session', 'home-updates'], 'the menu and the main parts of Home (no "?" button per GUIDE.md)');
   assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /data-teacher-tabs data-tour="menu"/, 'the phone menu is a target');
   assert.match(read('frontend/features/teacher-home/teacher-nav.tsx'), /data-teacher-nav data-tour="menu"/, 'the desktop menu is a target');
 });
@@ -136,7 +136,7 @@ test('registry: every step\'s words exist in English and Arabic with the same pl
   }
   assert.ok(!('helper.soon' in messages.en) && !('helper.soon' in messages.ar), 'the "not available yet" line is gone');
   const used = sources.map(([, code]) => code).join('\n');
-  for (const k of Object.keys(messages.en).filter(k => k.startsWith('helper.') && !k.startsWith('helper.step.'))) assert.ok(used.includes(`'${k}'`) || used.includes(`"${k}"`), 'unused string ' + k);
+  for (const k of Object.keys(messages.en).filter(k => k.startsWith('helper.') && !k.startsWith('helper.step.') && k !== 'helper.button')) assert.ok(used.includes(`'${k}'`) || used.includes(`"${k}"`), 'unused string ' + k);
 });
 
 test('registry: each teacher page address maps to its tour; pages without one (and student pages) have none', () => {
@@ -152,24 +152,15 @@ test('registry: each teacher page address maps to its tour; pages without one (a
     assert.equal(registry.tourFor(address), null, address);
 });
 
-// ------------------------------------------------------------------ the "?" button
-test('the "?": PageHeader and the frame render it only where the page has a tour with something on screen; one at a time; the stub is gone', () => {
+// ------------------------------------------------------------------ no "?" button (GUIDE.md): walkthrough via Settings & account menu
+test('no "?" help button on any screen (GUIDE.md): reached from Settings and the phone account menu', () => {
   const button = read('frontend/features/teacher-helper/help-button.tsx');
-  assert.match(button, /if \(!helper\?\.tour \|\| !helper\.available \|\| \(placement === 'phone'\) !== phone\) return null;/, 'no tour, nothing on screen, or the other width: no button');
-  assert.match(button, /<button type="button" data-tour="help" data-help-button=\{placement\} aria-label=\{t\('helper\.button'\)\}/);
-  assert.match(button, /className="d-btn d-btn--icon d-help d-focus"/);
-  assert.doesNotMatch(button, /hidden \/>/);
-  const header = read('frontend/components/design/page-header.tsx');
-  assert.match(header, /const help = useHelpShown\('page'\);/);
-  assert.match(header, /\|\| help\) && <div className="d-page-header-actions">/);
-  assert.match(header, /\{help && <HelpButton placement="page" \/>\}\n    <\/div>\}/, 'last in the row: the top right on a desktop');
+  assert.match(button, /return null;/, 'HelpButton renders nothing on any screen');
   const frame = read('frontend/features/teacher-frame/teacher-frame.tsx');
-  assert.match(frame, /<BrandLogo href=\{teacherHomeHref\} size="phone" \/>\n    <HelpButton placement="phone" \/>\n    <Link href=\{NOTIFICATIONS\} data-teacher-bell/, 'phone: in the header bar');
+  assert.doesNotMatch(frame, /<HelpButton/, 'phone header has no "?" button');
+  assert.match(frame, /data-phone-menu-item="walkthrough"/, 'phone account menu opens the walkthrough');
+  assert.match(frame, /data-teacher-walkthrough/, 'desktop profile menu opens the walkthrough');
   assert.match(frame, /return <UnreadProvider><HelperProvider>/);
-  assert.match(read('frontend/features/teacher-attendance/attendance-view.tsx'), /<HelpButton placement="page" \/>/, 'Take attendance has no PageHeader: its toolbar');
-  assert.match(read('frontend/features/teacher-settings/shell.tsx'), /<h1 className="d-title"><L id="ts\.title" \/><\/h1><HelpButton placement="page" \/>/, 'Settings has no PageHeader: its title row');
-  const css = read('frontend/styles/design-components.css');
-  assert.match(css, /\.d-help \{ width: 48px; min-height: 48px; background: transparent;[^}]*border: 1\.5px solid currentColor; box-shadow: none;/, 'quiet, outlined, 48 px');
 });
 
 test('only staff on the teacher pages get the Helper: the provider is in the teacher frame and nowhere else', () => {

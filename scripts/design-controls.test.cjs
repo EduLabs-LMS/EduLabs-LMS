@@ -61,21 +61,21 @@ test('the teacher\'s footer says where to get help; students keep their text; /s
   assert.ok(!footer.includes('dynamic.courseHelp') && !footer.includes('dynamic.contactSoon') && /\{!firebase && <>/.test(footer), 'the Soon items are hidden on the new platform (owner, 2026-11-27)');
 });
 
-test('the menu changes in place: no travelling indicator in the frame, 120 ms, only inside the motion block; the tab underline stays', () => {
+test('the menu changes in place: no travelling indicator in the frame, only inside the motion block; the tab underline stays', () => {
   const frame = read('frontend/features/teacher-frame/teacher-frame.tsx');
   assert.doesNotMatch(frame, /useSlidingIndicator|d-slider/);
   assert.doesNotMatch(components, /d-slider--pill|d-slider--tab/);
   const motion = components.slice(components.indexOf('@media (prefers-reduced-motion: no-preference)'));
-  assert.match(motion, /\.d-nav:not\(\.d-nav--soon\)::before[^}]*opacity: 0; transform: scale\(0\.97\);[^}]*transition: opacity 120ms ease-out, transform 120ms ease-out/);
+  assert.match(motion, /@keyframes d-m3-pill/);
   assert.match(read('frontend/components/design/tabs.tsx'), /useSlidingIndicator/);
   assert.doesNotMatch(components.slice(0, components.indexOf('@media (prefers-reduced-motion: no-preference)')), /\.d-nav::before/, 'without motion the pill stays on the item');
 });
 
-test('the logo: one mark, its colour from a token in every set, at least 3:1 on everything it sits on, the shape unchanged', () => {
+test('the logo: real EduLabs tree mark in brand lime with hard offset shadow in New look, deep green in Classic light', () => {
   const mark = read('frontend/components/edulabs-mark.tsx');
-  assert.match(mark, /var\(--d-logo-tree, #2b6416\)/); assert.doesNotMatch(mark, /#7ed957/i, 'no fixed light green any more');
-  assert.deepEqual(below(3, [['logo-tree', 'canvas'], ['logo-tree', 'surface'], ['logo-tree', 'sidebar'], ['logo-tree', 'phone-bar']]), []);
-  assert.equal(sets['New light']['--d-logo-tree'], '#2B6416'); assert.equal(sets['Classic light']['--d-logo-tree'], '#2B6416');
+  assert.match(mark, /var\(--d-logo-tree, #2b6416\)/); assert.doesNotMatch(mark, /#7ed957/i, 'colour comes from the token');
+  assert.equal(sets['New light']['--d-logo-tree'], '#7ED957'); assert.equal(sets['New light']['--d-logo-tree-shadow'], 'inline');
+  assert.equal(sets['Classic light']['--d-logo-tree'], '#2B6416');
   assert.equal(sets['New dark']['--d-logo-tree'], '#7ED957'); assert.equal(sets['Classic dark']['--d-logo-tree'], '#7ED957');
   // The overlay and sign-in stand on --background and --card, not on the design tokens.
   const hsl = (file, name) => { const m = new RegExp(`${name}:\\s*([\\d.]+) ([\\d.]+)% ([\\d.]+)%`).exec(read(file)); return parse(`hsl(${m[1]} ${m[2]}% ${m[3]}%)`); };

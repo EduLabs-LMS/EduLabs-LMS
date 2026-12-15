@@ -23,12 +23,12 @@ export function TeacherNav() {
   }, [router, pathname]);
   return <Localized as="nav" labels={{ 'aria-label': 'th.nav.label' }} data-teacher-nav data-tour="menu" className="d-nav-list">
     {teacherNav.map(item => <Link key={item.key} href={item.href} aria-current={item.match(pathname) ? 'page' : undefined} data-nav={item.key} className="d-nav">
-      <Icon name={item.key} />
+      <Icon name={item.key} size={24} />
       <span><L id={`th.nav.${item.key}`} /></span>
     </Link>)}
     {/* Not links yet, so there is nothing to focus or follow. The tag says it to everyone; the tooltip adds the words on hover. */}
     {teacherNavSoon.map(key => <span key={key} role="link" aria-disabled="true" title={t('th.nav.coming_soon')} data-nav={key} data-soon className="d-nav d-nav--soon">
-      <Icon name={key} />
+      <Icon name={key} size={24} />
       <span><L id={`th.nav.${key}`} /></span>
       <span className="d-soon"><L id="th.nav.soon" /></span>
     </span>)}

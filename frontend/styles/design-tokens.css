@@ -4,7 +4,7 @@
  *
  * Classic reproduces today's EduLabs values exactly. They are copied from what the existing utilities resolve to (tailwind.config.js, app/globals.css,
  * frontend/styles/appearance.css, the classes of frontend/features/teacher-home/parts.tsx); scripts/design-foundation.test.cjs compares them.
- * New is design v2 (docs/design/teacher-ui-v2/). Contrast of every text and fill pair: scripts/design-foundation.test.cjs.
+ * New is the Material You & Material 3 Expressive redesign seeded from EduLabs lime (#7FD959) with teal tertiary. Contrast of every text and fill pair: scripts/design-foundation.test.cjs.
  *
  * These tokens are only read by the design components (design-components.css) and, in the New look, the teacher-screen bridge (design-bridge.css).
  * Student pages use neither, so this file cannot change them.
@@ -18,6 +18,13 @@
   --d-header-height: 56px;
   --d-tabs-height: 60px;
   --d-target: 44px;
+  /* Material 3 Expressive springs and timing */
+  --d-spr-fast: linear(0, 0.071, 0.235, 0.435, 0.631, 0.8, 0.929, 1.017, 1.069, 1.092, 1.094, 1.083, 1.065, 1.046, 1.028, 1.014, 1.003, 0.996, 0.992, 0.991, 0.991, 0.993, 0.995, 0.996, 1);
+  --d-spr-def: linear(0, 0.047, 0.155, 0.291, 0.432, 0.563, 0.677, 0.771, 0.846, 0.903, 0.945, 0.974, 0.994, 1.005, 1.012, 1.015, 1.015, 1.014, 1.012, 1.01, 1.008, 1.006, 1.004, 1.003, 1);
+  --d-ease-fx: cubic-bezier(0.2, 0, 0, 1);
+  --d-dur-fast: 350ms;
+  --d-dur-def: 410ms;
+  --d-dur-fx: 200ms;
   /* The Helper (both looks): the dim is a soft dark green, never black; the spotlight's outline is the look's own green. */
   --d-helper-dim: rgb(12 38 22 / 0.58);
   --d-helper-line: var(--d-accent);
@@ -29,14 +36,22 @@ body {
   --d-font-body: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --d-section-font: var(--d-font-title);
 }
-html[lang="ar"] body {
+html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body {
+  --d-font-body: 'Google Sans Flex', var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --d-section-font: var(--d-font-body);
+}
+html[lang="ar"] body,
+html[data-design="new"][lang="ar"]:has(:is([data-teacher-shell], [data-auth-surface])) body {
   --d-font-title: var(--font-arabic-display), var(--font-arabic-body), sans-serif;
   --d-font-body: var(--font-arabic-body), system-ui, sans-serif;
 }
-html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body { --d-section-font: var(--d-font-body); }
 
 /* ---- Classic, light: today's values ---- */
 :root, html[data-design="classic"] {
+  /* layout */
+  --d-sidebar-width: 240px;
+  --d-header-height: 56px;
+  --d-tabs-height: 60px;
   /* surfaces */
   --d-canvas: #e9eee4;              /* bg-slate-50 */
   --d-surface: #f6f9f2;             /* bg-white */
@@ -45,6 +60,9 @@ html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body
   --d-field: #f6f9f2;               /* bg-white */
   --d-raised: #f6f9f2;              /* bg-white */
   --d-hover: #dde6d5;               /* hover:bg-slate-100 */
+  --d-sc-lo: #f6f9f2;
+  --d-sc-hi: #e9eee4;
+  --d-sc-max: #dde6d5;
   /* text */
   --d-ink: hsl(100 20% 12%);        /* --foreground: what the old pages inherited from <body>, and the shell now sets */
   --d-text-2: #33402d;              /* text-slate-700 */
@@ -53,6 +71,7 @@ html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body
   --d-link: #000000;                /* underlined black links */
   /* lines */
   --d-line: #000000;                /* border-black */
+  --d-line-2: #000000;
   --d-divider: rgb(0 0 0 / 0.15);   /* border-black/15 */
   --d-field-line: #000000;
   --d-field-edge: #000000;
@@ -67,6 +86,7 @@ html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body
   --d-sidebar-shadow: none;
   --d-sticky-shadow: none;
   --d-menu-shadow: 4px 4px 0 #000;
+  --d-scrim: rgba(15, 23, 12, 0.5);
   --d-hover-transform: translate(-2px, -2px);
   --d-active-transform: translate(2px, 2px);
   --d-active-shadow: none;
@@ -81,6 +101,10 @@ html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body
   --d-accent: hsl(102 63% 60%);     /* bg-primary */
   --d-on-accent: #000000;
   --d-deep: #000000;
+  --d-on-deep: #f6f9f2;
+  --d-secc: hsl(102 63% 60%);
+  --d-ter: #000000;
+  --d-terc: #e0f5d1;
   --d-focus: #000000;
   --d-focus-offset: 4px;
   /* destructive */
@@ -92,9 +116,11 @@ html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body
   --d-radius-control: 16px;         /* rounded-2xl */
   --d-radius-field: 12px;           /* rounded-xl */
   --d-radius-card: 24px;            /* rounded-[24px] */
+  --d-radius-panel: 0px;
   --d-radius-hero: 24px;
   --d-radius-nav: 16px;
   --d-radius-badge: 12px;
+  --d-radius-chip: 999px;
   /* type */
   --d-title-phone: 30px; --d-title-phone-lh: 36px;       /* text-3xl */
   --d-title-md: 30px; --d-title-md-lh: 36px;
@@ -168,6 +194,7 @@ html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body
   --d-skeleton: #c9d6bd;            /* bg-slate-200 */
   /* notification count */
   --d-count-dot: #000000;
+  --d-count-dot-text: #ffffff;
 }
 
 /* ---- Classic, dark: what appearance.css makes those same classes today ---- */
@@ -179,22 +206,30 @@ html.dark:not([data-design="new"]), html.dark:not(:has(:is([data-teacher-shell],
   --d-field: hsl(140 14% 13%);
   --d-raised: hsl(140 14% 13%);
   --d-hover: hsl(115 19% 23%);      /* hover:bg-slate-100 -> --accent */
+  --d-sc-lo: hsl(140 14% 13%);
+  --d-sc-hi: hsl(140 12% 21%);
+  --d-sc-max: hsl(140 12% 21%);
   --d-ink: hsl(90 25% 93%);         /* --foreground */
   --d-text-2: hsl(90 25% 93%);      /* .text-slate-700 -> --lms-text */
   --d-meta: hsl(90 25% 93%);
   --d-nav-text: hsl(90 25% 93%);
   --d-link: hsl(90 25% 93%);
   --d-line: hsl(100 15% 55%);       /* .border-black -> --lms-outline */
+  --d-line-2: hsl(100 15% 55%);
   --d-divider: rgb(0 0 0 / 0.15);
   --d-field-line: hsl(100 15% 55%);
   --d-field-edge: hsl(100 15% 55%);
   --d-primary-border: hsl(100 15% 55%);
+  --d-scrim: rgba(0, 0, 0, 0.55);
   --d-focus: hsl(102 63% 65%);      /* --ring */
   --d-focus-offset: 3px;
   --d-danger-bg: hsl(140 14% 13%);
   --d-danger-border: hsl(100 15% 55%);
   --d-danger-text: hsl(8 100% 82%);
   --d-deep: hsl(90 25% 93%);
+  --d-on-deep: #000000;
+  --d-ter: hsl(90 25% 93%);
+  --d-terc: hsl(175 24% 17%);
   --d-nav-active-border: hsl(100 20% 7%);
   --d-tab-active: hsl(90 25% 93%);
   --d-tab-inactive: hsl(90 14% 75%);
@@ -227,201 +262,232 @@ html.dark:not([data-design="new"]), html.dark:not(:has(:is([data-teacher-shell],
   --d-avatar-2: hsl(175 24% 17%); --d-avatar-3: hsl(38 42% 16%); --d-avatar-4: hsl(5 35% 17%); --d-avatar-5: hsl(140 12% 21%); --d-avatar-6: hsl(260 23% 20%);
   --d-skeleton: hsl(140 12% 21%);   /* .bg-slate-200 -> --secondary */
   --d-count-dot: #7ed957;
+  --d-count-dot-text: #000000;
 }
 
-/* ---- New, light: design v2 ---- */
+/* ---- New, light: Material You & Material 3 Expressive from EduLabs green (#7FD959) ---- */
 /* New belongs to the teacher app: a student's or a signed-out page has no teacher shell and keeps the Classic values, whatever the cookie or the default says. */
 html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) {
-  --d-canvas: #EDF1E8;
-  --d-surface: #FBFDF8;
-  --d-sidebar: #F3F7EE;
-  --d-phone-bar: #F6F9F2;
-  --d-field: #FFFFFF;
+  --d-sidebar-width: 232px;
+  --d-header-height: 64px;
+  --d-tabs-height: 80px;
+  --d-canvas: #EBEFE8;
+  --d-surface: #F6FBF3;
+  --d-sidebar: #EBEFE8;
+  --d-phone-bar: #F6FBF3;
+  --d-field: #DFE4DD;
   --d-raised: #FFFFFF;
-  --d-hover: #E6EDDF;
-  --d-ink: #1D2518;
-  --d-text-2: #44523D;
-  --d-meta: #5C6E51;
-  --d-nav-text: #44523D;
-  --d-link: #2B6416;
-  --d-line: #D3DEC9;
-  --d-divider: #D3DEC9;
-  --d-field-line: #B7C6AA;
-  --d-field-edge: #788A6D;           /* the edge of a text field or a list: 3:1 against the page (WCAG 1.4.11); the board's lighter line stays on buttons */
+  --d-hover: #F0F5EE;
+  --d-sc-lo: #F0F5EE;
+  --d-sc-hi: #E5E9E2;
+  --d-sc-max: #DFE4DD;
+  --d-ink: #191C17;
+  --d-text-2: #41493C;
+  --d-meta: #586153;
+  --d-nav-text: #41493C;
+  --d-link: #356A20;
+  --d-line: #DCE5D6;
+  --d-line-2: #C0C9BA;
+  --d-divider: #DCE5D6;
+  --d-field-line: #C0C9BA;
+  --d-field-edge: #717A6C;
   --d-card-border-width: 1px;
   --d-control-border-width: 1px;
   --d-divider-width: 1px;
-  --d-frame-border-width: 1px;
-  --d-card-shadow: 0 3px 0 #D3DEC9, 0 14px 28px -18px rgba(29, 37, 24, 0.28);
-  --d-control-shadow: 0 2px 0 #D3DEC9;
-  --d-field-shadow: inset 0 2px 0 rgba(29, 37, 24, 0.04);
-  --d-sidebar-shadow: 4px 0 18px -14px rgba(29, 37, 24, 0.3);
-  --d-sticky-shadow: 0 -10px 24px -18px rgba(29, 37, 24, 0.35);
-  --d-menu-shadow: 0 3px 0 #D3DEC9, 0 14px 28px -18px rgba(29, 37, 24, 0.28);
+  --d-frame-border-width: 0px;
+  --d-card-shadow: none;
+  --d-control-shadow: none;
+  --d-field-shadow: none;
+  --d-sidebar-shadow: none;
+  --d-sticky-shadow: none;
+  --d-menu-shadow: 0 12px 32px rgba(16, 24, 12, 0.16), 0 1px 2px rgba(16, 24, 12, 0.08);
+  --d-scrim: rgba(16, 24, 12, 0.38);
   --d-hover-transform: none;
-  --d-active-transform: translateY(2px);
-  --d-active-shadow: 0 0 0 #D3DEC9;
+  --d-active-transform: none;
+  --d-active-shadow: none;
   --d-primary-active-transform: translate(3px, 3px);
   --d-primary-active-shadow: 0 0 0 #2B6416;
   --d-primary: #7FD959;
   --d-on-primary: #14301A;
-  --d-primary-border: #7FD959;
+  --d-primary-border: #356A20;
   --d-primary-shadow: 3px 3px 0 #2B6416;
-  --d-tint: #E3F3DA;
+  --d-tint: #BAF29D;
   --d-accent: #7FD959;
   --d-on-accent: #14301A;
-  --d-deep: #2B6416;
-  --d-focus: #2B6416;
+  --d-deep: #356A20;
+  --d-on-deep: #FFFFFF;
+  --d-secc: #D5E9C9;
+  --d-ter: #256866;
+  --d-terc: #ACEFEB;
+  --d-focus: #356A20;
   --d-focus-offset: 2px;
   --d-danger-bg: #FFFFFF;
-  --d-danger-border: #E7A3A3;
-  --d-danger-text: #B91C1C;
-  --d-danger-shadow: 0 2px 0 #F3CFCF;
-  --d-radius-control: 16px;
-  --d-radius-field: 12px;
-  --d-radius-card: 24px;
-  --d-radius-hero: 24px;
-  --d-radius-nav: 16px;
+  --d-danger-border: #717A6C;
+  --d-danger-text: #BA1A1A;
+  --d-danger-shadow: none;
+  --d-radius-control: 999px;
+  --d-radius-field: 16px;
+  --d-radius-card: 20px;
+  --d-radius-panel: 28px;
+  --d-radius-hero: 20px;
+  --d-radius-nav: 28px;
   --d-radius-badge: 12px;
-  --d-title-phone: 24px; --d-title-phone-lh: 30px;
-  --d-title-md: 28px; --d-title-md-lh: 34px;
-  --d-title-lg: 28px; --d-title-lg-lh: 34px;
-  --d-section-size: 18px; --d-section-lh: 26px; --d-section-weight: 700;
+  --d-radius-chip: 8px;
+  --d-title-phone: 28px; --d-title-phone-lh: 32px;
+  --d-title-md: 34px; --d-title-md-lh: 38px;
+  --d-title-lg: 34px; --d-title-lg-lh: 38px;
+  --d-section-size: 17px; --d-section-lh: 24px; --d-section-weight: 700;
   --d-body-size: 15px; --d-body-lh: 22px;
-  --d-label-size: 14px; --d-label-lh: 20px; --d-label-weight: 600;
-  --d-meta-size: 13px; --d-meta-lh: 18px;
-  --d-data-size: 14px; --d-data-weight: 600;
-  --d-hero-title-size: 24px; --d-hero-title-lh: 30px; --d-hero-title-weight: 700;
+  --d-label-size: 15px; --d-label-lh: 20px; --d-label-weight: 600;
+  --d-meta-size: 14px; --d-meta-lh: 20px;
+  --d-data-size: 15px; --d-data-weight: 600;
+  --d-hero-title-size: 22px; --d-hero-title-lh: 28px; --d-hero-title-weight: 700;
   --d-button-size: 14px; --d-button-weight: 600;
   --d-tertiary-decoration: none;
-  --d-nav-size: 14px; --d-nav-weight: 500; --d-nav-active-weight: 600;
-  --d-nav-height: 44px;
-  --d-nav-active-bg: #7FD959;
-  --d-nav-active-text: #14301A;
+  --d-nav-size: 15px; --d-nav-weight: 500; --d-nav-active-weight: 600;
+  --d-nav-height: 56px;
+  --d-nav-active-bg: #D5E9C9;
+  --d-nav-active-text: #191C17;
   --d-nav-active-border: transparent;
-  --d-nav-active-shadow: 3px 3px 0 #2B6416;
-  --d-nav-active-icon: #14301A;
-  --d-tab-active: #2B6416;
-  --d-tab-inactive: #5C6E51;
-  --d-tab-active-bg: #7FD959;
-  --d-tab-active-icon: #14301A;
-  --d-tab-active-shadow: 2px 2px 0 #2B6416;
+  --d-nav-active-shadow: none;
+  --d-nav-active-icon: #191C17;
+  --d-tab-active: #191C17;
+  --d-tab-inactive: #586153;
+  --d-tab-active-bg: #D5E9C9;
+  --d-tab-active-icon: #356A20;
+  --d-tab-active-shadow: none;
   --d-shimmer: rgba(255, 255, 255, 0.55);
-  --d-attention-bg: var(--d-raised); --d-attention-text: var(--d-ink); --d-attention-border: var(--d-field-line); --d-attention-shadow: var(--d-control-shadow);
-  --d-hero-bg: linear-gradient(135deg, #E3F3DA 0%, #D3EEC4 100%);
-  --d-hero-border: #BFE0A9;
-  --d-hero-shadow: 0 4px 0 #BFE0A9, 0 18px 34px -20px rgba(43, 100, 22, 0.45);
-  --d-hero-actions-dir: row-reverse;  /* the boards keep the main action at the trailing edge on a desktop */
-  --d-sidebar-pad-top: 14px; --d-sidebar-logo-pad: var(--d-space-1) var(--d-space-3) 10px; --d-tile-band-case: uppercase;
-  --d-hero-circle-a: rgba(127, 217, 89, 0.22);
-  --d-hero-circle-b: rgba(255, 255, 255, 0.35);
+  --d-attention-bg: var(--d-secc); --d-attention-text: var(--d-ink); --d-attention-border: transparent; --d-attention-shadow: none;
+  --d-hero-bg: #BAF29D;
+  --d-hero-border: transparent;
+  --d-hero-shadow: none;
+  --d-hero-actions-dir: row;
+  --d-sidebar-pad-top: 22px; --d-sidebar-logo-pad: 2px 10px 4px; --d-tile-band-case: uppercase;
+  --d-hero-circle-a: transparent;
+  --d-hero-circle-b: transparent;
   --d-hero-pill-bg: #FFFFFF;
-  --d-hero-pill-text: #2B6416;
-  --d-hero-pill-shadow: 0 2px 0 #BFE0A9;
+  --d-hero-pill-text: #356A20;
+  --d-hero-pill-shadow: none;
   --d-hero-pill-border: 0 solid transparent;
   --d-ring-track: #FFFFFF;
-  --d-ring-fill: #2B6416;
-  --d-ring-center: #E3F3DA;
-  --d-ring-text: #1D2518;
-  --d-logo-tree-shadow: none;
-  --d-logo-tree: #2B6416;
+  --d-ring-fill: #356A20;
+  --d-ring-center: #BAF29D;
+  --d-ring-text: #191C17;
+  --d-logo-tree-shadow: inline;
+  --d-logo-tree: #7ED957;
   /* footer credits */
-  --d-credit-1: #44523D; --d-credit-2: #5C6E51;
+  --d-credit-1: #41493C; --d-credit-2: #586153;
   /* switch and choice */
-  --d-switch-on: #2B6416; --d-switch-on-thumb: #FFFFFF; --d-switch-on-border: #2B6416;
-  --d-switch-off: #FBFDF8; --d-switch-off-thumb: #6F8264; --d-switch-off-border: #6F8264;
-  --d-choice-on-bg: #E3F3DA; --d-choice-on-text: #1D2518; --d-choice-on-border: #2B6416; --d-choice-on-shadow: none; --d-choice-mark: #2B6416;
-  --d-logo-word: #1D2518;
+  --d-switch-on: #356A20; --d-switch-on-thumb: #FFFFFF; --d-switch-on-border: #356A20;
+  --d-switch-off: #DCE5D6; --d-switch-off-thumb: #717A6C; --d-switch-off-border: #717A6C;
+  --d-choice-on-bg: #D5E9C9; --d-choice-on-text: #191C17; --d-choice-on-border: #356A20; --d-choice-on-shadow: none; --d-choice-mark: #356A20;
+  --d-logo-word: #191C17;
   --d-pill-height: 24px; --d-pill-size: 13px; --d-pill-weight: 600; --d-pill-border: 0 solid transparent;
-  --d-pill-success: #2B6416; --d-pill-success-bg: #E3F3DA;
-  --d-pill-info: #1F5A6B; --d-pill-info-bg: #E0F0F3;
+  --d-pill-success: #356A20; --d-pill-success-bg: #BAF29D;
+  --d-pill-info: #256866; --d-pill-info-bg: #ACEFEB;
   --d-pill-warning: #7A4F00; --d-pill-warning-bg: #FEF3C7;
-  --d-pill-danger: #A61B1B; --d-pill-danger-bg: #FBE9E9;
-  --d-pill-neutral: #44523D; --d-pill-neutral-bg: #E3E9DC;
-  --d-tile-width: 46px; --d-tile-height: 48px;
-  --d-tile-bg: #FFFFFF; --d-tile-border: 1px solid #D3DEC9; --d-tile-shadow: 0 2px 0 #D3DEC9;
-  --d-tile-band: #2B6416; --d-tile-band-text: #FFFFFF; --d-tile-band-size: 10px;
-  --d-tile-day-size: 18px; --d-tile-day: #1D2518;
-  --d-avatar-border: 0 solid transparent; --d-avatar-shadow: inset 0 0 0 2px #FFFFFF, 0 0 0 1px #D3DEC9; --d-avatar-text: #2B6416;
-  --d-avatar-1: #E3F3DA; --d-avatar-2: #E0F0F3; --d-avatar-3: #FEF3C7; --d-avatar-4: #FBE9E9; --d-avatar-5: #E3E9DC; --d-avatar-6: #EDE9FE;
-  --d-avatar-1-text: #2B6416; --d-avatar-2-text: #1F5A6B; --d-avatar-3-text: #7A4F00; --d-avatar-4-text: #A61B1B; --d-avatar-5-text: #44523D; --d-avatar-6-text: #4C3A8F;
-  --d-skeleton: #E3E9DC;
-  --d-count-dot: #A61B1B;
+  --d-pill-danger: #93000A; --d-pill-danger-bg: #FFDAD6;
+  --d-pill-neutral: #41493C; --d-pill-neutral-bg: #DFE4DD;
+  --d-tile-width: 48px; --d-tile-height: 52px;
+  --d-tile-bg: #EBEFE8; --d-tile-border: 0 solid transparent; --d-tile-shadow: none;
+  --d-tile-band: #356A20; --d-tile-band-text: #FFFFFF; --d-tile-band-size: 11px;
+  --d-tile-day-size: 19px; --d-tile-day: #191C17;
+  --d-avatar-border: 0 solid transparent; --d-avatar-shadow: none; --d-avatar-text: #1A5205;
+  --d-avatar-1: #BAF29D; --d-avatar-2: #ACEFEB; --d-avatar-3: #FEF3C7; --d-avatar-4: #F3E6F7; --d-avatar-5: #FDE8DF; --d-avatar-6: #DFE4DD;
+  --d-avatar-1-text: #1A5205; --d-avatar-2-text: #00504E; --d-avatar-3-text: #7A4F00; --d-avatar-4-text: #6A2A7E; --d-avatar-5-text: #8A3412; --d-avatar-6-text: #41493C;
+  --d-skeleton: #DFE4DD;
+  --d-count-dot: #E5484D;
+  --d-count-dot-text: #FFFFFF;
 }
 
-/* ---- New, dark: the same roles. Depth comes from lighter surfaces, not shadows. ---- */
+/* ---- New, dark: Material You dark palette from EduLabs green (#7FD959) ---- */
 html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) {
-  --d-canvas: #111813;
-  --d-surface: #1C2620;
-  --d-sidebar: #161F19;
-  --d-phone-bar: #161F19;
-  --d-field: #161F19;
-  --d-raised: #25312A;
-  --d-hover: #25312A;
-  --d-ink: #EDF2E9;
-  --d-text-2: #C5D0BE;
-  --d-meta: #A5B39B;
-  --d-nav-text: #C5D0BE;
-  --d-link: #A6E08A;
-  --d-line: #33423A;
-  --d-divider: #33423A;
-  --d-field-line: #4F6155;
-  --d-field-edge: #748678;
-  --d-card-shadow: 0 3px 0 #33423A;
-  --d-control-shadow: 0 2px 0 #33423A;
+  --d-canvas: #11140E;
+  --d-surface: #1D201B;
+  --d-sidebar: #11140E;
+  --d-phone-bar: #1D201B;
+  --d-field: #323630;
+  --d-raised: #282B26;
+  --d-hover: #282B26;
+  --d-sc-lo: #191C17;
+  --d-sc-hi: #282B26;
+  --d-sc-max: #323630;
+  --d-ink: #DFE4DD;
+  --d-text-2: #C0C9BA;
+  --d-meta: #A5AE9F;
+  --d-nav-text: #C0C9BA;
+  --d-link: #9ED583;
+  --d-line: #2F372B;
+  --d-line-2: #41493C;
+  --d-divider: #2F372B;
+  --d-field-line: #41493C;
+  --d-field-edge: #8A9385;
+  --d-card-shadow: none;
+  --d-control-shadow: none;
   --d-field-shadow: none;
   --d-sidebar-shadow: none;
   --d-sticky-shadow: none;
-  --d-menu-shadow: 0 3px 0 #33423A;
-  --d-active-shadow: 0 0 0 #33423A;
-  --d-tint: #25381F;
-  --d-deep: #A6E08A;
-  --d-focus: #A6E08A;
-  --d-danger-bg: #25312A;
-  --d-danger-border: #7A3A3A;
-  --d-danger-text: #F7B8B8;
-  --d-danger-shadow: 0 2px 0 #4A2626;
-  --d-nav-active-bg: #7FD959;
-  --d-nav-active-text: #14301A;
+  --d-menu-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px #2F372B;
+  --d-scrim: rgba(0, 0, 0, 0.55);
+  --d-active-shadow: none;
+  --d-primary-border: #2B6416;
+  --d-primary-shadow: 3px 3px 0 rgba(0, 0, 0, 0.85);
+  --d-primary-active-shadow: 0 0 0 rgba(0, 0, 0, 0.85);
+  --d-tint: #1A5205;
+  --d-deep: #9ED583;
+  --d-on-deep: #0E3900;
+  --d-secc: #3B4B32;
+  --d-ter: #91D2CF;
+  --d-terc: #00504E;
+  --d-focus: #9ED583;
+  --d-danger-bg: #282B26;
+  --d-danger-border: #8A9385;
+  --d-danger-text: #FFB4AB;
+  --d-danger-shadow: none;
+  --d-nav-active-bg: #3B4B32;
+  --d-nav-active-text: #DFE4DD;
   --d-nav-active-border: transparent;
-  --d-nav-active-shadow: 3px 3px 0 #2B6416;
+  --d-nav-active-shadow: none;
   --d-shimmer: rgba(255, 255, 255, 0.07);
-  --d-nav-active-icon: #14301A;
-  --d-tab-active: #A6E08A;
-  --d-tab-inactive: #A5B39B;
-  --d-hero-bg: linear-gradient(135deg, #25381F 0%, #1F3019 100%);
-  --d-hero-border: #3A5430;
-  --d-hero-shadow: 0 4px 0 #3A5430;
-  --d-hero-circle-a: rgba(127, 217, 89, 0.1);
-  --d-hero-circle-b: rgba(255, 255, 255, 0.04);
-  --d-hero-pill-bg: #1C2620;
-  --d-hero-pill-text: #A6E08A;
-  --d-hero-pill-shadow: 0 2px 0 #3A5430;
-  --d-ring-track: #1C2620;
-  --d-ring-fill: #A6E08A;
-  --d-ring-center: #25381F;
-  --d-ring-text: #EDF2E9;
-  --d-logo-word: #EDF2E9;
+  --d-nav-active-icon: #DFE4DD;
+  --d-tab-active: #DFE4DD;
+  --d-tab-inactive: #A5AE9F;
+  --d-tab-active-bg: #3B4B32;
+  --d-tab-active-icon: #9ED583;
+  --d-hero-bg: #1A5205;
+  --d-hero-border: transparent;
+  --d-hero-shadow: none;
+  --d-hero-circle-a: transparent;
+  --d-hero-circle-b: transparent;
+  --d-hero-pill-bg: #1D201B;
+  --d-hero-pill-text: #9ED583;
+  --d-hero-pill-shadow: none;
+  --d-ring-track: #1D201B;
+  --d-ring-fill: #9ED583;
+  --d-ring-center: #1A5205;
+  --d-ring-text: #DFE4DD;
+  --d-logo-word: #DFE4DD;
   --d-logo-tree: #7ED957;
   /* footer credits */
-  --d-credit-1: #D5DECF; --d-credit-2: #A5B39B;
+  --d-credit-1: #C0C9BA; --d-credit-2: #A5AE9F;
   /* switch and choice */
-  --d-switch-on: #A6E08A; --d-switch-on-thumb: #14301A; --d-switch-on-border: #A6E08A;
-  --d-switch-off: #1C2620; --d-switch-off-thumb: #8A9A80; --d-switch-off-border: #8A9A80;
-  --d-choice-on-bg: #25381F; --d-choice-on-text: #EDF2E9; --d-choice-on-border: #A6E08A; --d-choice-on-shadow: none; --d-choice-mark: #A6E08A;
-  --d-pill-success: #B4E89E; --d-pill-success-bg: #25381F;
-  --d-pill-info: #A8DCE8; --d-pill-info-bg: #17343D;
+  --d-switch-on: #9ED583; --d-switch-on-thumb: #14301A; --d-switch-on-border: #9ED583;
+  --d-switch-off: #2F372B; --d-switch-off-thumb: #8A9385; --d-switch-off-border: #8A9385;
+  --d-choice-on-bg: #3B4B32; --d-choice-on-text: #DFE4DD; --d-choice-on-border: #9ED583; --d-choice-on-shadow: none; --d-choice-mark: #9ED583;
+  --d-pill-success: #9ED583; --d-pill-success-bg: #103900;
+  --d-pill-info: #91D2CF; --d-pill-info-bg: #003735;
   --d-pill-warning: #F6D98B; --d-pill-warning-bg: #3A2D0B;
-  --d-pill-danger: #F7B8B8; --d-pill-danger-bg: #431F1F;
-  --d-pill-neutral: #C5D0BE; --d-pill-neutral-bg: #2A352E;
-  --d-tile-bg: #25312A; --d-tile-border: 1px solid #33423A; --d-tile-shadow: 0 2px 0 #33423A;
+  --d-pill-danger: #FFDAD6; --d-pill-danger-bg: #93000A;
+  --d-pill-neutral: #C0C9BA; --d-pill-neutral-bg: #323630;
+  --d-tile-bg: #11140E; --d-tile-border: 0 solid transparent; --d-tile-shadow: none;
   --d-tile-band: #2B6416; --d-tile-band-text: #FFFFFF;
-  --d-tile-day: #EDF2E9;
-  --d-avatar-shadow: inset 0 0 0 2px #25312A, 0 0 0 1px #33423A;
-  --d-avatar-1: #25381F; --d-avatar-2: #17343D; --d-avatar-3: #3A2D0B; --d-avatar-4: #431F1F; --d-avatar-5: #2A352E; --d-avatar-6: #2B2547;
-  --d-avatar-1-text: #B4E89E; --d-avatar-2-text: #A8DCE8; --d-avatar-3-text: #F6D98B; --d-avatar-4-text: #F7B8B8; --d-avatar-5-text: #C5D0BE; --d-avatar-6-text: #CFC5F7;
-  --d-skeleton: #2A352E;
-  --d-count-dot: #F7B8B8;
+  --d-tile-day: #DFE4DD;
+  --d-avatar-shadow: none;
+  --d-avatar-1: #1A5205; --d-avatar-2: #00504E; --d-avatar-3: #3A2D0B; --d-avatar-4: #38223F; --d-avatar-5: #3F2418; --d-avatar-6: #323630;
+  --d-avatar-1-text: #BAF29D; --d-avatar-2-text: #ACEFEB; --d-avatar-3-text: #F6D98B; --d-avatar-4-text: #E3B8F0; --d-avatar-5-text: #F5C2A8; --d-avatar-6-text: #C0C9BA;
+  --d-skeleton: #323630;
+  --d-count-dot: #E5484D;
+  --d-count-dot-text: #FFFFFF;
 }
 
 /* Arabic body line height in the New look. */

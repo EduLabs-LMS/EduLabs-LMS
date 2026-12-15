@@ -148,7 +148,7 @@ createRoot(document.getElementById('root')).render(
  const step = async (name, fn) => { if (only && !only.test(name)) return; try { await fn(); results.push('PASS ' + name); console.log('PASS', name); } catch (e) { console.log('FAIL', name); throw e; } };
  const phone = { width: 390, height: 844 }, desktop = { width: 1440, height: 900 };
  const sections = ['th-next', 'th-coming', 'th-updates'];
- const menuItems = ['Home', 'Groups', 'Students', 'Courses', 'Homework', 'Exams'];
+ const menuItems = ['Home', 'Groups', 'Students', 'Classwork', 'Courses'];
 
  await step('Home with data, English desktop: the sections (the Homework card hidden while its read is unavailable), real data, real tree mark, the menu', async () => {
   const { page, context } = await open(desktop, 'view=home&s=full');
@@ -167,13 +167,14 @@ createRoot(document.getElementById('root')).render(
   assert.equal(await page.locator('[data-home-courses-link]').count(), 0, 'no Courses link or block on Home');
   assert.ok(await page.locator('aside svg').first().isVisible(), 'the real tree mark is shown');
   const nav = page.locator('[data-teacher-nav] a'); assert.deepEqual(await nav.allInnerTexts(), menuItems);
-  assert.deepEqual(await page.locator('[data-teacher-nav] [data-nav]').evaluateAll(n => n.map(e => e.dataset.nav)), ['home', 'groups', 'students', 'courses', 'homework', 'exams'], 'in the agreed order; no item is left as Soon');
-  assert.equal(await page.locator('[data-teacher-nav] a[data-nav="homework"], [data-teacher-nav] a[href="/teacher/homework"]').count(), 1, 'Homework is a link'); assert.doesNotMatch(await page.locator('[data-teacher-nav] [data-nav="homework"]').innerText(), /Soon/);
+  assert.deepEqual(await page.locator('[data-teacher-nav] [data-nav]').evaluateAll(n => n.map(e => e.dataset.nav)), ['home', 'groups', 'students', 'classwork', 'courses'], 'in the agreed order; no item is left as Soon');
+  assert.equal(await page.locator('[data-teacher-nav] a[data-nav="classwork"][href="/teacher/homework"]').count(), 1, 'Classwork is a link'); assert.doesNotMatch(await page.locator('[data-teacher-nav] [data-nav="classwork"]').innerText(), /Soon/);
   assert.equal(await page.locator('[data-teacher-nav] a[aria-current="page"]').innerText(), 'Home');
-  const footer = page.locator('[data-teacher-footer]'); assert.equal(await footer.locator('[data-profile-name]').innerText(), 'Synthetic Teacher'); assert.equal(await footer.locator('[data-profile-space]').innerText(), 'Synthetic space');
+  const me = page.locator('[data-teacher-me]'); assert.equal(await me.locator('[data-profile-name]').innerText(), 'Synthetic Teacher'); assert.equal(await me.locator('[data-profile-space]').innerText(), 'Synthetic space');
+  const footer = page.locator('[data-teacher-footer]');
   const settings = footer.locator('[data-nav="settings"]'); assert.equal(await settings.getAttribute('href'), '/teacher/settings'); const cb = await settings.boundingBox(); assert.ok(cb.width >= 44 && cb.height >= 44, 'Settings is a 44px target');
-  assert.match(await footer.locator('[data-nav="notifications"]').innerText(), /Notifications[\s\S]*3/, 'the unread count from the one read');
-  await footer.locator('[data-teacher-profile]').click(); const menu = page.locator('[data-profile-menu]'); await menu.waitFor();
+  assert.match(await me.locator('[data-nav="notifications"]').innerText(), /3/, 'the unread count on the bell');
+  await me.locator('[data-teacher-profile]').click(); const menu = page.locator('[data-profile-menu]'); await menu.waitFor();
   assert.equal(await menu.locator('[data-profile-email]').innerText(), 'synthetic.teacher@example.test'); assert.equal(await menu.locator('[data-teacher-settings-link]').getAttribute('href'), '/teacher/settings'); assert.equal(await menu.locator('[data-teacher-support]').getAttribute('href'), '/support');
   await menu.locator('[data-teacher-signout]').click(); await page.waitForFunction(() => window.__signedOut === true); await page.keyboard.press('Escape');
   assert.ok(await overflow(page));

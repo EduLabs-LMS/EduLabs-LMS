@@ -62,15 +62,14 @@ test('contrast: the focus ring and the tab colours stand out at 3:1 (non-text) o
   assert.deepEqual(low, []);
 });
 
-test('New tokens are the owner\'s values', () => {
-  const expected = { canvas: '#EDF1E8', surface: '#FBFDF8', sidebar: '#F3F7EE', ink: '#1D2518', 'text-2': '#44523D', meta: '#5C6E51', line: '#D3DEC9', 'field-line': '#B7C6AA', primary: '#7FD959', 'on-primary': '#14301A', tint: '#E3F3DA', deep: '#2B6416', 'primary-shadow': '3px 3px 0 #2B6416', 'pill-success': '#2B6416', 'pill-success-bg': '#E3F3DA', 'pill-info': '#1F5A6B', 'pill-info-bg': '#E0F0F3', 'pill-warning': '#7A4F00', 'pill-warning-bg': '#FEF3C7', 'pill-danger': '#A61B1B', 'pill-danger-bg': '#FBE9E9', 'pill-neutral': '#44523D', 'pill-neutral-bg': '#E3E9DC' };
+test('New tokens are the Material You & M3 Expressive redesign values (GUIDE.md, tokens.css)', () => {
+  const expected = { canvas: '#EBEFE8', surface: '#F6FBF3', sidebar: '#EBEFE8', ink: '#191C17', 'text-2': '#41493C', meta: '#586153', line: '#DCE5D6', 'field-line': '#C0C9BA', primary: '#7FD959', 'on-primary': '#14301A', tint: '#BAF29D', deep: '#356A20', secc: '#D5E9C9', ter: '#256866', terc: '#ACEFEB', 'primary-shadow': '3px 3px 0 #2B6416', 'pill-success': '#356A20', 'pill-success-bg': '#BAF29D', 'pill-info': '#256866', 'pill-info-bg': '#ACEFEB', 'pill-warning': '#7A4F00', 'pill-warning-bg': '#FEF3C7', 'pill-danger': '#93000A', 'pill-danger-bg': '#FFDAD6', 'pill-neutral': '#41493C', 'pill-neutral-bg': '#DFE4DD' };
   for (const [name, value] of Object.entries(expected)) assert.equal(newLight['--d-' + name].toUpperCase(), value.toUpperCase(), name);
-  assert.match(newLight['--d-card-shadow'], /0 3px 0 #D3DEC9/i); assert.match(newLight['--d-card-shadow'], /0 14px 28px -18px rgba\(29,\s*37,\s*24,\s*0?\.28\)/i);
-  for (const [name, value] of Object.entries({ canvas: '#111813', surface: '#1C2620', ink: '#EDF2E9', line: '#33423A' })) assert.equal(newDark['--d-' + name].toUpperCase(), value, 'dark ' + name);
+  for (const [name, value] of Object.entries({ canvas: '#11140E', surface: '#1D201B', raised: '#282B26', ink: '#DFE4DD', line: '#2F372B', secc: '#3B4B32' })) assert.equal(newDark['--d-' + name].toUpperCase(), value, 'dark ' + name);
   assert.equal(newLight['--d-pill-height'], '24px'); assert.equal(newLight['--d-pill-size'], '13px'); assert.equal(newLight['--d-pill-weight'], '600');
-  assert.equal(newLight['--d-title-md'], '28px'); assert.equal(newLight['--d-title-phone'], '24px');
-  assert.equal(newLight['--d-section-size'], '18px'); assert.equal(newLight['--d-section-weight'], '700'); assert.equal(newLight['--d-body-size'], '15px'); assert.equal(newLight['--d-label-size'], '14px'); assert.equal(newLight['--d-meta-size'], '13px'); assert.equal(newLight['--d-data-size'], '14px');
-  assert.equal(newLight['--d-radius-hero'], '24px'); assert.equal(newLight['--d-radius-control'], '16px');
+  assert.equal(newLight['--d-title-md'], '34px'); assert.equal(newLight['--d-title-phone'], '28px');
+  assert.equal(newLight['--d-section-size'], '17px'); assert.equal(newLight['--d-section-weight'], '700'); assert.equal(newLight['--d-body-size'], '15px'); assert.equal(newLight['--d-label-size'], '15px'); assert.equal(newLight['--d-meta-size'], '14px'); assert.equal(newLight['--d-data-size'], '15px');
+  assert.equal(newLight['--d-radius-panel'], '28px'); assert.equal(newLight['--d-radius-card'], '20px'); assert.equal(newLight['--d-radius-field'], '16px'); assert.equal(newLight['--d-radius-chip'], '8px'); assert.equal(newLight['--d-radius-control'], '999px');
   assert.match(tokens, /html\[data-design="new"\]\[lang="ar"\]:has\(:is\(\[data-teacher-shell\], \[data-auth-surface\]\)\) \{\s*--d-body-lh: 1\.6;/);
 });
 
