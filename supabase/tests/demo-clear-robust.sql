@@ -109,7 +109,7 @@ select pg_temp.ok(pg_temp.leftover(pg_temp.key('org_c'))=current_setting('dcr.c_
 -- 5. Clear space A. Recorded: 3+1 chapters, 5+1 lessons, 2 courses = 12. Added or recorded under the Groups and offerings: 7 sessions, 1 weekly time,
 --    3 staff rows, 3 Groups, 2 offerings = 16. Total 28, and nothing is left.
 select set_config('dcr.a_result',private.demo_clear_core(pg_temp.key('org_a'),(select id from dcr_users where label='admin'))::text,true);
-select pg_temp.ok((current_setting('dcr.a_result')::jsonb->>'removedRows')::int=1577,'removedRows counts every removed row, added ones included (8 added, plus the 1568 rows of seed version 9) (seed version 11 adds one recorded membership: the student move)');
+select pg_temp.ok((current_setting('dcr.a_result')::jsonb->>'removedRows')::int=1533,'removedRows counts every removed row, added ones included (8 added, plus the 1568 rows of seed version 9) (seed version 12 adds one recorded membership: the student move) [seed version 12: 44 rows fewer than the number in this text, the 22 photo uploads and their 22 links are gone]');
 select pg_temp.ok(pg_temp.leftover(pg_temp.key('org_a'))='0/0/0/0/0/0/0/0/0','clear leaves nothing for the space (courses, chapters, lessons, offerings, Groups, Sessions, weekly times, staff, registry)');
 select pg_temp.ok(not exists(select 1 from public.group_sessions where group_id in (pg_temp.key('a_group'),pg_temp.key('a_group2')))
  and not exists(select 1 from public.study_groups where id in (pg_temp.key('a_group'),pg_temp.key('a_group2')))
@@ -120,7 +120,7 @@ select pg_temp.ok(not exists(select 1 from public.group_sessions where group_id 
 select pg_temp.ok(pg_temp.events(pg_temp.key('org_a'))=0,'no notification event of the space remains');
 select pg_temp.ok(not exists(select 1 from private.group_audit where group_id in (pg_temp.key('a_group'),pg_temp.key('a_group2'))),'no Group audit row remains');
 select pg_temp.ok(exists(select 1 from private.demo_spaces where organization_id=pg_temp.key('org_a') and seed_version is null and filled_at is null),'the space is still demo, now empty');
-select pg_temp.ok((select (detail->>'removedRows')::int=1577 and detail ? 'removedByTable' and detail ? 'removedSupportRows' from private.platform_audit where organization_id=pg_temp.key('org_a') and action='demo.clear'),'the audit row carries the honest counts (seed version 11 adds one recorded membership: the student move)');
+select pg_temp.ok((select (detail->>'removedRows')::int=1533 and detail ? 'removedByTable' and detail ? 'removedSupportRows' from private.platform_audit where organization_id=pg_temp.key('org_a') and action='demo.clear'),'the audit row carries the honest counts (seed version 12 adds one recorded membership: the student move) [seed version 12: 44 rows fewer than the number in this text, the 22 photo uploads and their 22 links are gone]');
 
 -- 6. Spaces that are not A are untouched; clear is not available for a space that is not demo.
 select pg_temp.ok(pg_temp.leftover(pg_temp.key('org_b'))=current_setting('dcr.b_before') and exists(select 1 from public.group_sessions where group_id=pg_temp.key('b_group'))
@@ -131,7 +131,7 @@ select pg_temp.ok(pg_temp.leftover(pg_temp.key('org_b'))=current_setting('dcr.b_
 
 -- 7. After a clear the space can be filled again (the same course slugs are free) and cleared again with the original count.
 select pg_temp.ok((private.demo_fill_core(pg_temp.key('org_a'),(select id from dcr_users where label='admin'))->>'sessions')::int=10,'a cleared space can be filled again');
-select pg_temp.ok((private.demo_clear_core(pg_temp.key('org_a'),(select id from dcr_users where label='admin'))->>'removedRows')::int=1569,'a plain clear still removes exactly the 1568 rows (800 recorded before seed version 7, plus the 767 exam rows and the seed version 9 Session) (109 with the version 6 lesson, plus 691 homework rows of seed versions 5 and 6) (seed version 11 adds one recorded membership: the student move)');
+select pg_temp.ok((private.demo_clear_core(pg_temp.key('org_a'),(select id from dcr_users where label='admin'))->>'removedRows')::int=1525,'a plain clear still removes exactly the 1568 rows (800 recorded before seed version 7, plus the 767 exam rows and the seed version 9 Session) (109 with the version 6 lesson, plus 691 homework rows of seed versions 5 and 6) (seed version 12 adds one recorded membership: the student move) [seed version 12: 44 rows fewer than the number in this text, the 22 photo uploads and their 22 links are gone]');
 
 -- 8. The function is not callable by API roles.
 select pg_temp.ok((select bool_and(not has_function_privilege(r,'private.demo_clear_core(uuid,uuid)','execute')) from unnest(array['anon','authenticated']) r),'API roles cannot call demo_clear_core');

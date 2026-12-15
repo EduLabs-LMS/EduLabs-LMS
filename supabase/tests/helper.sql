@@ -140,10 +140,10 @@ select pg_temp.claim('owner2'); select public.walkthrough_set('first_run','done'
 reset role;
 select pg_temp.ok(pg_temp.rows()=4,'before the Fill: teacher, other, member and owner2 have a row');
 
-select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',11,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),
+select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',12,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),
  'Fill reports the latest seed version, 11 (student move), with the counts version 9 created');
-select pg_temp.ok((select seed_version=11 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 11');
-select pg_temp.ok((select (detail->>'seedVersion')::int=11 from private.platform_audit where organization_id=pg_temp.key('org') and action='demo.fill' order by id desc limit 1),'the audit row records seed version 11');
+select pg_temp.ok((select seed_version=12 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 12');
+select pg_temp.ok((select (detail->>'seedVersion')::int=12 from private.platform_audit where organization_id=pg_temp.key('org') and action='demo.fill' order by id desc limit 1),'the audit row records seed version 12');
 select pg_temp.ok(pg_temp.outcome('teacher') is null,'Fill removes the space owner''s first_run row');
 select pg_temp.ok(pg_temp.outcome('member')='skipped','a non-owner member of the space keeps their row');
 select pg_temp.ok(pg_temp.outcome('other')='skipped' and pg_temp.outcome('owner2')='done','no other user''s row is touched');
@@ -153,13 +153,13 @@ select pg_temp.ok(not exists(select 1 from private.demo_seed_rows where organiza
   'homework_marks','homework_corrections','homework_uploads','homework_submission_files','exams','exam_questions','exam_options','exam_keys','exam_attempts','exam_results','live_class_rooms','live_class_joins')),
  'nothing new is recorded in demo_seed_rows');
 set local role authenticated; select pg_temp.claim('admin');
-select pg_temp.ok((public.platform_demo_status(pg_temp.key('org'))->>'latestSeedVersion')::int=11 and (public.platform_demo_status(pg_temp.key('org'))->>'seedVersion')::int=11,'the status reports seed version 11 as the latest');
-select pg_temp.ok((public.platform_demo_status(pg_temp.key('org2'))->>'latestSeedVersion')::int=11,'a space that is not a demo space reports 10 as the latest too');
+select pg_temp.ok((public.platform_demo_status(pg_temp.key('org'))->>'latestSeedVersion')::int=12 and (public.platform_demo_status(pg_temp.key('org'))->>'seedVersion')::int=12,'the status reports seed version 12 as the latest');
+select pg_temp.ok((public.platform_demo_status(pg_temp.key('org2'))->>'latestSeedVersion')::int=12,'a space that is not a demo space reports 10 as the latest too');
 -- The teacher finishes the walkthrough after the Fill.
 select pg_temp.claim('teacher'); select public.walkthrough_set('first_run','done');
 reset role;
 
-select pg_temp.ok((private.demo_clear_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'removedRows')::int=1569,'Clear removes what it removed at seed version 9 (seed version 11 adds one recorded membership: the student move)');
+select pg_temp.ok((private.demo_clear_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'removedRows')::int=1525,'Clear removes what it removed at seed version 9 (seed version 12 adds one recorded membership: the student move) [seed version 12: 44 rows fewer than the number in this text, the 22 photo uploads and their 22 links are gone]');
 select pg_temp.ok(pg_temp.outcome('teacher')='done' and pg_temp.outcome('member')='skipped' and pg_temp.outcome('owner2')='done' and pg_temp.rows()=4,'Clear leaves every walkthrough row alone');
 
 -- A profile that goes takes its row with it.

@@ -1,7 +1,7 @@
 -- Disposable local PostgreSQL only (same convention as demo-students.sql). Everything rolls back; synthetic users only. Never run this
 -- against a connected database except inside a transaction that is rolled back.
 -- Covers migration 20261031120000_demo_notifications.sql: seed version 3 = five notifications for the teacher of a demo space, tied to the demo
--- Group and lesson, keyed 'demo:<org id>:...', never queued for push, listed for the teacher by the notification command, and removed by Clear.
+-- Group and lesson (from seed version 12: three notices for a demo student, see demo-polish.sql), keyed 'demo:<org id>:...', never queued for push, listed for the teacher by the notification command, and removed by Clear.
 begin;
 create temp table dn_results(name text primary key);
 create temp table dn_users(label text primary key,id uuid not null);
@@ -67,54 +67,49 @@ insert into private.teacher_invitations(organization_id,email,token_hash,status,
 set local role authenticated; select pg_temp.claim('admin');
 select pg_temp.ok((public.platform_set_demo_space(pg_temp.id('org_a'),true)->>'demo')::boolean,'space A is marked');
 select pg_temp.ok((public.platform_set_demo_space(pg_temp.id('org_b'),true)->>'demo')::boolean,'space B is marked');
-select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_a'))->>'latestSeedVersion')::int=11,'the status reports seed version 11 as the latest');
+select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_a'))->>'latestSeedVersion')::int=12,'the status reports seed version 12 as the latest');
 reset role;
 
 -- 1. Fill both spaces.
 select set_config('dn.a_fill',private.demo_fill_core(pg_temp.id('org_a'),(select id from dn_users where label='admin'))::text,true);
 select private.demo_fill_core(pg_temp.id('org_b'),(select id from dn_users where label='admin'));
-select pg_temp.ok((current_setting('dn.a_fill')::jsonb->>'seedVersion')::int=11 and (current_setting('dn.a_fill')::jsonb->>'students')::int=28,'fill reports seed version 11 and still creates the version 2 students');
-select pg_temp.ok((select seed_version=11 from private.demo_spaces where organization_id=pg_temp.id('org_a')),'the space stores seed version 11');
+select pg_temp.ok((current_setting('dn.a_fill')::jsonb->>'seedVersion')::int=12 and (current_setting('dn.a_fill')::jsonb->>'students')::int=28,'fill reports seed version 12 and still creates the version 2 students');
+select pg_temp.ok((select seed_version=12 from private.demo_spaces where organization_id=pg_temp.id('org_a')),'the space stores seed version 12');
 
--- 2. The notifications: five, for the teacher only, one per event type that can reach a teacher.
-select pg_temp.ok((select count(*)=5 from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'five notifications in space A');
-select pg_temp.ok((select count(*)=5 and bool_and(n.recipient_id=pg_temp.user('teacher')) from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'all five are for the teacher, none for a demo student or anyone else');
-select pg_temp.ok((select array_agg(e.event_type order by e.event_type) from private.notification_events e where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%')
- =array['account_approved','exam_released','homework_released','lesson_published','support_reply'],'one per event type, each different');
+-- 2. The notifications (seed version 12, A8-10): three for Demo Student 1, none for the real teacher; demo-polish.sql proves their targets.
+select pg_temp.ok((select count(*)=3 from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'three notifications in space A');
+select pg_temp.ok((select count(*)=3 and bool_and(n.recipient_id=any(pg_temp.demo_profiles(pg_temp.id('org_a')))) from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'all three are for a demo student, none for the teacher or anyone else');
+select pg_temp.ok((select array_agg(e.event_type order by e.event_key) from private.notification_events e where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%')
+ =array['lesson_published','exam_released','homework_released'],'one per event type, each different');
 select pg_temp.ok((select bool_and(e.event_type=n.event_type) from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'the notification and its event agree on the type');
-select pg_temp.ok((select count(*)=5 from private.notification_events e where e.event_key like 'demo:'||pg_temp.id('org_a')::text||':%' and e.organization_id=pg_temp.id('org_a')),'five events, every key starts with demo:<org id>: (what Clear removes)');
+select pg_temp.ok((select count(*)=3 from private.notification_events e where e.event_key like 'demo:'||pg_temp.id('org_a')::text||':%' and e.organization_id=pg_temp.id('org_a')),'three events, every key starts with demo:<org id>: (what Clear removes)');
 select pg_temp.ok((select count(*)=0 from private.notification_events e where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%' and e.event_type in ('session_details','session_starting')),'no session event: those are never current for staff');
 select pg_temp.ok((select count(*)=1 from private.notification_events e join private.demo_seed_rows r on r.row_id=e.resource_id and r.table_name='lessons' where e.event_type='lesson_published' and e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'the lesson notice points at a recorded demo lesson');
-select pg_temp.ok((select count(*)=3 from private.notification_events e join private.demo_seed_rows r on r.row_id=e.resource_id and r.table_name='study_groups' where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'three notices point at the recorded demo Groups');
-select pg_temp.ok((select count(*) from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%' and n.read_at is null)=4
- and (select count(*) from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%' and n.read_at is not null)=1,'four unread (Home lists those) and one already read');
+select pg_temp.ok((select count(*)=0 from private.notification_events e join private.demo_seed_rows r on r.row_id=e.resource_id and r.table_name='study_groups' where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'no notice points at a Group any more');
+select pg_temp.ok((select count(*)=3 from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%' and n.read_at is null),'all three are unread');
 select pg_temp.ok(not exists(select 1 from private.notification_deliveries d join public.notifications n on n.id=d.notification_id join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'no push delivery is queued for a demo notification');
 select pg_temp.ok(not exists(select 1 from private.demo_seed_rows where organization_id=pg_temp.id('org_a') and table_name in ('notifications','notification_events')),'the allowed-table list did not change: notifications are removed by their key prefix');
 
--- 3. The teacher sees them, through the same command Home and the Notifications page use.
+-- 3. The teacher's bell is empty, through the same command Home and the Notifications page use.
 set local role authenticated; select pg_temp.claim('teacher');
 select set_config('dn.list',public.notification_command('list','{"page":0,"filter":"all"}')::text,true);
-select set_config('dn.unread',public.notification_command('list','{"page":0,"filter":"unread"}')::text,true);
 reset role;
-select pg_temp.ok((current_setting('dn.list')::jsonb->>'unread')::int=4 and jsonb_array_length(current_setting('dn.list')::jsonb->'rows')=5,'the teacher lists five notifications, four unread');
-select pg_temp.ok(jsonb_array_length(current_setting('dn.unread')::jsonb->'rows')=4,'the unread filter lists the four unread');
-select pg_temp.ok((select (r->>'event_type') from jsonb_array_elements(current_setting('dn.list')::jsonb->'rows') r order by (r->>'created_at') desc limit 1)='account_approved','newest first');
+select pg_temp.ok((current_setting('dn.list')::jsonb->>'unread')::int=0 and jsonb_array_length(current_setting('dn.list')::jsonb->'rows')=0,'the teacher lists no notification (seed version 12: the real owner''s bell gets none)');
 
--- 4. Another teacher sees none of them.
+-- 4. Another teacher sees none of them either.
 set local role authenticated; select pg_temp.claim('teacher2');
 select set_config('dn.list2',public.notification_command('list','{"page":0,"filter":"all"}')::text,true);
 reset role;
-select pg_temp.ok(jsonb_array_length(current_setting('dn.list2')::jsonb->'rows')=5
- and not exists(select 1 from jsonb_array_elements(current_setting('dn.list2')::jsonb->'rows') r join public.notifications n on n.id=(r->>'id')::uuid where n.recipient_id=pg_temp.user('teacher')),'teacher 2 sees only the five of space B, never teacher 1''s');
+select pg_temp.ok(jsonb_array_length(current_setting('dn.list2')::jsonb->'rows')=0,'teacher 2 sees none of space A''s or space B''s');
 
 -- 5. Clear A removes A's notifications and events and leaves B's alone.
 select pg_temp.ok((private.demo_clear_core(pg_temp.id('org_a'),(select id from dn_users where label='admin'))->>'removedRows')::int>0,'Clear A succeeds');
-select pg_temp.ok(not exists(select 1 from private.notification_events where event_key like 'demo:'||pg_temp.id('org_a')::text||':%') and not exists(select 1 from public.notifications where recipient_id=pg_temp.user('teacher')),'every notification and event of space A is gone');
-select pg_temp.ok((select count(*)=5 from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_b') and e.event_key like 'demo:%'),'space B keeps its five');
+select pg_temp.ok(not exists(select 1 from private.notification_events where event_key like 'demo:'||pg_temp.id('org_a')::text||':%'),'every notification event of space A is gone');
+select pg_temp.ok((select count(*)=3 from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_b') and e.event_key like 'demo:%'),'space B keeps its three');
 
--- 6. Fill again after Clear gives the same five.
+-- 6. Fill again after Clear gives the same three.
 select private.demo_fill_core(pg_temp.id('org_a'),(select id from dn_users where label='admin'));
-select pg_temp.ok((select count(*)=5 from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'Fill after Clear creates the five again');
+select pg_temp.ok((select count(*)=3 from public.notifications n join private.notification_events e on e.id=n.event_id where e.organization_id=pg_temp.id('org_a') and e.event_key like 'demo:%'),'Fill after Clear creates the three again');
 select pg_temp.ok(not has_function_privilege('authenticated','private.demo_fill_core(uuid,uuid)','execute') and not has_function_privilege('anon','private.demo_fill_core(uuid,uuid)','execute'),'API roles still cannot call the fill');
 
 select count(*)||' checks passed' from dn_results;

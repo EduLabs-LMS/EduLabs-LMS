@@ -320,10 +320,10 @@ select pg_temp.put('demo',gen_random_uuid());
 insert into public.organizations(id,name,slug) values(pg_temp.key('demo'),'Synthetic move demo','gmd-'||current_setting('gm.run'));
 insert into public.organization_memberships(organization_id,user_id,role,status,joined_at) values(pg_temp.key('demo'),pg_temp.uid('teacher'),'owner','active',now());
 insert into private.demo_spaces(organization_id,marked_by) values(pg_temp.key('demo'),pg_temp.uid('admin'));
-select pg_temp.ok(private.demo_fill_core(pg_temp.key('demo'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',11,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),
- 'Fill reports seed version 11 with the same counts (the move adds no student)');
-select pg_temp.ok((select seed_version=11 from private.demo_spaces where organization_id=pg_temp.key('demo'))
- and (select (detail->>'seedVersion')::int=11 from private.platform_audit where organization_id=pg_temp.key('demo') and action='demo.fill' order by id desc limit 1),'the space and the audit row say 11');
+select pg_temp.ok(private.demo_fill_core(pg_temp.key('demo'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',12,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),
+ 'Fill reports seed version 12 with the same counts (the move adds no student)');
+select pg_temp.ok((select seed_version=12 from private.demo_spaces where organization_id=pg_temp.key('demo'))
+ and (select (detail->>'seedVersion')::int=12 from private.platform_audit where organization_id=pg_temp.key('demo') and action='demo.fill' order by id desc limit 1),'the space and the audit row say 11');
 select pg_temp.put('dg1',(select id from public.study_groups g where g.name='Demo Group 1' and g.offering_id in (select o.id from public.course_offerings o join public.courses c on c.id=o.course_id where c.organization_id=pg_temp.key('demo'))));
 select pg_temp.put('dg2',(select id from public.study_groups g where g.name='Demo Group 2' and g.offering_id in (select o.id from public.course_offerings o join public.courses c on c.id=o.course_id where c.organization_id=pg_temp.key('demo'))));
 select pg_temp.put('s14',(select id from public.profiles where display_name='Demo Student 14' and id in (select row_id from private.demo_seed_rows where organization_id=pg_temp.key('demo') and table_name='profiles')));
@@ -346,14 +346,14 @@ select pg_temp.ok((select count(*)=0 from public.session_attendance a join publi
   where s.group_id in (pg_temp.key('dg1'),pg_temp.key('dg2')) and (m.group_id<>s.group_id or s.starts_at<m.starts_at or (m.ends_at is not null and s.starts_at>=m.ends_at))),
  'every saved mark of the demo sits inside its membership''s dates');
 set local role authenticated; select pg_temp.claim('admin');
-select pg_temp.ok((public.platform_demo_status(pg_temp.key('demo'))->>'latestSeedVersion')::int=11 and (public.platform_demo_status(pg_temp.key('demo'))->>'seedVersion')::int=11,'the status reports 11 as the latest');
+select pg_temp.ok((public.platform_demo_status(pg_temp.key('demo'))->>'latestSeedVersion')::int=12 and (public.platform_demo_status(pg_temp.key('demo'))->>'seedVersion')::int=12,'the status reports 11 as the latest');
 reset role;
 select set_config('gm.clear',private.demo_clear_core(pg_temp.key('demo'),pg_temp.uid('admin'))::text,true);
 select pg_temp.ok((select count(*)=0 from public.study_groups g join public.course_offerings o on o.id=g.offering_id join public.courses c on c.id=o.course_id where c.organization_id=pg_temp.key('demo'))
  and (select count(*)=0 from private.demo_seed_rows where organization_id=pg_temp.key('demo'))
  and (select count(*)=0 from public.group_memberships where user_id=pg_temp.key('s14'))
  and (select count(*)=0 from private.group_audit where group_id in (pg_temp.key('dg1'),pg_temp.key('dg2'))),'Clear removes the Groups, both memberships of the move and its history rows');
-select pg_temp.ok((private.demo_fill_core(pg_temp.key('demo'),pg_temp.uid('admin'))->>'seedVersion')::int=11,'a cleared space can be filled again');
+select pg_temp.ok((private.demo_fill_core(pg_temp.key('demo'),pg_temp.uid('admin'))->>'seedVersion')::int=12,'a cleared space can be filled again');
 
 select count(*)::integer group_move_tests from gm_results;
 rollback;
