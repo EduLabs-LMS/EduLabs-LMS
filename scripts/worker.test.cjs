@@ -291,6 +291,15 @@ shell('alert sender: e-mail goes through Brevo with the key kept off the command
   const http = spawnSync('bash', [alert, 's', 't'], { env: { PATH: process.env.PATH, ALERT_WEBHOOK_URL: 'http://plain.example.test/x' }, encoding: 'utf8' }); assert.equal(http.status, 1); assert.match(http.stdout, /https URL/);
 });
 
+shell('alert sender: alert_json gives the same exact text for quotes, a backslash, a tab, a newline and & (no awk or bash version may change it)', () => {
+  const alert = path.join(__dirname, '..', 'infra', 'alert.sh');
+  const lib = fs.readFileSync(alert, 'utf8'); const fn = lib.slice(lib.indexOf('alert_json(){'), lib.indexOf('alert_clean(){'));
+  const run = text => spawnSync('bash', ['-c', fn + '\nalert_json "$1"', '_', text], { encoding: 'utf8' }).stdout;
+  assert.equal(run('a "b" \\ c\td\ne & f \\& g'), '"a \\"b\\" \\\\ c\\td\\ne & f \\\\& g"');
+  assert.equal(run(''), '""'); assert.equal(run('end\n'), '"end"', 'one trailing newline is dropped'); assert.equal(run('end\n\n'), '"end\\n"');
+  assert.equal(run('c\u0001d\u001be'), '"cde"', 'control characters are removed');
+});
+
 // ---- what the worker image, the compose file and the units must keep ----
 test('the monitor service reads its optional settings file and keeps its state; push stays off in every env example', () => {
   const unit = fs.readFileSync(path.join(__dirname, '..', 'infra', 'edulabs-monitor.service'), 'utf8');

@@ -9,8 +9,11 @@
 alert_email_ready(){ [[ -n "${BREVO_API_KEY:-}" && -n "${ALERT_EMAIL_FROM:-}" && -n "${ALERT_EMAIL_TO:-}" ]]; }
 alert_webhook_ready(){ [[ -n "${ALERT_WEBHOOK_URL:-}" ]]; }
 alert_configured(){ alert_email_ready || alert_webhook_ready; }
-alert_json(){ # a JSON string literal (with quotes) from the text in $1
-  printf '%s' "$1" | tr -d '\000-\010\013\014\016-\037' | awk 'BEGIN{ORS="";printf "\""} {gsub(/\\/,"\\\\");gsub(/"/,"\\\"");gsub(/\t/,"\\t");if(NR>1)printf "\\n";print $0} END{printf "\""}'
+alert_json(){ # a JSON string literal (with quotes) from the text in $1. Pure bash: no awk, because awks disagree on what "\\\\" means in a replacement.
+  local s; s=$(printf '%s' "$1" | tr -d '\000-\010\013\014\016-\037'; printf x); s=${s%x}  # the x keeps every trailing newline through $( )
+  s=${s%$'\n'}                                                                              # one trailing newline is dropped, as the awk version did
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\t'/\\t}; s=${s//$'\n'/\\n}
+  printf '"%s"' "$s"
 }
 alert_clean(){ [[ "$1" != *$'\n'* && "$1" != *'"'* && "$1" != *'\'* ]]; }
 alert_send_email(){ # subject, text
