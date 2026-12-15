@@ -77,3 +77,9 @@ No existing suite pins these md5s (checked in `legacy-exams-dropped`, `lock-set-
 Before the apply: the admin demo section of a demo space shows no age, no Refresh button; a filled space has 22 ready photo rows and the teacher's bell holds five demo notices.
 After the apply: `select md5(replace(pg_get_functiondef(p.oid),chr(13),'')) ...` for the five functions above equals the table; `proconfig` of `private.demo_fill_core(uuid,uuid)` still has `lock_timeout=3s` (76 functions in all); `platform_demo_status` of a demo space reports `latestSeedVersion` 12 and, if filled, `filledDaysAgo`. **An already filled demo space is not upgraded in place**: use Refresh (or Clear then Fill) to get version 12; the status says "outdated" until then. Do it only on a demo space the owner means, never on a real one: Refresh deletes the teacher's own work inside the demo.
 Nothing outside the repo is needed: no VPS, env or Storage change (that is why the photos are text only).
+
+## Test counts
+
+- `npm run check`: 1030 tests, 0 failures (the new `scripts/demo-polish.test.cjs` has 6); typecheck and lint pass (3 lint warnings, 0 errors).
+- Full SQL run, once, on local PostgreSQL 17 (`--postgres`), `listing-performance` left out (no listing read changed): **64 suites and 30 races, all passed** (`demo-polish` included). `demo-polish` also passes alone on PGlite 18.
+- Staging-layout run with no git (`stg-I`): `npm test` 1030 tests, 1027 pass, 0 fail (3 skipped), typecheck, lint and `check:boundaries` pass.
