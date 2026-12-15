@@ -2,19 +2,24 @@
 import { useEffect, useState } from 'react';
 
 export const GLASS_PREF_KEY = 'edulabs_glass';
+export const SIDEBAR_STYLE_PREF_KEY = 'edulabs_sidebar_style';
 export const ICONS_ONLY_PREF_KEY = 'edulabs_bar_icons_only';
 const EVENT = 'edulabs:frame-prefs';
 
+export type SidebarStyle = 'docked' | 'floating';
+
 export type FramePrefs = {
-  /** See-through bars and menus (off by default = solid). */
+  /** Frosted glass blur and translucency across bars, menus, and pop-ups (off by default = solid). */
   glass: boolean;
+  /** Desktop sidebar layout: docked into the outer frame (default) or a separate floating rounded card. */
+  sidebarStyle: SidebarStyle;
   /** Phone-only bottom bar style: icons only vs icons with labels (default off = icons with labels). */
   iconsOnly: boolean;
 };
 
 const overrides: Partial<FramePrefs> = {};
 
-function readBool(key: string, queryName: string, field: keyof FramePrefs): boolean {
+function readBool(key: string, queryName: string, field: 'glass' | 'iconsOnly'): boolean {
   const ov = overrides[field];
   if (typeof ov === 'boolean') return ov;
   if (typeof window === 'undefined') return false;
@@ -30,9 +35,24 @@ function readBool(key: string, queryName: string, field: keyof FramePrefs): bool
   }
 }
 
+function readSidebarStyle(): SidebarStyle {
+  if (overrides.sidebarStyle === 'docked' || overrides.sidebarStyle === 'floating') return overrides.sidebarStyle;
+  if (typeof window === 'undefined') return 'docked';
+  try {
+    const q = new URLSearchParams(window.location.search).get('sidebar');
+    if (q === 'floating' || q === 'docked') return q;
+  } catch { /* ignore malformed URL */ }
+  try {
+    const stored = window.localStorage.getItem(SIDEBAR_STYLE_PREF_KEY);
+    if (stored === 'floating' || stored === 'docked') return stored;
+  } catch { /* ignore */ }
+  return 'docked';
+}
+
 export function readFramePrefs(): FramePrefs {
   return {
     glass: readBool(GLASS_PREF_KEY, 'glass', 'glass'),
+    sidebarStyle: readSidebarStyle(),
     iconsOnly: readBool(ICONS_ONLY_PREF_KEY, 'ionly', 'iconsOnly'),
   };
 }
@@ -43,6 +63,12 @@ export function setGlassPref(on: boolean) {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
 }
 
+export function setSidebarStylePref(style: SidebarStyle) {
+  overrides.sidebarStyle = style;
+  try { window.localStorage.setItem(SIDEBAR_STYLE_PREF_KEY, style); } catch { /* ignore */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
+}
+
 export function setIconsOnlyPref(on: boolean) {
   overrides.iconsOnly = on;
   try { window.localStorage.setItem(ICONS_ONLY_PREF_KEY, on ? '1' : '0'); } catch { /* ignore */ }
@@ -50,7 +76,7 @@ export function setIconsOnlyPref(on: boolean) {
 }
 
 export function useFramePrefs(): FramePrefs {
-  const [prefs, setPrefs] = useState<FramePrefs>({ glass: false, iconsOnly: false });
+  const [prefs, setPrefs] = useState<FramePrefs>({ glass: false, sidebarStyle: 'docked', iconsOnly: false });
   useEffect(() => {
     const sync = () => setPrefs(readFramePrefs());
     sync();
