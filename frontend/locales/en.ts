@@ -1113,6 +1113,8 @@ export const en = {
   "tg.filter.label": "Show",
   "tg.filter.active": "Active · {count}",
   "tg.filter.archived": "Archived · {count}",
+  "tg.where.all": "All",
+  "tg.course.all": "All courses",
   "tg.loading": "Loading your Groups",
   "tg.loading_group": "Loading the Group",
   "tg.loading_sessions": "Loading Sessions",

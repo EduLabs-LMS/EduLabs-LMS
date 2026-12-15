@@ -14,6 +14,7 @@ import { Dialog } from '@/frontend/components/design/dialog';
 import { Field, SearchField } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { PageHeader, type HeaderAction } from '@/frontend/components/design/page-header';
+import { DatePicker, TimePicker } from '@/frontend/components/design/pickers';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
 import { Tabs } from '@/frontend/components/design/tabs';
@@ -108,15 +109,17 @@ function Frame({ children }: { children: React.ReactNode }) {
 
 function Details({ group, schedules, editing, onEditing, onChanged }: { group: StudyGroup; schedules: WeeklyTime[]; editing: boolean; onEditing: (on: boolean) => void; onChanged: () => void }) {
   const none = <span className="d-meta"><L id="tg.details.none" /></span>;
-  if (editing && group.status === 'active' && group.instructor) return <section className="d-card d-card--pad"><EditGroup group={group} schedules={schedules} onClose={() => onEditing(false)} onDone={() => { onEditing(false); onChanged(); }} /></section>;
-  return <section data-group-details className="d-card d-card--pad d-stack">
-    <dl className="d-dl">
-      <div><dt><L id="tg.details.weekly" /></dt><dd><WeeklyTimes items={schedules} /></dd></div>
-      <div><dt><L id="tg.details.place" /></dt><dd className="d-stack-sm"><ModePill mode={group.mode} />{group.mode === 'center' && group.location && <span className="d-wrap"><bdi dir="auto">{group.location}</bdi></span>}</dd></div>
-      <div><dt><L id="tg.details.capacity" /></dt><dd>{group.capacity ?? <L id="tg.details.unlimited" />}</dd></div>
-      {group.mode === 'online' && <div><dt><L id="tg.details.join" /></dt><dd className="d-wrap-all">{group.join_url ? <a href={group.join_url} target="_blank" rel="noopener noreferrer" className="d-inline-link">{group.join_url}</a> : none}</dd></div>}
-      <div><dt><L id="tg.details.instructions" /></dt><dd className="d-wrap d-pre">{group.instructions || none}</dd></div>
-    </dl>
+  if (editing && group.status === 'active' && group.instructor) return <section className="d-details-edit"><EditGroup group={group} schedules={schedules} onClose={() => onEditing(false)} onDone={() => { onEditing(false); onChanged(); }} /></section>;
+  return <section data-group-details className="d-stack">
+    <div className="d-details-card">
+      <dl className="d-details-dl">
+        <div className="d-details-row"><dt><L id="tg.details.weekly" /></dt><dd><WeeklyTimes items={schedules} /></dd></div>
+        <div className="d-details-row"><dt><L id="tg.details.place" /></dt><dd className="d-stack-sm"><ModePill mode={group.mode} />{group.mode === 'center' && group.location && <span className="d-wrap"><bdi dir="auto">{group.location}</bdi></span>}</dd></div>
+        <div className="d-details-row"><dt><L id="tg.details.capacity" /></dt><dd>{group.capacity ?? <L id="tg.details.unlimited" />}</dd></div>
+        {group.mode === 'online' && <div className="d-details-row"><dt><L id="tg.details.join" /></dt><dd className="d-wrap-all">{group.join_url ? <a href={group.join_url} target="_blank" rel="noopener noreferrer" className="d-inline-link">{group.join_url}</a> : none}</dd></div>}
+        {group.instructions && <div className="d-details-row"><dt><L id="tg.details.instructions" /></dt><dd className="d-wrap d-pre">{group.instructions || none}</dd></div>}
+      </dl>
+    </div>
     {group.status === 'active' && group.instructor && <Button type="button" data-edit-group data-tour="edit-group" onClick={() => onEditing(true)}><L id="tg.edit.button" /></Button>}
   </section>;
 }
@@ -160,8 +163,8 @@ function usePaged<T extends { id?: string; user_id?: string }>(groupId: string, 
 }
 
 function SessionSection({ id, label, children }: { id: string; label: React.ReactNode; children: React.ReactNode }) {
-  return <section aria-labelledby={`sessions-${id}`} data-session-group={id} className="d-card d-card--pad">
-    <h2 id={`sessions-${id}`} className="d-section-label">{label}</h2>
+  return <section aria-labelledby={`sessions-${id}`} data-session-group={id} className="d-stack-sm">
+    <h2 id={`sessions-${id}`} className="d-section">{label}</h2>
     <ul className="d-list">{children}</ul>
   </section>;
 }
@@ -258,13 +261,23 @@ function ArchiveGroup({ group, open, onOpenChange, onDone }: { group: StudyGroup
 type TimeProblem = 'title' | 'time' | 'dst' | null;
 const timeProblem = (x: unknown): TimeProblem => /daylight/.test((x as Error).message) ? 'dst' : 'time';
 
-/** A date and two times on the Cairo clock, shared by Add a Session and Reschedule. */
+/** A date and two times on the Cairo clock, shared by Add a Session and Reschedule (in-app M3E pickers, zero OS pop-outs). */
 function TimeFields({ date, start, end, onDate, onStart, onEnd, problem }: { date: string; start: string; end: string; onDate: (v: string) => void; onStart: (v: string) => void; onEnd: (v: string) => void; problem: TimeProblem }) {
+  const { t } = useLanguage();
   return <>
-    <Field type="date" label={<L id="tg.add.date" />} value={date} onChange={e => onDate(e.target.value)} required />
+    <div className="d-field">
+      <span className="d-field-label"><L id="tg.add.date" /></span>
+      <DatePicker aria-label={t('tg.add.date')} value={date} onChange={onDate} />
+    </div>
     <div className="d-field-pair">
-      <Field type="time" label={<L id="tg.add.start" />} value={start} onChange={e => onStart(e.target.value)} required />
-      <Field type="time" label={<L id="tg.add.end" />} value={end} onChange={e => onEnd(e.target.value)} required />
+      <div className="d-field">
+        <span className="d-field-label"><L id="tg.add.start" /></span>
+        <TimePicker aria-label={t('tg.add.start')} value={start} onChange={onStart} />
+      </div>
+      <div className="d-field">
+        <span className="d-field-label"><L id="tg.add.end" /></span>
+        <TimePicker aria-label={t('tg.add.end')} value={end} onChange={onEnd} />
+      </div>
     </div>
     {problem && problem !== 'title' && <p role="alert" className="d-field-error"><L id={problem === 'dst' ? 'tg.add.dst' : 'tg.add.bad_time'} /></p>}
   </>;
@@ -333,27 +346,33 @@ function useAttendanceTotals(groupId: string, enabled: boolean, revision: number
 }
 
 function StudentsPanel({ group, members, revision, onVersion, onStale }: { group: StudyGroup; members: ReturnType<typeof usePaged<GroupRow>>; revision: number; onVersion: (version: number) => void; onStale: () => void }) {
+  const { t } = useLanguage();
   const { data, retry, refresh, more } = members;
   const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState('');
   const attendance = useAttendanceTotals(group.id, group.staff, revision);
   if (data.state === 'loading') return <div role="status" data-state="loading" className="d-card d-card--pad"><PanelSkeleton /><span className="sr-only"><L id="tg.loading_students" /></span></div>;
   if (data.state === 'error') return <GroupError kind={data.error.kind} onRetry={retry} />;
   const students = studentsByName(currentMembers(data.rows));
+  const filtered = search.trim() ? students.filter(s => s.display_name.toLowerCase().includes(search.trim().toLowerCase())) : students;
   const canChange = group.status === 'active' && group.staff;
   const changed = (version: number) => { onVersion(version); refresh(); };
   const full = group.capacity !== null && !data.hasMore && students.length >= group.capacity;
   const empty = !students.length && !data.hasMore;
-  return <div data-group-students className="d-card d-card--pad d-stack">
+  return <div data-group-students className="d-stack">
     {empty
-      ? <div data-state="empty" className="d-stack"><p className="d-body"><L id="tg.students.empty" /></p>{group.instructor && group.status === 'active' && <Link href={inviteHref(group.offering_id)} data-invite-from-group data-tour="invite-students" className={buttonClass('primary')}><L id="ts.students.invite" /></Link>}</div>
-      : <div className="d-toolbar d-toolbar--full">
-        <p className="d-label" data-students-total>{data.hasMore ? <L id="tg.card.students_more" values={{ count: students.length }} /> : group.capacity ? <L id="tg.card.students_of" values={{ count: students.length, capacity: group.capacity }} /> : <L id="tg.card.students" values={{ count: students.length }} />}</p>
-        {canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
-      </div>}
+      ? <div data-state="empty" className="d-card d-card--pad d-stack"><p className="d-body"><L id="tg.students.empty" /></p>{group.instructor && group.status === 'active' && <Link href={inviteHref(group.offering_id)} data-invite-from-group data-tour="invite-students" className={buttonClass('primary')}><L id="ts.students.invite" /></Link>}</div>
+      : <>
+        <h2 className="d-section" data-students-total>{data.hasMore ? <L id="tg.card.students_more" values={{ count: students.length }} /> : group.capacity ? <L id="tg.card.students_of" values={{ count: students.length, capacity: group.capacity }} /> : <L id="tg.card.students" values={{ count: students.length }} />}</h2>
+        <div className="d-groups-bar d-stretch">
+          <div className="d-groups-search"><SearchField label={t('tg.students.search')} value={search} maxLength={160} placeholder={t('tg.students.search')} onChange={e => setSearch(e.target.value)} /></div>
+          {canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
+        </div>
+      </>}
     {empty && canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
     {canChange && <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.students.add" />}><AddStudents group={group} present={students.map(r => r.user_id)} full={full} onAdded={changed} onStale={onStale} onClose={() => setAdding(false)} /></Dialog>}
     {attendance.data.state === 'error' && <GroupError kind={attendance.data.error.kind} onRetry={attendance.retry} />}
-    {students.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{students.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} attendance={attendance.data} onRemoved={changed} onStale={onStale} />)}</ul>}
+    {filtered.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{filtered.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} attendance={attendance.data} onRemoved={changed} onStale={onStale} />)}</ul>}
     {data.hasMore && <Button type="button" data-more-students disabled={data.more === 'loading'} onClick={() => void more()}><Busy on={data.more === 'loading'} /><L id="tg.students.more" /></Button>}
     {data.more instanceof GroupCallError && <GroupError kind={data.more.kind} onRetry={() => void more()} />}
   </div>;

@@ -1113,6 +1113,8 @@ export const ar: Record<keyof typeof en, string> = {
   "tg.filter.label": "عرض",
   "tg.filter.active": "النشطة · {count}",
   "tg.filter.archived": "المؤرشفة · {count}",
+  "tg.where.all": "الكل",
+  "tg.course.all": "كل الدورات",
   "tg.loading": "جارٍ تحميل مجموعاتك",
   "tg.loading_group": "جارٍ تحميل المجموعة",
   "tg.loading_sessions": "جارٍ تحميل الحصص",

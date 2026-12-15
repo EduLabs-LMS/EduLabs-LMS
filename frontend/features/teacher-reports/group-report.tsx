@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { Avatar } from '@/frontend/components/design/avatar';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
+import { Icon } from '@/frontend/components/design/icon';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { GroupCallError } from '@/frontend/features/teacher-groups/api';
 import { GroupError } from '@/frontend/features/teacher-groups/parts';
@@ -60,14 +61,15 @@ function ReportBody({ report, offeringId }: { report: GroupReport; offeringId: s
 function Rows({ lines, offeringId, attention = false }: { lines: StudentLine[]; offeringId: string; attention?: boolean }) {
   const { number } = useLanguage();
   const pct = usePct();
-  return <ul className="d-rp-rows d-card d-card--pad">{lines.map(l => <li key={l.userId}>
-    <Link href={studentHref(l.userId, offeringId)} data-report-student={l.userId} className="d-rp-row d-focus">
+  return <ul className="d-list">{lines.map(l => <li key={l.userId} className="d-row">
+    <Link href={studentHref(l.userId, offeringId)} data-report-student={l.userId} className="d-row-link d-focus">
       <Avatar id={l.userId} name={l.name} />
-      <span className="d-rp-row-body">
+      <span className="d-row-body">
         <span className="d-label"><bdi dir="auto">{l.name}</bdi></span>
         {attention ? <Reasons reasons={l.reasons} />
           : <span className="d-meta"><L id="rp.everyone.row" values={{ attendance: pct(l.attendance.pct), done: number(l.homework.done), given: number(l.homework.given), exams: pct(l.exams.pct) }} /></span>}
       </span>
+      <Icon name="chevron" size={18} className="d-chevron" />
     </Link>
   </li>)}</ul>;
 }
