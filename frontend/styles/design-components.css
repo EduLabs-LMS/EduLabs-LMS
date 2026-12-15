@@ -341,13 +341,13 @@ html[data-design="new"] .d-shell:has(.d-sticky-bar) .d-bottom-tabs::before, .d-b
 .d-bottom-tabs--ionly .d-bottom-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .d-bottom-tabs--ionly .d-bottom-tab:not(.d-bottom-tab--me) .d-bottom-tab-icon { width: 56px; height: 40px; border-radius: 20px; }
 
-/* Center photo = Home button: no label, red unread count badge, ring when Home is open (photo never darkened) */
-.d-bottom-tab--me .d-bpi { width: var(--pw); height: var(--ph); border-radius: calc(var(--ph) / 2); }
+/* Center photo = Home button: circular sage halo + green ring + red badge (matches reference/home/Phone-*.png) */
+.d-bottom-tab--me .d-bpi { width: 48px; height: 48px; border-radius: 50%; }
 .d-bottom-tab--me[aria-current="page"] .d-bpi { background: var(--d-tab-active-bg); }
 .d-bme-c { position: relative; display: grid; place-items: center; border-radius: 50%; }
-.d-bottom-tab--me .d-avatar { width: 32px; height: 32px; font-size: 12px; box-shadow: none; }
-.d-bottom-tab--me[aria-current="page"] .d-avatar { box-shadow: 0 0 0 2px var(--d-tint), 0 0 0 4px var(--d-deep); }
-.d-nbadge { position: absolute; top: -5px; inset-inline-end: -8px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--d-count-dot); color: var(--d-count-dot-text); font-size: 11.5px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--d-phone-bar); }
+.d-bottom-tab--me .d-avatar { width: 36px; height: 36px; font-size: 13px; box-shadow: none; }
+.d-bottom-tab--me[aria-current="page"] .d-avatar { box-shadow: 0 0 0 2px var(--d-deep); }
+.d-nbadge { position: absolute; top: -4px; inset-inline-end: -6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--d-count-dot); color: var(--d-count-dot-text); font-size: 11.5px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--d-phone-bar); }
 
 /* Press-and-hold Home account menu growing up out of the photo */
 .d-scrim { position: fixed; inset: 0; z-index: 45; background: var(--d-scrim); }
@@ -788,15 +788,56 @@ html[lang="ar"] .d-section-label { letter-spacing: 0; }
 .d-card .d-dl--grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--d-space-4); }
 .d-dl-wide { grid-column: 1 / -1; }
 
-/* ---- Settings ---- */
+/* ---- Settings inside the main shell (matches reference/settings/*.png) ---- */
+.d-settings { width: 100%; max-width: 920px; display: flex; flex-direction: column; gap: 22px; }
 .d-settings-head { display: flex; align-items: center; gap: var(--d-space-2); }
-.d-settings-head--wide, .d-settings-tabs { display: none; }
-@media (min-width: 768px) { .d-settings-head--wide, .d-settings-tabs { display: block; } .d-settings-head--phone { display: none; } }
+.d-settings-head--wide { display: none; }
+.d-settings-layout { display: flex; flex-direction: column; gap: 24px; }
+.d-settings-rail { display: none; }
+.d-settings-body { min-width: 0; flex: 1; max-width: 640px; gap: 28px; }
+.d-settings .d-card--pad { background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
+.d-settings .d-choice--visual { background: var(--d-raised); border: 1px solid var(--d-line); border-radius: 16px; padding: 10px 10px 12px; gap: 10px; }
+.d-settings .d-choice--visual:hover { background: var(--d-raised); border-color: var(--d-field-edge); }
+.d-settings .d-choice--visual[aria-checked="true"] { background: var(--d-raised); color: var(--d-ink); border: 2px solid var(--d-deep); padding: 9px 9px 11px; }
+.d-settings .d-choice--visual .d-choice-preview { border-radius: 10px; }
+.d-settings .d-choice--visual .d-choice-row { align-items: center; gap: 8px; padding: 0 2px; }
+.d-settings .d-choice--visual .d-choice-label { font-size: 14px; font-weight: 600; }
+.d-settings .d-choices[data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.d-settings .d-choices[data-columns="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 639px) {
+  .d-settings .d-choices[data-columns="3"] > :nth-child(3) { grid-column: 1 / -1; }
+}
+@media (min-width: 640px) {
+  .d-settings .d-choices[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .d-settings .d-lang-seg .d-seg { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .d-settings .d-prev { height: 84px; }
+}
+@media (min-width: 768px) {
+  .d-settings-head--wide { display: flex; justify-content: space-between; }
+  .d-settings-head--phone { display: none; }
+  .d-settings-layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: 36px; align-items: start; }
+  .d-settings-rail { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 8px; }
+  .d-settings-nav { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--d-nav-text); text-decoration: none; line-height: 1.3; }
+  .d-settings-nav:hover { background: var(--d-hover); color: var(--d-ink); }
+  .d-settings-nav[aria-current="page"] { background: var(--d-nav-active-bg); color: var(--d-nav-active-text); font-weight: 600; }
+}
+.d-account-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; width: 100%; }
+.d-account-hero .d-avatar { width: 64px; height: 64px; font-size: 22px; }
+.d-account-id { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.d-account-name { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; color: var(--d-ink); }
+.d-account-fields { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.d-filled-box { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; border-radius: 16px; background: var(--d-sc-max); }
+.d-filled-box--locked { flex-direction: row; align-items: center; gap: 12px; }
+.d-filled-label { display: block; font-size: 12px; font-weight: 500; color: var(--d-meta); }
+.d-filled-val { display: block; font-size: 15px; font-weight: 500; color: var(--d-ink); }
+.d-signout-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; border-radius: 20px; background: var(--d-raised); }
 .d-account { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-space-4); }
 .d-account-photo { flex: none; display: grid; place-items: center; width: 72px; height: 72px; overflow: hidden; border-radius: 50%; background: var(--d-tint); color: var(--d-ink); }
 .d-account .d-dl { flex: 1 1 220px; min-width: 0; gap: var(--d-space-3); }
-[data-settings-list] .d-row { padding: 0; }
-[data-settings-list] .d-row-link { min-height: 72px; }
+[data-settings-list] .d-row { padding: 0 16px; }
+[data-settings-list] .d-row-link { min-height: 68px; }
 .d-space-editing { padding: var(--d-space-3) 0; }
 ul.d-list.d-card { overflow: hidden; }
 
@@ -1449,7 +1490,7 @@ html[data-design="new"] .d-choice {
 .d-prev--glass .d-prev-win { background: radial-gradient(120px 80px at 0% 0%, color-mix(in srgb, var(--d-tint) 85%, transparent), transparent 68%), radial-gradient(110px 80px at 100% 100%, color-mix(in srgb, var(--d-terc) 75%, transparent), transparent 68%), var(--pv-canvas); }
 .d-prev--glass .d-prev-side { background: color-mix(in srgb, var(--pv-surf) 56%, transparent); border: 1px solid color-mix(in srgb, var(--pv-raised) 55%, transparent); }
 .d-prev--docked.d-prev--glass .d-prev-side { border-inline-start: 0; border-block: 0; }
-.d-prev-logo { width: 12px; height: 12px; border-radius: 50%; background: var(--pv-cta); box-shadow: 1.5px 1.5px 0 var(--pv-ink); margin-bottom: 3px; }
+.d-prev-logo { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--pv-cta); box-shadow: 1.5px 1.5px 0 var(--pv-ink); margin-bottom: 3px; }
 .d-prev-pill { width: 78%; height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--pv-muted) 28%, transparent); }
 .d-prev-pill--on { width: 100%; height: 12px; background: var(--pv-pill); }
 .d-prev-me { margin-top: auto; height: 14px; border-radius: 7px; background: var(--pv-raised); border: 1px solid var(--pv-line); }
