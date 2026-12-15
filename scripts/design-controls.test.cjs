@@ -11,8 +11,8 @@ function block(selector) {
   const body = tokens.slice(tokens.indexOf('{', at) + 1, tokens.indexOf('\n}', at)).replace(/\/\*[\s\S]*?\*\//g, '');
   return Object.fromEntries([...body.matchAll(/(--d-[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
 }
-const classicLight = block(':root, html[data-design="classic"]'), newLight = block('html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))');
-const sets = { 'Classic light': classicLight, 'Classic dark': { ...classicLight, ...block('html.dark:not([data-design="new"]), html.dark:not(:has(:is([data-teacher-shell], [data-auth-surface])))') }, 'New light': newLight, 'New dark': { ...newLight, ...block('html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))') } };
+const light = block(':root, html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))');
+const sets = { 'Light': light, 'Dark': { ...light, ...block('html.dark, html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))') } };
 const parse = value => {
   value = value.trim();
   let m = /^#([0-9a-f]{6})$/i.exec(value); if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
@@ -26,13 +26,9 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
 const below = (need, pairs) => { const low = []; for (const [name, set] of Object.entries(sets)) for (const [fg, back] of pairs) { const ratio = contrast(colour(set, fg), colour(set, back)); if (ratio < need) low.push(`${name}: ${fg} on ${back} = ${ratio.toFixed(2)}`); } return low; };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : /\.tsx$/.test(e.name) ? [path.join(dir, e.name)] : []);
 
-test('both looks stay: nothing plans to delete one, and the switch is described as lasting', () => {
-  assert.doesNotMatch(read('docs/ai/V1.md'), /delete the losing look/i);
-  const decisions = read('docs/ai/DECISIONS.md');
-  assert.match(decisions, /Both looks stay permanently/);
-  for (const file of ['shared/design.ts', 'frontend/features/teacher-settings/design-settings.tsx', 'frontend/styles/design-bridge.css']) assert.doesNotMatch(read(file), /losing look|temporary/i, file);
-  for (const language of ['en', 'ar']) assert.doesNotMatch(messages[language]['ds.design.help'], /^Try|^جرّب/, 'an invitation to compare is gone: ' + language);
-  assert.match(read('frontend/features/teacher-settings/design-settings.tsx'), /lasting personal preference/);
+test('single Material You design: Classic is dropped and personalization replaces the old look switch', () => {
+  assert.equal(fs.existsSync('frontend/features/teacher-settings/design-settings.tsx'), false);
+  assert.match(read('frontend/features/teacher-settings/frame-settings.tsx'), /data-tour="settings-look"/);
 });
 
 test('the credits: the owner\'s order, one left-to-right run, the second name greyer than the first and AA on every background', () => {
@@ -42,8 +38,8 @@ test('the credits: the owner\'s order, one left-to-right run, the second name gr
   assert.doesNotMatch(read('frontend/features/teacher-frame/teacher-frame.tsx'), /Mohamed Ahmed Yehia/, 'one source for the names');
   assert.deepEqual(below(4.5, ['surface', 'canvas', 'phone-bar', 'raised'].flatMap(back => [['credit-1', back], ['credit-2', back]])), []);
   for (const [name, set] of Object.entries(sets)) assert.ok(contrast(colour(set, 'credit-1'), colour(set, 'surface')) > contrast(colour(set, 'credit-2'), colour(set, 'surface')), 'the second name is the quieter one: ' + name);
-  assert.equal(sets['New light']['--d-credit-2'], sets['New light']['--d-meta'], 'New\'s meta colour');
-  assert.equal(sets['New dark']['--d-credit-2'], sets['New dark']['--d-meta']);
+  assert.equal(sets['Light']['--d-credit-2'], sets['Light']['--d-meta'], 'meta colour');
+  assert.equal(sets['Dark']['--d-credit-2'], sets['Dark']['--d-meta']);
   assert.match(components, /\.d-credit-1 \{ color: var\(--d-credit-1\); \}/); assert.match(components, /\.d-credit-2 \{ color: var\(--d-credit-2\); \}/);
 });
 
@@ -71,12 +67,11 @@ test('the menu changes in place: no travelling indicator in the frame, only insi
   assert.doesNotMatch(components.slice(0, components.indexOf('@media (prefers-reduced-motion: no-preference)')), /\.d-nav::before/, 'without motion the pill stays on the item');
 });
 
-test('the logo: real EduLabs tree mark in brand lime with hard offset shadow in New look, deep green in Classic light', () => {
+test('the logo: real EduLabs tree mark in brand lime with hard offset shadow', () => {
   const mark = read('frontend/components/edulabs-mark.tsx');
   assert.match(mark, /var\(--d-logo-tree, #2b6416\)/); assert.doesNotMatch(mark, /#7ed957/i, 'colour comes from the token');
-  assert.equal(sets['New light']['--d-logo-tree'], '#7ED957'); assert.equal(sets['New light']['--d-logo-tree-shadow'], 'inline');
-  assert.equal(sets['Classic light']['--d-logo-tree'], '#2B6416');
-  assert.equal(sets['New dark']['--d-logo-tree'], '#7ED957'); assert.equal(sets['Classic dark']['--d-logo-tree'], '#7ED957');
+  assert.equal(sets['Light']['--d-logo-tree'], '#7ED957'); assert.equal(sets['Light']['--d-logo-tree-shadow'], 'inline');
+  assert.equal(sets['Dark']['--d-logo-tree'], '#7ED957');
   // The overlay and sign-in stand on --background and --card, not on the design tokens.
   const hsl = (file, name) => { const m = new RegExp(`${name}:\\s*([\\d.]+) ([\\d.]+)% ([\\d.]+)%`).exec(read(file)); return parse(`hsl(${m[1]} ${m[2]}% ${m[3]}%)`); };
   assert.ok(contrast(parse('#2B6416'), hsl('app/globals.css', '--background')) >= 3, 'deep green on the light page');

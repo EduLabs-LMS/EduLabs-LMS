@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { LanguageProvider } from '@/frontend/components/language-provider';
 import { isLanguage, languageCookieKey, languageDirection } from '@/shared/language';
-import { designCookieKey, designFromCookie } from '@/shared/design';
+import { defaultDesign } from '@/shared/design';
 import { ApplicationAuthProvider } from '@/frontend/components/providers/application-auth-provider';
 import { ClerkProvider } from '@clerk/nextjs';
 import { auth } from '@clerk/nextjs/server';
@@ -44,8 +44,7 @@ export default async function RootLayout({
 }) {
 	const cookieStore = await cookies();
 	const savedLanguage = cookieStore.get(languageCookieKey)?.value;
-	// Set by the server, so the page never flashes the other look. An unknown value is the default.
-	const design = designFromCookie(cookieStore.get(designCookieKey)?.value);
+	const design = defaultDesign;
  const language = isLanguage(savedLanguage) ? savedLanguage : 'en';
  const firebase = isFirebaseStaging();
 	const session = firebase ? null : await auth();

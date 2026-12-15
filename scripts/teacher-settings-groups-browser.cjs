@@ -37,7 +37,7 @@ import { createRoot } from 'react-dom/client';
 import { LanguageProvider } from '@/frontend/components/language-provider';
 import { ThemeProvider } from '@/frontend/components/theme-provider';
 import { TeacherFrame } from '@/frontend/features/teacher-frame/teacher-frame';
-import { DesignSettings } from '@/frontend/features/teacher-settings/design-settings';
+import { FrameSettings } from '@/frontend/features/teacher-settings/frame-settings';
 import { TeacherGroupsList } from '@/frontend/features/teacher-groups/list-view';
 import { TeacherGroupView } from '@/frontend/features/teacher-groups/group-view';
 import { CreateGroupView } from '@/frontend/features/teacher-groups/group-form';
@@ -67,7 +67,7 @@ function Settings() {
  return <TeacherSettingsShell>
   {pathname === '/teacher/settings' ? <SettingsIndex />
    : section === 'account' ? <TeacherAccountSection />
-   : section === 'language' ? <div data-settings-language className="space-y-6"><LanguageSettings /><AppearanceSettings /><DesignSettings /></div>
+   : section === 'language' ? <div data-settings-language className="space-y-6"><LanguageSettings /><AppearanceSettings /><FrameSettings /></div>
    : section === 'notifications' ? <TeacherNotificationsSection /> : <p>Harness page</p>}
  </TeacherSettingsShell>;
 }

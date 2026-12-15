@@ -6,6 +6,7 @@ import { L, useLanguage } from '@/frontend/components/language-provider';
 import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { Sun, Moon, Monitor } from 'lucide-react';
+import { AppearancePreview } from '@/frontend/features/teacher-settings/setting-previews';
 import { appearanceModes, appearanceStorageKey, type AppearanceMode } from '@/shared/appearance';
 
 const options = {
@@ -40,7 +41,7 @@ export function AppearanceSettings() {
   <p id="appearance-help" className={teacher ? 'd-meta' : 'mt-3 text-sm text-muted-foreground'}><L id="settings.choose_how_edulabs_looks_on"/></p>
   <div className={teacher ? undefined : 'mt-5'}><ChoiceGroup label={t('settings.appearance_mode')} describedBy="appearance-help" disabled={!mounted} columns={3} value={mounted ? (theme as AppearanceMode) : null} onChange={choose} options={appearanceModes.map(mode => {
    const { Icon, label, description } = options[mode];
-   return { value: mode, name: ui(label), label: <L text={label}/>, icon: <Icon aria-hidden className="h-5 w-5" />, description: <L text={description}/> };
+   return { value: mode, name: ui(label), label: <L text={label}/>, icon: <Icon aria-hidden className="h-5 w-5" />, preview: teacher ? <AppearancePreview mode={mode} /> : undefined, description: <L text={description}/> };
   })} /></div>
   <p role="status" aria-live="polite" className={teacher ? 'd-meta' : 'mt-4 text-sm text-muted-foreground'}>{!mounted ? <L id="appearance.loading"/> : theme === 'system' ? <L id="appearance.following" values={{mode:ui(resolvedTheme === 'dark'?'Dark':'Light').toLowerCase()}}/> : <L id={theme === 'dark'?'appearance.darkActive':'appearance.lightActive'}/>}</p>
   {storageError && <p role="alert" className={teacher ? 'd-field-error' : 'mt-3 text-sm text-amber-800'}><L id="settings.this_browser_is_preventing_appearance"/></p>}

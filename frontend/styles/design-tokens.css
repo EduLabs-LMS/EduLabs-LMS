@@ -1,22 +1,18 @@
 /*
- * Design tokens for the teacher app: one set per look, selected by <html data-design="classic|new">, each with light and dark.
- * The server sets the attribute from a preference cookie, so the first paint is already right (shared/design.ts, app/layout.tsx).
+ * Design tokens for EduLabs: Material You & Material 3 Expressive seeded from EduLabs lime (#7FD959) with teal tertiary.
+ * Contrast of every text and fill pair is verified in scripts/design-foundation.test.cjs.
  *
- * Classic reproduces today's EduLabs values exactly. They are copied from what the existing utilities resolve to (tailwind.config.js, app/globals.css,
- * frontend/styles/appearance.css, the classes of frontend/features/teacher-home/parts.tsx); scripts/design-foundation.test.cjs compares them.
- * New is the Material You & Material 3 Expressive redesign seeded from EduLabs lime (#7FD959) with teal tertiary. Contrast of every text and fill pair: scripts/design-foundation.test.cjs.
- *
- * These tokens are only read by the design components (design-components.css) and, in the New look, the teacher-screen bridge (design-bridge.css).
+ * These tokens are only read by the design components (design-components.css) and the teacher-screen bridge (design-bridge.css).
  * Student pages use neither, so this file cannot change them.
  */
 
-/* ---- Shared by both looks ---- */
+/* ---- Shared spacing, motion & Helper ---- */
 :root {
   --d-space-1: 4px; --d-space-2: 8px; --d-space-3: 12px; --d-space-4: 16px; --d-space-5: 24px; --d-space-6: 32px; --d-space-7: 48px;
-  --d-sidebar-width: 240px;
+  --d-sidebar-width: 232px;
   --d-content-max: 1040px; /* the teacher content column on wide screens; the same as .d-page */
-  --d-header-height: 56px;
-  --d-tabs-height: 60px;
+  --d-header-height: 64px;
+  --d-tabs-height: 80px;
   --d-target: 44px;
   /* Material 3 Expressive springs and timing */
   --d-spr-fast: linear(0, 0.071, 0.235, 0.435, 0.631, 0.8, 0.929, 1.017, 1.069, 1.092, 1.094, 1.083, 1.065, 1.046, 1.028, 1.014, 1.003, 0.996, 0.992, 0.991, 0.991, 0.993, 0.995, 0.996, 1);
@@ -25,249 +21,25 @@
   --d-dur-fast: 180ms;
   --d-dur-def: 220ms;
   --d-dur-fx: 120ms;
-  /* The Helper (both looks): the dim is a soft dark green, never black; the spotlight's outline is the look's own green. */
+  /* The Helper: the dim is a soft dark green, never black; the spotlight's outline is EduLabs green. */
   --d-helper-dim: rgb(12 38 22 / 0.58);
   --d-helper-line: var(--d-accent);
 }
 html.dark { --d-helper-dim: rgb(4 18 10 / 0.72); }
+
 /* next/font declares its variables on <body>, so a token that reads one has to be declared there too: on <html> it would resolve to nothing. */
 body {
   --d-font-title: var(--font-display), 'Cooper Black', Georgia, serif;
-  --d-font-body: var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --d-section-font: var(--d-font-title);
-}
-html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) body {
   --d-font-body: 'Google Sans Flex', var(--font-body), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --d-section-font: var(--d-font-body);
 }
-html[lang="ar"] body,
-html[data-design="new"][lang="ar"]:has(:is([data-teacher-shell], [data-auth-surface])) body {
+html[lang="ar"] body {
   --d-font-title: var(--font-arabic-display), var(--font-arabic-body), sans-serif;
   --d-font-body: var(--font-arabic-body), system-ui, sans-serif;
 }
 
-/* ---- Classic, light: today's values ---- */
-:root, html[data-design="classic"] {
-  /* layout */
-  --d-sidebar-width: 240px;
-  --d-header-height: 56px;
-  --d-tabs-height: 60px;
-  /* surfaces */
-  --d-canvas: #e9eee4;              /* bg-slate-50 */
-  --d-surface: #f6f9f2;             /* bg-white */
-  --d-sidebar: #f6f9f2;             /* bg-white */
-  --d-phone-bar: #f6f9f2;           /* bg-white */
-  --d-field: #f6f9f2;               /* bg-white */
-  --d-raised: #f6f9f2;              /* bg-white */
-  --d-hover: #dde6d5;               /* hover:bg-slate-100 */
-  --d-sc-lo: #f6f9f2;
-  --d-sc-hi: #e9eee4;
-  --d-sc-max: #dde6d5;
-  /* text */
-  --d-ink: hsl(100 20% 12%);        /* --foreground: what the old pages inherited from <body>, and the shell now sets */
-  --d-text-2: #33402d;              /* text-slate-700 */
-  --d-meta: #33402d;                /* text-slate-700: Classic has no lighter meta on Home */
-  --d-nav-text: #33402d;            /* text-slate-700 */
-  --d-link: #000000;                /* underlined black links */
-  /* lines */
-  --d-line: #000000;                /* border-black */
-  --d-line-2: #000000;
-  --d-divider: rgb(0 0 0 / 0.15);   /* border-black/15 */
-  --d-field-line: #000000;
-  --d-field-edge: #000000;
-  --d-card-border-width: 2.5px;
-  --d-control-border-width: 2px;
-  --d-divider-width: 2px;
-  --d-frame-border-width: 2.5px;
-  /* depth */
-  --d-card-shadow: 4px 4px 0 #000;  /* shadow-hard */
-  --d-control-shadow: 3px 3px 0 #000; /* shadow-hard-sm */
-  --d-field-shadow: none;
-  --d-sidebar-shadow: none;
-  --d-sticky-shadow: none;
-  --d-menu-shadow: 4px 4px 0 #000;
-  --d-scrim: rgba(15, 23, 12, 0.5);
-  --d-hover-transform: translate(-2px, -2px);
-  --d-active-transform: translate(2px, 2px);
-  --d-active-shadow: none;
-  --d-primary-active-transform: translate(2px, 2px);
-  --d-primary-active-shadow: none;
-  /* brand */
-  --d-primary: #000000;             /* bg-black: on Home the primary action is the dark button (DECISIONS.md) */
-  --d-on-primary: #f6f9f2;          /* text-white */
-  --d-primary-border: #000000;
-  --d-primary-shadow: 3px 3px 0 #000;
-  --d-tint: hsl(102 63% 60% / 0.3); /* bg-primary/30 */
-  --d-accent: hsl(102 63% 60%);     /* bg-primary */
-  --d-on-accent: #000000;
-  --d-deep: #000000;
-  --d-on-deep: #f6f9f2;
-  --d-secc: hsl(102 63% 60%);
-  --d-ter: #000000;
-  --d-terc: #e0f5d1;
-  --d-focus: #000000;
-  --d-focus-offset: 4px;
-  /* destructive */
-  --d-danger-bg: #f6f9f2;
-  --d-danger-border: #000000;
-  --d-danger-text: #9f1239;         /* text-rose-800 */
-  --d-danger-shadow: 3px 3px 0 #000;
-  /* radii */
-  --d-radius-control: 16px;         /* rounded-2xl */
-  --d-radius-field: 12px;           /* rounded-xl */
-  --d-radius-card: 24px;            /* rounded-[24px] */
-  --d-radius-panel: 0px;
-  --d-radius-hero: 24px;
-  --d-radius-nav: 16px;
-  --d-radius-badge: 12px;
-  --d-radius-chip: 999px;
-  /* type */
-  --d-title-phone: 30px; --d-title-phone-lh: 36px;       /* text-3xl */
-  --d-title-md: 30px; --d-title-md-lh: 36px;
-  --d-title-lg: 36px; --d-title-lg-lh: 40px;             /* lg:text-4xl */
-  --d-section-size: 24px; --d-section-lh: 28.8px; --d-section-weight: 400;  /* font-display text-2xl leading-tight */
-  --d-body-size: 16px; --d-body-lh: 24px;                /* text-base */
-  --d-label-size: 16px; --d-label-lh: 24px; --d-label-weight: 700;
-  --d-meta-size: 16px; --d-meta-lh: 24px;
-  --d-data-size: 16px; --d-data-weight: 700;
-  --d-hero-title-size: 20px; --d-hero-title-lh: 28px; --d-hero-title-weight: 700; /* text-xl font-bold */
-  --d-button-size: 16px; --d-button-weight: 700;
-  --d-tertiary-decoration: underline;
-  /* navigation */
-  --d-nav-size: 15px; --d-nav-weight: 500; --d-nav-active-weight: 600;
-  --d-nav-height: 48px;
-  --d-nav-active-bg: hsl(102 63% 60%);
-  --d-nav-active-text: #000000;
-  --d-nav-active-border: #000000;
-  --d-nav-active-shadow: 3px 3px 0 #000;
-  --d-nav-active-icon: #000000;
-  --d-tab-active: #000000;
-  --d-tab-inactive: #33402d;
-  --d-tab-active-bg: hsl(102 63% 60%);
-  --d-tab-active-icon: inherit;
-  --d-tab-active-shadow: none;
-  --d-shimmer: transparent;
-  /* hero */
-  --d-attention-bg: #fcd34d; --d-attention-text: #000000; --d-attention-border: #000000; --d-attention-shadow: none; /* bg-amber-300 border-black text-black */
-  --d-hero-bg: hsl(102 63% 60% / 0.3);
-  --d-hero-border: #000000;
-  --d-hero-shadow: 4px 4px 0 #000;
-  --d-hero-actions-dir: row;
-  --d-sidebar-pad-top: 20px; --d-sidebar-logo-pad: var(--d-space-1) var(--d-space-3) 18px; --d-tile-band-case: none;
-  --d-hero-circle-a: transparent;
-  --d-hero-circle-b: transparent;
-  --d-hero-pill-bg: #f6f9f2;
-  --d-hero-pill-text: #000000;
-  --d-hero-pill-shadow: none;
-  --d-hero-pill-border: 2px solid #000000;
-  --d-ring-track: #f6f9f2;
-  --d-ring-fill: #000000;
-  --d-ring-center: #f6f9f2;
-  --d-ring-text: #000000;
-  /* logo */
-  --d-logo-tree-shadow: inline;
-  --d-logo-tree: #2B6416;
-  /* footer credits */
-  --d-credit-1: #33402D; --d-credit-2: #5C6E51;
-  /* switch and choice */
-  --d-switch-on: hsl(102 63% 60%); --d-switch-on-thumb: #000000; --d-switch-on-border: #000000;
-  --d-switch-off: #F6F9F2; --d-switch-off-thumb: #000000; --d-switch-off-border: #000000;
-  --d-choice-on-bg: hsl(102 63% 60%); --d-choice-on-text: #000000; --d-choice-on-border: #000000; --d-choice-on-shadow: 3px 3px 0 #000; --d-choice-mark: #000000;
-  --d-logo-word: #000000;
-  /* status pills */
-  --d-pill-height: 28px; --d-pill-size: 16px; --d-pill-weight: 700; --d-pill-border: 2px solid #000000;
-  --d-pill-success: #000000; --d-pill-success-bg: hsl(102 63% 60%);  /* bg-primary */
-  --d-pill-info: #000000; --d-pill-info-bg: #e0f5d1;                 /* bg-sky-100 */
-  --d-pill-warning: #000000; --d-pill-warning-bg: #fef3c7;           /* bg-amber-100 */
-  --d-pill-danger: #000000; --d-pill-danger-bg: #ffe4e6;             /* bg-rose-100 */
-  --d-pill-neutral: #000000; --d-pill-neutral-bg: #c9d6bd;           /* bg-slate-200 */
-  /* date tile */
-  --d-tile-width: 64px; --d-tile-height: 72px;
-  --d-tile-bg: #f6f9f2; --d-tile-border: 2px solid #000000; --d-tile-shadow: none;
-  --d-tile-band: hsl(102 63% 60%); --d-tile-band-text: #000000; --d-tile-band-size: 16px;
-  --d-tile-day-size: 20px; --d-tile-day: #000000;
-  /* avatar */
-  --d-avatar-border: 2px solid #000000; --d-avatar-shadow: none; --d-avatar-text: #000000;
-  --d-avatar-1: hsl(102 63% 60% / 0.3); --d-avatar-2: #e0f5d1; --d-avatar-3: #fef3c7; --d-avatar-4: #ffe4e6; --d-avatar-5: #c9d6bd; --d-avatar-6: #ede9fe;
-  --d-avatar-1-text: #000000; --d-avatar-2-text: #000000; --d-avatar-3-text: #000000; --d-avatar-4-text: #000000; --d-avatar-5-text: #000000; --d-avatar-6-text: #000000;
-  /* skeleton */
-  --d-skeleton: #c9d6bd;            /* bg-slate-200 */
-  /* notification count */
-  --d-count-dot: #000000;
-  --d-count-dot-text: #ffffff;
-}
-
-/* ---- Classic, dark: what appearance.css makes those same classes today ---- */
-html.dark:not([data-design="new"]), html.dark:not(:has(:is([data-teacher-shell], [data-auth-surface]))) {
-  --d-canvas: hsl(140 14% 13%);     /* .bg-slate-50 -> --card */
-  --d-surface: hsl(140 14% 13%);    /* .bg-white -> --card */
-  --d-sidebar: hsl(140 14% 13%);
-  --d-phone-bar: hsl(140 14% 13%);
-  --d-field: hsl(140 14% 13%);
-  --d-raised: hsl(140 14% 13%);
-  --d-hover: hsl(115 19% 23%);      /* hover:bg-slate-100 -> --accent */
-  --d-sc-lo: hsl(140 14% 13%);
-  --d-sc-hi: hsl(140 12% 21%);
-  --d-sc-max: hsl(140 12% 21%);
-  --d-ink: hsl(90 25% 93%);         /* --foreground */
-  --d-text-2: hsl(90 25% 93%);      /* .text-slate-700 -> --lms-text */
-  --d-meta: hsl(90 25% 93%);
-  --d-nav-text: hsl(90 25% 93%);
-  --d-link: hsl(90 25% 93%);
-  --d-line: hsl(100 15% 55%);       /* .border-black -> --lms-outline */
-  --d-line-2: hsl(100 15% 55%);
-  --d-divider: rgb(0 0 0 / 0.15);
-  --d-field-line: hsl(100 15% 55%);
-  --d-field-edge: hsl(100 15% 55%);
-  --d-primary-border: hsl(100 15% 55%);
-  --d-scrim: rgba(0, 0, 0, 0.55);
-  --d-focus: hsl(102 63% 65%);      /* --ring */
-  --d-focus-offset: 3px;
-  --d-danger-bg: hsl(140 14% 13%);
-  --d-danger-border: hsl(100 15% 55%);
-  --d-danger-text: hsl(8 100% 82%);
-  --d-deep: hsl(90 25% 93%);
-  --d-on-deep: #000000;
-  --d-ter: hsl(90 25% 93%);
-  --d-terc: hsl(175 24% 17%);
-  --d-nav-active-border: hsl(100 20% 7%);
-  --d-tab-active: hsl(90 25% 93%);
-  --d-tab-inactive: hsl(90 14% 75%);
-  --d-tab-active-bg: hsl(102 63% 60%);
-  --d-hero-border: hsl(100 15% 55%);
-  --d-hero-pill-bg: hsl(140 14% 13%);
-  --d-hero-pill-text: hsl(90 25% 93%);
-  --d-hero-pill-border: 2px solid hsl(100 15% 55%);
-  --d-ring-track: hsl(140 14% 13%);
-  --d-ring-fill: #7ed957;
-  --d-ring-center: hsl(140 14% 13%);
-  --d-ring-text: hsl(90 25% 93%);
-  --d-logo-word: hsl(90 25% 93%);
-  --d-logo-tree: #7ED957;
-  /* footer credits */
-  --d-credit-1: #EBF0E6; --d-credit-2: #A5B39B;
-  /* switch and choice */
-  --d-switch-on: hsl(102 63% 60%); --d-switch-on-thumb: #000000; --d-switch-on-border: hsl(102 63% 60%);
-  --d-switch-off: #1C2620; --d-switch-off-thumb: #A5B39B; --d-switch-off-border: #A5B39B;
-  --d-choice-on-bg: hsl(102 63% 60%); --d-choice-on-text: #000000; --d-choice-on-border: #000000; --d-choice-on-shadow: 3px 3px 0 #000; --d-choice-mark: #000000;
-  --d-pill-border: 2px solid hsl(100 15% 55%);
-  --d-pill-success: #000000; --d-pill-success-bg: hsl(102 63% 60%);
-  --d-pill-info: hsl(90 25% 93%); --d-pill-info-bg: hsl(175 24% 17%);
-  --d-pill-warning: hsl(90 25% 93%); --d-pill-warning-bg: hsl(38 42% 16%);
-  --d-pill-danger: hsl(90 25% 93%); --d-pill-danger-bg: hsl(5 35% 17%);
-  --d-pill-neutral: hsl(90 25% 93%); --d-pill-neutral-bg: hsl(140 12% 21%);
-  --d-tile-bg: hsl(140 14% 13%); --d-tile-border: 2px solid hsl(100 15% 55%); --d-tile-day: hsl(90 25% 93%);
-  --d-avatar-border: 2px solid hsl(100 15% 55%);
-  --d-avatar-1-text: hsl(90 25% 93%); --d-avatar-2-text: hsl(90 25% 93%); --d-avatar-3-text: hsl(90 25% 93%); --d-avatar-4-text: hsl(90 25% 93%); --d-avatar-5-text: hsl(90 25% 93%); --d-avatar-6-text: hsl(90 25% 93%);
-  --d-avatar-2: hsl(175 24% 17%); --d-avatar-3: hsl(38 42% 16%); --d-avatar-4: hsl(5 35% 17%); --d-avatar-5: hsl(140 12% 21%); --d-avatar-6: hsl(260 23% 20%);
-  --d-skeleton: hsl(140 12% 21%);   /* .bg-slate-200 -> --secondary */
-  --d-count-dot: #7ed957;
-  --d-count-dot-text: #000000;
-}
-
-/* ---- New, light: Material You & Material 3 Expressive from EduLabs green (#7FD959) ---- */
-/* New belongs to the teacher app: a student's or a signed-out page has no teacher shell and keeps the Classic values, whatever the cookie or the default says. */
-html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) {
+/* ---- Light palette: Material You & Material 3 Expressive from EduLabs green (#7FD959) ---- */
+:root, html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) {
   --d-sidebar-width: 232px;
   --d-header-height: 64px;
   --d-tabs-height: 80px;
@@ -400,8 +172,8 @@ html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) {
   --d-count-dot-text: #FFFFFF;
 }
 
-/* ---- New, dark: Material You dark palette from EduLabs green (#7FD959) ---- */
-html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) {
+/* ---- Dark palette: Material You dark from EduLabs green (#7FD959) ---- */
+html.dark, html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface])) {
   --d-canvas: #11140E;
   --d-surface: #1D201B;
   --d-sidebar: #11140E;
@@ -490,8 +262,8 @@ html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))
   --d-count-dot-text: #FFFFFF;
 }
 
-/* Arabic body line height in the New look. */
-html[data-design="new"][lang="ar"]:has(:is([data-teacher-shell], [data-auth-surface])) {
+/* Arabic body line height. */
+html[lang="ar"]:has(:is([data-teacher-shell], [data-auth-surface])) {
   --d-body-lh: 1.6;
   --d-label-lh: 1.6;
   --d-meta-lh: 1.6;

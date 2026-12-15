@@ -103,12 +103,11 @@ test('the logo: no box anywhere, the placeholder tokens are gone, sign-in has no
   assert.doesNotMatch(read('frontend/components/loading-overlay.tsx'), /EduLabsMark[^>]*className="[^"]*\bbg-/);
 });
 
-test('New uses Material 3 Expressive shapes and tonal selection pills while keeping Classic intact', () => {
+test('Material 3 Expressive shapes and tonal selection pills are defined in design-tokens.css', () => {
   const tokens = read('frontend/styles/design-tokens.css'), blocks = start => { const from = tokens.indexOf(start + ' {'); assert.ok(from >= 0, start); return tokens.slice(from, tokens.indexOf('\n}', from)); };
-  const newLight = blocks('html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))'), classic = blocks(':root, html[data-design="classic"]');
+  const newLight = blocks(':root, html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))');
   const value = (block, name) => block.match(new RegExp(`${name}:\\s*([^;]+);`))[1].trim();
   for (const [name, expected] of [['--d-nav-active-bg', '#D5E9C9'], ['--d-nav-active-text', '#191C17'], ['--d-primary', '#7FD959'], ['--d-primary-shadow', '3px 3px 0 #2B6416'], ['--d-primary-active-transform', 'translate(3px, 3px)'], ['--d-tab-active-bg', '#D5E9C9'], ['--d-radius-panel', '28px'], ['--d-radius-card', '20px'], ['--d-radius-field', '16px'], ['--d-radius-control', '999px'], ['--d-radius-nav', '28px']]) assert.equal(value(newLight, name), expected, name);
-  assert.equal(value(classic, '--d-primary-active-transform'), value(classic, '--d-active-transform'), 'Classic\'s press is what it was');
 });
 
 test('Motion: all of it is inside no-preference and starts with the New look, so reduced motion and Classic never see it', () => {

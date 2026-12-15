@@ -1,14 +1,13 @@
 /**
- * The Classic / New look: a lasting personal preference, and both looks stay (owner decision, DECISIONS.md). It changes only the visual layer of the teacher app; a browser that has not chosen gets New (owner decision).
- * The value is a plain preference: it decides nothing about access and holds no user data.
+ * EduLabs design helpers: the single Material You / M3 Expressive design (`new`) and stateless avatar helpers.
  */
 export const designCookieKey = 'edulabs_design';
-export const designs = ['classic', 'new'] as const;
+export const designs = ['new'] as const;
 export type Design = typeof designs[number];
 export const defaultDesign: Design = 'new';
-export const isDesign = (value: unknown): value is Design => value === 'classic' || value === 'new';
-/** The value put on <html data-design>. Anything else in the cookie (old, edited, garbage) is the default and never reaches the page. */
-export const designFromCookie = (value: unknown): Design => (isDesign(value) ? value : defaultDesign);
+export const isDesign = (value: unknown): value is Design => value === 'new';
+/** Always returns the EduLabs Material You / M3 Expressive design. */
+export const designFromCookie = (_value?: unknown): Design => defaultDesign;
 export const designCookie = (design: Design, secure: boolean) => `${designCookieKey}=${design}; Path=/; Max-Age=31536000; SameSite=Lax${secure ? '; Secure' : ''}`;
 
 /** How many avatar tints the tokens define (--d-avatar-1 .. --d-avatar-6). */
