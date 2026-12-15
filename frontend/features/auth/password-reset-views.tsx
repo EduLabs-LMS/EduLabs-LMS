@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { FormEvent, ReactNode } from 'react';
-import { ArrowRight, Ban, Check, Eye, EyeOff, Link2Off, MailCheck, ShieldCheck, TimerOff, WifiOff } from 'lucide-react';
+import { Ban, Check, Eye, EyeOff, Globe, Link2Off, MailCheck, TimerOff, WifiOff } from 'lucide-react';
 import EduLabsMark from '@/frontend/components/edulabs-mark';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { Field } from '@/frontend/components/design/field';
@@ -14,18 +14,18 @@ import { passwordMinLength, passwordStrength, type PasswordProblem, type ResetSt
  */
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
- const { t } = useLanguage();
- return <section data-auth-surface data-password-reset className="d-card d-auth">
-  <div className="d-auth-aside">
-   <div className="d-auth-brand"><EduLabsMark grow lightShadowOnly className="h-12 w-12" /><span className="d-auth-word">EduLabs</span></div>
-   <div className="d-auth-pitch"><EduLabsMark lightShadowOnly grow className="mx-auto h-48 w-48" /></div>
-   <p className="d-auth-note"><ShieldCheck className="h-4 w-4 shrink-0" />{t('pr.aside')}</p>
-  </div>
-  <div className="d-auth-main">
+ const { language, setLanguage } = useLanguage();
+ return <div data-auth-surface data-password-reset className="d-auth-wrap">
+  <button type="button" className="d-auth-lang d-focus" onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}><Globe aria-hidden className="h-4 w-4" /><span>{language === 'ar' ? 'English' : 'العربية'}</span></button>
+  <section className="d-auth">
+   <div className="d-auth-top">
+    <EduLabsMark grow lightShadowOnly className="h-14 w-14" />
+    <span className="d-auth-word">EduLabs</span>
+   </div>
    <header className="d-auth-head"><h1 className="d-title">{title}</h1>{subtitle && <p className="d-auth-sub">{subtitle}</p>}</header>
    {children}
-  </div>
- </section>;
+  </section>
+ </div>;
 }
 
 /** A finished state: an icon, a heading, plain words and the next steps. */
@@ -68,9 +68,9 @@ export function ForgotPasswordView({ phase, email, onEmail, error, cooldown, onS
   <form onSubmit={submit} noValidate className="d-auth-form"><fieldset disabled={busy} className="d-auth-fields">
    <Field label={t('pr.forgot.email')} required type="email" inputMode="email" dir="ltr" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} value={email} onChange={(e) => onEmail(e.target.value)} error={error === 'bad_email' ? errorText : undefined} />
    {errorText && error !== 'bad_email' && <p role="alert" className="d-notice d-auth-message">{errorText}</p>}
-   <Button type="submit" variant="primary" size="lg" block>{busy ? t('pr.forgot.sending') : t('pr.forgot.send')}<ArrowRight className="d-auth-arrow h-4 w-4" /></Button>
+   <Button type="submit" variant="primary" size="lg" block>{busy ? t('pr.forgot.sending') : t('pr.forgot.send')}</Button>
   </fieldset></form>
-  <p className="d-auth-links"><Link className="d-inline-link" href={signInHref}>{t('pr.forgot.back')}</Link></p>
+  <p className="d-auth-foot"><Link className="d-auth-textlink" href={signInHref}>{t('pr.forgot.back')}</Link></p>
  </Shell>;
 }
 
@@ -92,7 +92,7 @@ const levelKeys = ['pr.reset.s0', 'pr.reset.s1', 'pr.reset.s2', 'pr.reset.s3', '
 export function ResetPasswordView(props: ResetViewProps) {
  const { t } = useLanguage();
  const { state, password, confirm, show, onPassword, onConfirm, onToggle, problem, showProblem, onSubmit, onRetry, forgotHref, signInHref } = props;
- const newLink = <Link className={buttonClass('primary', { size: 'lg', block: true })} href={forgotHref}>{t('pr.reset.new_link')}<ArrowRight className="d-auth-arrow h-4 w-4" /></Link>;
+ const newLink = <Link className={buttonClass('primary', { size: 'lg', block: true })} href={forgotHref}>{t('pr.reset.new_link')}</Link>;
  const back = <Link className={buttonClass('tertiary', { block: true })} href={signInHref}>{t('pr.forgot.back')}</Link>;
  switch (state.status) {
   case 'checking':
@@ -106,7 +106,7 @@ export function ResetPasswordView(props: ResetViewProps) {
   case 'network':
    return <Shell title={t('pr.reset.title')}><Outcome tone="bad" icon={<WifiOff className="h-7 w-7" />} title={t('pr.reset.network_title')}><p className="d-auth-sub">{t('pr.reset.network')}</p><div className="d-auth-actions"><Button variant="primary" size="lg" block onClick={onRetry}>{t('pr.reset.retry')}</Button>{back}</div></Outcome></Shell>;
   case 'done':
-   return <Shell title={t('pr.reset.done_title')}><Outcome live tone="good" icon={<Check className="h-7 w-7" />} title={t('pr.reset.done_title')}><p className="d-auth-sub">{t('pr.reset.done')}</p><div className="d-auth-actions"><Link className={buttonClass('primary', { size: 'lg', block: true })} href={signInHref}>{t('pr.reset.signin')}<ArrowRight className="d-auth-arrow h-4 w-4" /></Link></div></Outcome></Shell>;
+   return <Shell title={t('pr.reset.done_title')}><Outcome live tone="good" icon={<Check className="h-7 w-7" />} title={t('pr.reset.done_title')}><p className="d-auth-sub">{t('pr.reset.done')}</p><div className="d-auth-actions"><Link className={buttonClass('primary', { size: 'lg', block: true })} href={signInHref}>{t('pr.reset.signin')}</Link></div></Outcome></Shell>;
  }
  // ready or saving
  const busy = state.status === 'saving';
@@ -125,7 +125,7 @@ export function ResetPasswordView(props: ResetViewProps) {
    <Field label={t('pr.reset.confirm')} required type={show ? 'text' : 'password'} autoComplete="new-password" dir="ltr" value={confirm} onChange={(e) => onConfirm(e.target.value)} error={confirmError} hint={confirm.length > 0 && !confirmError ? t(matches ? 'pr.reset.match' : 'pr.reset.mismatch') : undefined} />
    <p className="d-field-hint">{t('pr.reset.strength_tip')}</p>
    {state.notice && <p role="alert" className="d-notice d-auth-message">{state.notice === 'weak' ? t('pr.reset.weak_server') : t('pr.reset.network')}</p>}
-   <Button type="submit" variant="primary" size="lg" block>{busy ? t('pr.reset.saving') : t('pr.reset.save')}<ArrowRight className="d-auth-arrow h-4 w-4" /></Button>
+   <Button type="submit" variant="primary" size="lg" block>{busy ? t('pr.reset.saving') : t('pr.reset.save')}</Button>
   </fieldset></form>
  </Shell>;
 }

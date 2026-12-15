@@ -3,7 +3,7 @@ import { useCallback,useEffect,useRef,useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GoogleAuthProvider,OAuthProvider,sendEmailVerification,signInWithEmailAndPassword,signInWithPopup,signInWithRedirect,getRedirectResult,getAdditionalUserInfo } from 'firebase/auth';
-import { Eye,EyeOff,ArrowRight,ShieldCheck } from 'lucide-react';
+import { Eye,EyeOff,Globe } from 'lucide-react';
 import { getFirebaseAuth,restoreFirebaseAuth } from '@/frontend/lib/firebase';
 import { synchronizeFirebaseSession,useFirebaseAuth } from '@/frontend/components/providers/firebase-auth-provider';
 import { useGlobalLoading } from '@/frontend/components/providers/loading-provider';
@@ -34,7 +34,7 @@ async function rememberProviderProfile(credential:import('firebase/auth').UserCr
 function authDestination(raw:string|null){if(raw===invitationPagePath)return invitationPagePath;const destination=safeStudentAuthDestination(raw);return destination==='/home'&&hasPendingInvitation()?invitationPagePath:destination;}
 function readRememberedNext(){try{return sessionStorage.getItem('edulabs-auth-next');}catch{return null;}}
 export function FirebaseForm({register=false}:{register?:boolean}){
- const router=useRouter();const {t}=useLanguage();
+ const router=useRouter();const {t,language,setLanguage}=useLanguage();
  const {beginFirstLoad}=useGlobalLoading();
  const {user,loading,error,refresh}=useFirebaseAuth();
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[firstName,setFirstName]=useState(''),[lastName,setLastName]=useState(''),[photo,setPhoto]=useState<File|null>(null),[show,setShow]=useState(false),[next,setNext]=useState('/home'),[busy,setBusy]=useState(false),[message,setMessage]=useState<string|null>(null),[retryAt,setRetryAt]=useState(0),[now,setNow]=useState(0);
@@ -54,21 +54,33 @@ export function FirebaseForm({register=false}:{register?:boolean}){
   }else{const credential=await signInWithEmailAndPassword(getFirebaseAuth(),email.trim(),password);if(!credential.user.emailVerified){setMessage('Your account is saved. Verify your email, then choose “I verified my email”.');return;}await synchronizeFirebaseSession(credential.user);goHome(true);}
  });
  const provider=(kind:'google'|'apple')=>run(async()=>{if(kind==='apple'&&!apple)throw Error('Apple sign-in is not configured yet.');try{sessionStorage.setItem('edulabs-auth-next',next);}catch{}const value=kind==='google'?new GoogleAuthProvider():new OAuthProvider('apple.com');if(value instanceof OAuthProvider){value.addScope('email');value.addScope('name');}try{const credential=await signInWithPopup(getFirebaseAuth(),value);await rememberProviderProfile(credential);await synchronizeFirebaseSession(credential.user);goHome(true);}catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes((e as {code:string}).code))await signInWithRedirect(getFirebaseAuth(),value);else throw e;}});
- return <section data-auth-surface className="d-card d-auth">
-  <div className="d-auth-aside"><div className="d-auth-brand"><EduLabsMark grow lightShadowOnly className="h-12 w-12"/><span className="d-auth-word">EduLabs</span></div><div className="d-auth-pitch"><EduLabsMark lightShadowOnly grow className="mx-auto h-48 w-48"/><h2 className="d-auth-pitch-title">Your next chapter starts here.</h2><p className="d-auth-copy">One learning account. Your teachers, courses and progress, together.</p></div><p className="d-auth-note"><ShieldCheck className="h-4 w-4 shrink-0"/>Creating an account never grants access to private courses.</p></div>
-  <div className="d-auth-main"><header className="d-auth-head"><h1 className="d-title">{register?'Create your account':'Welcome back'}</h1><p className="d-auth-sub">{register?'Set up your profile and verify your email.':'Sign in to keep learning.'}</p></header>
+ return <div data-auth-surface className="d-auth-wrap">
+  <button type="button" className="d-auth-lang d-focus" onClick={()=>setLanguage(language==='ar'?'en':'ar')}><Globe aria-hidden className="h-4 w-4"/><span>{language==='ar'?'English':'العربية'}</span></button>
+  <section className="d-auth">
+   <div className="d-auth-top">
+    <EduLabsMark grow lightShadowOnly className="h-14 w-14"/>
+    <span className="d-auth-word">EduLabs</span>
+   </div>
+   <header className="d-auth-head">
+    <h1 className="d-title">{register?'Create your account':'Welcome back'}</h1>
+    <p className="d-auth-sub">{register?'Set up your profile and verify your email.':'Sign in to EduLabs.'}</p>
+   </header>
+   <div className="d-auth-providers">
+    <Button block size="lg" variant="secondary" disabled={busy||loading} onClick={()=>void provider('google')}><GoogleIcon/>Continue with Google</Button>
+    {apple&&<Button block size="lg" variant="secondary" disabled={busy||loading} onClick={()=>void provider('apple')}><AppleIcon/>Continue with Apple</Button>}
+   </div>
+   <div className="d-auth-or" aria-hidden="true"><span>{language==='ar'?'أو':'or'}</span></div>
    <form onSubmit={e=>{e.preventDefault();void submit();}} className="d-auth-form"><fieldset disabled={busy||loading} className="d-auth-fields">
     {register&&<><AvatarPicker design file={photo} onChange={setPhoto}/><div className="d-auth-names"><Field label="First name" required maxLength={60} autoComplete="given-name" value={firstName} onChange={e=>setFirstName(e.target.value)}/><Field label="Last name" required maxLength={60} autoComplete="family-name" value={lastName} onChange={e=>setLastName(e.target.value)}/></div><p className="d-field-hint">Your photo stays on this device until verification and is uploaded privately afterward.</p></>}
     <Field label="Email" required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/>
     <Field label="Password" required type={show?'text':'password'} minLength={register?12:undefined} autoComplete={register?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)} trailing={<button type="button" aria-label={show?'Hide password':'Show password'} aria-pressed={show} className="d-field-toggle" onClick={()=>setShow(!show)}>{show?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button>}/>
     {register&&<><Field label="Confirm password" required type={show?'text':'password'} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} aria-invalid={!!confirm&&password!==confirm}/><p className="d-field-hint">At least 12 characters. {confirm&&(password===confirm?'Passwords match.':'Passwords do not match.')}</p></>}
-    <Button type="submit" variant="primary" size="lg" block>{busy?'Please wait…':register?'Create account':'Sign in'}<ArrowRight className="d-auth-arrow h-4 w-4"/></Button>
+    {!register&&<p className="d-auth-forgot"><Link className="d-auth-textlink" href="/forgot-password">{t('pr.signin_link')}</Link></p>}
+    <Button type="submit" variant="primary" size="lg" block>{busy?'Please wait…':register?'Create account':'Sign in'}</Button>
    </fieldset></form>
-   <div className="d-auth-providers"><Button block disabled={busy||loading} onClick={()=>void provider('google')}><GoogleIcon/>Continue with Google</Button><Button block disabled={!apple||busy||loading} aria-describedby={!apple?'apple-setup':undefined} onClick={()=>void provider('apple')}><AppleIcon/>Continue with Apple</Button>{!apple&&<p id="apple-setup" className="d-field-hint">Apple sign-in requires provider setup and is currently unavailable.</p>}</div>
-   {!register&&<p className="d-auth-links"><Link className="d-inline-link" href="/forgot-password">{t('pr.signin_link')}</Link></p>}
    {user&&!user.emailVerified&&<div className="d-auth-verify"><p>Check your inbox and spam folder. Learning access remains locked until your email is verified.</p><div className="d-auth-links"><Button variant="tertiary" disabled={busy||now<retryAt} onClick={()=>void run(async()=>{if(Date.now()<retryAt)throw Error('Wait before requesting another verification email.');setRetryAt(Date.now()+60000);await sendEmailVerification(user);setMessage('Verification email sent. Check your inbox.');})}>{now<retryAt?`Resend in ${Math.ceil((retryAt-now)/1000)}s`:'Resend verification'}</Button><Button variant="tertiary" disabled={busy} onClick={()=>void run(async()=>{await refresh();goHome();})}>I verified my email</Button></div></div>}
    {(message||error)&&<p role="status" aria-live="polite" className="d-notice d-auth-message">{message||error}</p>}
-   <p className="d-auth-links"><Link className="d-inline-link" href={(register?'/sign-in':'/sign-up')+(next==='/home'?'':'?next='+encodeURIComponent(next))}>{register?'Already have an account? Sign in':'Create an account'}</Link></p>
-  </div>
- </section>;
+   <p className="d-auth-foot">{register?'Already have an account? ':'New to EduLabs? '}<Link className="d-auth-textlink" href={(register?'/sign-in':'/sign-up')+(next==='/home'?'':'?next='+encodeURIComponent(next))}>{register?'Sign in':'Create an account'}</Link></p>
+  </section>
+ </div>;
 }

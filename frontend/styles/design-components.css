@@ -861,33 +861,42 @@ ul.d-list.d-card { overflow: hidden; }
 /* ---- The logo's shadow on the opening logo and the sign-in page: light theme only ---- */
 html.dark .edulabs-mark-light-shadow { display: none; }
 
-/* ---- Sign-in and sign-up: one card, the brand beside the form. [data-auth-surface] gives the page the New tokens (design-tokens.css). ---- */
-.d-auth { display: grid; width: 100%; max-width: 64rem; overflow: hidden; }
-@media (min-width: 768px) { .d-auth { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); } }
-.d-auth-aside { display: flex; flex-direction: column; justify-content: space-between; gap: var(--d-space-6); padding: var(--d-space-5); background: var(--d-tint); color: var(--d-ink); border-block-end: var(--d-divider-width) solid var(--d-divider); }
-@media (min-width: 768px) { .d-auth-aside { padding: var(--d-space-6); border-block-end: 0; border-inline-end: var(--d-divider-width) solid var(--d-divider); } }
-.d-auth-brand { display: flex; align-items: center; gap: var(--d-space-3); }
-.d-auth-word { font-family: var(--d-font-title); font-size: 30px; line-height: 36px; color: var(--d-logo-word); }
-.d-auth-pitch { display: none; flex-direction: column; gap: var(--d-space-4); }
-@media (min-width: 768px) { .d-auth-pitch { display: flex; } }
-.d-auth-pitch-title { margin: 0; font-family: var(--d-font-title); font-weight: 400; font-size: var(--d-title-lg); line-height: var(--d-title-lg-lh); color: var(--d-ink); }
-.d-auth-copy { margin: 0; font-size: var(--d-body-size); line-height: var(--d-body-lh); color: var(--d-ink); }
-.d-auth-note { display: flex; gap: var(--d-space-2); margin: 0; font-size: var(--d-meta-size); line-height: var(--d-meta-lh); font-weight: 600; color: var(--d-ink); }
-.d-auth-main { display: flex; flex-direction: column; gap: var(--d-space-5); min-width: 0; padding: var(--d-space-5); }
-@media (min-width: 768px) { .d-auth-main { padding: var(--d-space-6); } }
-.d-auth-head { display: flex; flex-direction: column; gap: var(--d-space-2); }
+/* ---- Sign-in, sign-up, password reset, and teacher invitation: single centered 440 px rounded card (matches reference/sign-in*, password*, teacher-invite*) ---- */
+.d-auth-wrap { position: relative; min-height: 100vh; min-height: 100dvh; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 56px 16px 32px; background: var(--d-canvas); color: var(--d-ink); }
+.d-auth-lang { position: fixed; top: 18px; inset-inline-end: 20px; z-index: 20; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--d-link); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.d-auth-lang:hover { background: var(--d-hover); }
+.d-auth { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 20px; padding: 36px 32px; border-radius: 28px; background: var(--d-surface); border: 1px solid var(--d-line); color: var(--d-ink); }
+@media (max-width: 479px) { .d-auth { padding: 28px 20px; border-radius: 24px; } }
+.d-auth-top { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.d-auth-word { font-family: var(--d-font-title); font-size: 26px; line-height: 30px; color: var(--d-logo-word); }
+.d-auth-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.d-auth-head .d-title { font-size: 28px; line-height: 34px; }
 .d-auth-sub { margin: 0; font-size: var(--d-body-size); line-height: var(--d-body-lh); color: var(--d-text-2); }
 .d-auth-form { margin: 0; }
-.d-auth-fields { display: flex; flex-direction: column; gap: var(--d-space-4); min-width: 0; margin: 0; padding: 0; border: 0; }
-.d-auth-names { display: grid; gap: var(--d-space-4); }
-@media (min-width: 640px) { .d-auth-names { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.d-auth-providers { display: flex; flex-direction: column; gap: var(--d-space-3); }
-.d-auth-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-space-3); }
+.d-auth-fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.d-auth-names { display: grid; gap: 12px; }
+@media (min-width: 480px) { .d-auth-names { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.d-auth-providers { display: flex; flex-direction: column; gap: 10px; }
+.d-auth-or { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--d-meta); }
+.d-auth-or::before, .d-auth-or::after { content: ''; flex: 1; height: 1px; background: var(--d-divider); }
+.d-auth-forgot { margin: -4px 0 2px; text-align: end; }
+.d-auth-textlink { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--d-link); text-decoration: none; cursor: pointer; }
+.d-auth-textlink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.d-auth-foot { margin: 2px 0 0; text-align: center; font-size: 14px; color: var(--d-text-2); }
+.d-auth-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--d-space-3); }
 .d-auth-links .d-btn--tertiary { padding-inline: 0; }
-.d-auth-verify { display: flex; flex-direction: column; gap: var(--d-space-3); padding: var(--d-space-4); background: var(--d-tint); color: var(--d-ink); border: var(--d-control-border-width) solid var(--d-field-edge); border-radius: var(--d-radius-field); }
+.d-auth-actions { display: flex; flex-direction: column; gap: 10px; }
+.d-auth-outcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+.d-auth-outcome-icon { width: 52px; height: 52px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--d-secc); color: var(--d-deep); }
+.d-auth-outcome[data-tone="bad"] .d-auth-outcome-icon { background: var(--d-pill-danger-bg); color: var(--d-pill-danger); }
+.d-auth-outcome-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--d-ink); }
+.d-auth-verify { display: flex; flex-direction: column; gap: var(--d-space-3); padding: var(--d-space-4); background: var(--d-tint); color: var(--d-ink); border-radius: var(--d-radius-field); }
 .d-auth-verify p { margin: 0; font-size: var(--d-body-size); line-height: var(--d-body-lh); }
-.d-auth-message { margin: 0; overflow-wrap: anywhere; border: var(--d-control-border-width) solid var(--d-field-edge); }
-/* The lime button with ink text, in both looks and both themes: the sign-in action is the one place Classic's primary is lime, not black. */
+.d-auth-message { margin: 0; overflow-wrap: anywhere; }
+.d-invite-user { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--d-sc-hi); }
+.d-invite-facts { display: flex; flex-direction: column; border-radius: 16px; background: var(--d-raised); padding: 4px 16px; }
+.d-invite-fact { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--d-divider); }
+.d-invite-fact:last-child { border-bottom: 0; }
 .d-auth .d-btn--primary { background: var(--d-accent); color: var(--d-on-accent); }
 html[dir="rtl"] .d-auth-arrow { transform: scaleX(-1); }
 /* A control inside an input's end edge (show password). */
