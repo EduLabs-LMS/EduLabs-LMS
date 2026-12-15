@@ -17,8 +17,8 @@ const steps = (...names: string[]) => names.map(step);
 
 export const tours: Record<TourId, readonly TourStep[]> = {
   // Runs once, by itself, on Home: the menu and the main parts of Home. Reached again from Settings or the phone account menu (no "?" button).
-  first_run: steps('menu', 'home-summary', 'next-session', 'home-updates'),
-  home: steps('home-summary', 'next-session', 'take-attendance', 'unsaved-attendance', 'home-updates'),
+  first_run: steps('menu', 'next-session', 'home-updates'),
+  home: steps('next-session', 'take-attendance', 'unsaved-attendance', 'home-updates'),
   groups: steps('create-group', 'group-filters', 'group-list'),
   group_new: steps('group-name', 'group-place', 'weekly-times', 'group-course', 'save-group'),
   group: steps('add-session', 'group-tabs', 'group-sessions', 'group-report-tab', 'edit-group'),

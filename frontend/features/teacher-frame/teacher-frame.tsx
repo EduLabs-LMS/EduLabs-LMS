@@ -67,13 +67,13 @@ function ProfileMenu() {
   const replayWalkthrough = useReplayWalkthrough();
   return <Menu.Root>
     <Menu.Trigger data-teacher-profile aria-label={t('th.profile.menu')} className="d-profile">
-      <Avatar id={id} name={name} imageUrl={imageUrl} />
+      <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
       <span className="d-profile-text">
         <span className="d-label" data-profile-name><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
         {space && <span className="d-meta" data-profile-space><bdi dir="auto">{space}</bdi></span>}
       </span>
     </Menu.Trigger>
-    <Menu.Portal><Menu.Content side="bottom" align="start" sideOffset={6} collisionPadding={12} data-profile-menu className="d-menu">
+    <Menu.Portal><Menu.Content side="top" align="start" sideOffset={8} collisionPadding={12} data-profile-menu className="d-menu">
       {email && <p className="d-menu-meta" data-profile-email><bdi dir="ltr">{email}</bdi></p>}
       <Menu.Item asChild className="d-menu-item"><Link href={ACCOUNT} data-teacher-account-link><Icon name="students" size={20} /><L id="ts.account.title" /></Link></Menu.Item>
       <Menu.Item className="d-menu-item" data-teacher-walkthrough onSelect={() => { void replayWalkthrough(); }}><Icon name="play" size={20} /><L id="th.account_menu.walkthrough" /></Menu.Item>
@@ -86,11 +86,10 @@ function ProfileMenu() {
 }
 
 /**
- * Desktop sidebar (GUIDE.md):
+ * Desktop sidebar (reference PNGs & edulabs.css):
  * - EduLabs logo at top
- * - Teacher photo, name and space at the top with the notification bell & unread count (no separate Notifications row)
  * - Main menu: Home, Groups, Students, Classwork, Courses
- * - Settings at the bottom
+ * - Bottom section: Settings, then teacher photo/name/space with the notification bell & unread count (no separate Notifications row)
  */
 function DesktopSidebar({ pathname }: { pathname: string }) {
   const { t, number } = useLanguage();
@@ -98,14 +97,6 @@ function DesktopSidebar({ pathname }: { pathname: string }) {
   const notificationsActive = pathname === NOTIFICATIONS;
   return <aside data-teacher-sidebar className="d-sidebar">
     <div className="d-sidebar-logo"><BrandLogo href={teacherHomeHref} /></div>
-    <div className="d-me" data-teacher-me>
-      <ProfileMenu />
-      <Link href={NOTIFICATIONS} data-nav="notifications" data-teacher-bell aria-current={notificationsActive ? 'page' : undefined}
-        aria-label={unread === null ? t('settings.notifications') : t('notifications.bell', { count: number(unread) })} className="d-bell-btn d-focus">
-        <Icon name="bell" size={20} />
-        {unread !== null && unread > 0 && <span aria-hidden data-unread-count className="d-bcount">{unread > 99 ? '99+' : number(unread)}</span>}
-      </Link>
-    </div>
     <TeacherNav />
     <div className="d-sidebar-spacer" />
     <div data-teacher-footer className="d-sidebar-bottom">
@@ -113,6 +104,14 @@ function DesktopSidebar({ pathname }: { pathname: string }) {
         <Icon name="settings" size={24} />
         <span><L id="th.nav.settings" /></span>
       </Link>
+      <div className="d-me" data-teacher-me>
+        <ProfileMenu />
+        <Link href={NOTIFICATIONS} data-nav="notifications" data-teacher-bell aria-current={notificationsActive ? 'page' : undefined}
+          aria-label={unread === null ? t('settings.notifications') : t('notifications.bell', { count: number(unread) })} className="d-bell-btn d-focus">
+          <Icon name="bell" size={20} />
+          {unread !== null && unread > 0 && <span aria-hidden data-unread-count className="d-bcount">{unread > 99 ? '99+' : number(unread)}</span>}
+        </Link>
+      </div>
     </div>
   </aside>;
 }
@@ -245,7 +244,7 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
               onKeyDown={onHomeKeyDown}>
               <span className="d-bpi">
                 <span className="d-bme-c">
-                  <Avatar id={id} name={name} imageUrl={imageUrl} />
+                  <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
                   {unread !== null && unread > 0 && <span aria-hidden data-phone-unread className="d-nbadge">{unread > 99 ? '99+' : number(unread)}</span>}
                 </span>
               </span>
@@ -272,7 +271,7 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
         </div>
         <div className="d-hm-seg d-hmenu" role="menu" aria-label={t('th.account_menu.label')}>
           <div className="d-hm-me">
-            <Avatar id={id} name={name} imageUrl={imageUrl} />
+            <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
             <span className="d-hm-me-text">
               <span className="d-hm-me-name"><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
               {space && <span className="d-hm-me-space"><bdi dir="auto">{space}</bdi></span>}
@@ -302,7 +301,7 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
         </div>
         <span className="d-hneck" aria-hidden="true" />
         <button type="button" className="d-hcap" aria-label={t('th.nav.home')} onClick={() => closeMenu(true)}>
-          <Avatar id={id} name={name} imageUrl={imageUrl} />
+          <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
         </button>
       </div>}
     </nav>

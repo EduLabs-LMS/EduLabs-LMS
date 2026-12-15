@@ -46,7 +46,7 @@ test('Homework to correct on Home: the Homework page read only (homework_portal)
  assert.equal('homework' in build(), false, 'not part of the pure Home build: the loader adds it from its own read');
  const view = read('frontend/features/teacher-home/home-view.tsx'), loader = read('server/services/teacher-home.ts');
  assert.match(loader, /readPortal\(null, 'open', 0\)/, 'the existing Homework page read'); assert.match(loader, /\.then\(mapHomework\)/);
- assert.match(view, /function HomeworkToCorrect/); assert.match(view, /data\.state === 'ready' && !data\.data\.items\.length\)\) return null/, 'hidden when nothing waits');
+ assert.match(view, /function NeedsAttention/); assert.match(view, /if \(!total && failed === undefined\) return null/, 'hidden when nothing waits');
  assert.match(view, /href=\{`\/teacher\/homework\/\$\{h\.id\}\/correct`\}/, 'one tap to its correcting screen'); assert.match(view, /href="\/teacher\/homework" data-homework-all/);
  assert.doesNotMatch(view + read('frontend/features/teacher-home/parts.tsx'), /th\.hw\.|\/admin\/submissions|SectionUnavailable/, 'no link to /admin/submissions');
  const map = home.mapHomework;
@@ -144,13 +144,13 @@ test('wording: no tenant, program or studio vocabulary reaches a teacher on thes
   .replace(/organization_id|slug|courseSlug|Slug|staffOrganizationIds/g, '');
  assert.doesNotMatch(shown.replace(/\b(className|class)=("[^"]*"|\{[^}]*\})/g, ''), /Organization|Tenant|Website Studio|>\s*Program|Module/);
 });
-test('layout contract: greeting, numbers and hero, then a column for what needs you and what is coming beside a column of updates; a phone stacks that order; no courses and no homework card on Home', () => {
+test('layout contract: greeting and hero (no stat cards), then a column for what needs you and what is coming beside a column of updates; a phone stacks that order; no courses block on Home', () => {
  const view = read('frontend/features/teacher-home/home-view.tsx');
  const home = view.slice(view.indexOf('export function TeacherHomeView'));
- assert.deepEqual([...home.matchAll(/<(PageHeader|Summary|NextSession|NeedsAttention|Homework|Updates|ComingUp|CoursesLink)\b/g)].map(m => m[1]), ['PageHeader', 'Summary', 'NextSession', 'NeedsAttention', 'ComingUp', 'Updates']);
+ assert.deepEqual([...home.matchAll(/<(PageHeader|Summary|NextSession|NeedsAttention|Homework|Updates|ComingUp|CoursesLink)\b/g)].map(m => m[1]), ['PageHeader', 'NextSession', 'NeedsAttention', 'ComingUp', 'Updates']);
  assert.doesNotMatch(view, /function Courses\(|<Courses|CourseCards/, 'a returning teacher has no big Courses card on Home');
  assert.doesNotMatch(view, /CoursesLink|data-home-courses-link|th\.courses\.title/, 'Home has no courses block and no Courses link');
- assert.match(view, /href=\{`\/teacher\/groups\/\$\{next\.groupId\}`\}/, 'Open group opens the teacher Group page'); assert.doesNotMatch(view, /<Link href="\/teacher\/groups"/, 'no All sessions button on the Next session card');
+ assert.match(view, /href=\{`\/teacher\/groups\/\$\{next\.groupId\}`\}/, 'Open group opens the teacher Group page');
  assert.doesNotMatch(home, /CreateCourse/, 'no Create a course button in the Home header');
  assert.match(view, /<CreateCourse targets=\{data\.createTargets\} \/>/, 'the first-visit card keeps its Create a course step');
  assert.match(view, /data\.firstVisit\) return <FirstVisit/);
@@ -249,15 +249,15 @@ test('Home view: Take attendance and the unsaved rows, with their tour targets a
  assert.match(view, /\{now && !taken && <Link href=\{attendanceHref\(next\.groupId, next\.id\)\} data-tour="take-attendance" data-take-attendance className=\{buttonClass\(live \? 'secondary' : 'primary'/, 'during a class Take attendance is the primary button (after Start class in an EduLabs class)');
  assert.match(view, /\{live && <Link href=\{classHref\(next\.id, true\)\} data-live-class-start className=\{buttonClass\('primary'/);
  assert.ok(view.indexOf('data-live-class-start') < view.indexOf('data-take-attendance'), 'Start class comes first');
- assert.match(view, /data-open-group className=\{buttonClass\(now \|\| live \? 'secondary' : 'primary'/, 'and Open group is the secondary one');
+ assert.match(view, /data-open-group className=\{`\$\{buttonClass\(now \|\| live \? 'secondary' : 'primary'/, 'and Open group is the secondary one');
  assert.ok(view.indexOf('data-take-attendance') < view.indexOf('data-open-group'), 'Take attendance comes first');
  assert.match(view, /const now = next\.happening/); assert.match(view, /id=\{now \? 'th\.next\.now' : 'th\.next\.title'\}/);
  assert.match(view, /data-tour="next-session"/); assert.match(view, /data-tour="unsaved-attendance"/);
- assert.match(view, /<Link href=\{attendanceHref\(s\.groupId, s\.id\)\} data-unsaved-finish aria-label=\{t\([^\n]*?\)\} className=\{buttonClass\('attention', \{ size: 'lg' \}\)\}/);
- assert.match(view, /<ul className="d-list" data-tour="unsaved-attendance"[^>]*>/, 'the unsaved rows are in Needs attention');
- for (const k of ['th.next.now', 'th.next.attendance', 'th.coming.unsaved', 'th.coming.take_for']) { assert.ok(messages.en[k] && messages.ar[k], k); assert.match(messages.ar[k], /[؀-ۿ]/); }
- assert.equal(messages.en['th.next.attendance'], 'Take attendance'); assert.ok(!('th.coming.finish' in messages.en), 'a past class with unsaved attendance says Take attendance, not Finish');
- assert.match(view, /data-unsaved-finish aria-label=\{t\('th\.coming\.take_for', \{ group: s\.groupName \}\)\}[^>]*><L id="th\.next\.attendance" \/>/);
+ assert.match(view, /<Link href=\{attendanceHref\(s\.groupId, s\.id\)\} data-unsaved-finish aria-label=\{t\([^\n]*?\)\} className="d-row-link"/);
+ assert.match(view, /<ul className="d-list" data-tour="unsaved-attendance"[^>]*>/, 'the unsaved rows are in Needs you');
+ for (const k of ['th.next.now', 'th.next.attendance', 'th.coming.unsaved', 'th.coming.take_for', 'th.attention.unsaved_title', 'th.attention.finish']) { assert.ok(messages.en[k] && messages.ar[k], k); assert.match(messages.ar[k], /[؀-ۿ]/); }
+ assert.equal(messages.en['th.next.attendance'], 'Take attendance');
+ assert.equal(messages.en['th.attention.finish'], 'Finish');
  const server = read('server/services/teacher-home.ts');
  assert.match(server, /service\.view<GroupSession>\(groupId, 'sessions'\)/, 'the existing per-Group sessions read, like a Group card');
  assert.match(server, /UNSAVED_GROUP_LIMIT/);

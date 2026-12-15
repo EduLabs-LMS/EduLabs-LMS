@@ -160,7 +160,7 @@ createRoot(document.getElementById('root')).render(
   assert.match(await page.locator('[data-section="th-coming"]').innerText(), /مجموعة الصف العاشر/);
   assert.equal(await page.locator('[data-section="th-coming"] [data-session]').count(), 3);
   assert.equal(await page.locator('[data-section="th-homework"]').count(), 0, 'the Homework to correct card is hidden when its read is unavailable (it is checked in homework-correct-browser.cjs)'); assert.equal(await page.locator('main a[href="/admin/submissions"]').count(), 0, 'and no link to the old submissions page');
-  assert.equal(await page.locator('[data-section="th-next"] a').count(), 1, 'the Next session card has only Open group before the session starts (no All sessions)'); assert.equal(await page.getByRole('link', { name: 'All sessions' }).count(), 0);
+  assert.equal(await page.locator('[data-section="th-next"] a').count(), 1, 'the Next session card has only Open group before the session starts (no All sessions)'); assert.equal(await page.locator('[data-section="th-next"]').getByRole('link', { name: 'All sessions' }).count(), 0);
   const updates = await page.locator('[data-update]').allInnerTexts(); assert.equal(updates.length, 3); assert.match(updates[0], /Session change/); assert.match(updates[1], /Session change/); assert.doesNotMatch(updates[2], /Session change/);
   assert.equal(await page.locator('[data-create-course]').count(), 0, 'no "Create a course" button on a returning teacher\'s Home, in the header or anywhere');
   assert.equal(await page.locator('[data-course]').count(), 0, 'a returning teacher\'s Home has no Courses card'); assert.equal(await page.locator('[data-section="th-courses"]').count(), 0);
