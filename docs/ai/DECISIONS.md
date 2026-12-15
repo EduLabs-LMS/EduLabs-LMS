@@ -948,3 +948,13 @@ devices and browsers, which a browser-only flag could not.
 - **A8-11:** the demo answers are text only. A shared demo image was not shipped: it needs a storage object under every demo assignment's own path on every environment, a step the seed cannot do. Student 1's deleted photo row stays.
 - **A8-12:** the status shows `filledDaysAgo`; Refresh = Clear then Fill in one transaction, platform administrators only, with Clear's and Fill's own guards (not a demo space `PT409`; a real enrolled student blocks it, A8-14; an accepted teacher). An already filled space is not upgraded in place: Refresh it.
 
+## Cleanup (fix track 14, audit track J, 2026-12-15; branch `claude/fix-14-cleanup`, migration draft `20261226120000_cleanup.sql`)
+
+- **Dead code is deleted, proved by an import-graph walk plus `tsc`, lint, boundaries, `npm test` and the staging-layout run** (details in `docs/ai/fixes/TRACK-14-cleanup.md`). Track B's website, domain and stage code stays, with its boundary and lint exceptions, for when the feature returns.
+- **Prisma, the account sync (the hard-coded admin e-mails and e-mail re-linking) and the legacy `/api/admin`, `/api/user`, `/api/courses`, `/api/progress`, `/api/support`, `/api/upload`, `/api/uploadthing` routes are gone.** The Clerk SDK shells (middleware, root layout, sign-in pages, the Clerk viewer branch) stay until the owner decides to drop `@clerk/nextjs` and `prisma`; the Clerk mode itself no longer works and is not a build the owner needs to keep. Nine packages with no import left were removed from `package.json` and the lock file.
+- **`/api/homework` answers only the student's live actions** (list, get, revisions, history, work start/retry/stop/save/submit, upload-intent, finish-upload, cleanup, media). The teacher's authoring, correcting and lifecycle go through `/api/teacher/homework/**`.
+- **A3-12 is partly kept (safer option):** the `accept` and `enroll` arms, personal invite links, the statuses `invited`/`completed`/`cancelled` and the run's capacity and date columns stay: they sit inside `student_administration`, which track F and the lock and listing pins build on. Recommendation: remove them with the first later change to that function.
+- **Pruning:** `student_admin_commands` and `student_admin_refusals` rows older than a day are deleted by step 5 of the weekly `worker_retention` (not counted in its answer). A row lives at most about eight days; both limits read the last hour only.
+- **The `lms-submissions` bucket** is deleted by the owner in Storage after the migration is applied; no policy or function names it.
+- **The staff-only `support_ticket` type in a student's notification settings** is a screen filter (one line in `notifications-view.tsx`), left for the partner.
+

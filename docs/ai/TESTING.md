@@ -694,3 +694,11 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - Proof: `supabase/tests/demo-polish.sql` (registered in `SUITES` after `single-fixes`, before `live-class`; rolls back; synthetic data; passes on PostgreSQL 17 and PGlite 18) and `node --test scripts/demo-polish.test.cjs` (migration shape, registrations, the Refresh words in en and ar).
 - Seed version 12 moved many demo expectations (versions, 44 fewer recorded rows, text-only photos, the notices); each is listed in `docs/ai/fixes/TRACK-13-demo-polish.md`. A change to the demo seed runs `LMS_SQL_ONLY=demo-polish,demo-clear-robust,demo-students,demo-notifications,demo-students-screen,course-content-tree,demo-homework,homework-correct,homework-rules,exams-demo,exams-student,demo-seed-8,reports-demo,helper,live-class,group-move`.
 
+
+## Cleanup (`claude/fix-14-cleanup`, migration draft `20261226120000_cleanup.sql`)
+
+- Proof: `supabase/tests/cleanup.sql` (23 checks; registered FIRST in `SUITES`, because tests pin that `live-class` is last and that `'single-fixes','demo-polish','live-class'` end the list; passes on PostgreSQL 17 and PGlite 18) and `scripts/teacher-foundation.test.cjs` (the `track14` pin: 83 baseline files stay deleted, 20 edited files keep their hash).
+- Deleting code: run `npm run check` (1012 tests) and the staging-layout run; the import walk is described in `docs/ai/fixes/TRACK-14-cleanup.md`. A baseline file that a later track deletes or edits needs an entry in `track14` (a `null` hash means "stays deleted").
+- "Both optimized Firebase/Supabase and Clerk fallback builds are required" (see "Application checks" above) no longer applies: Prisma, the account sync and the Clerk pages are gone, so only the Firebase/Supabase build is a build to verify.
+- The full SQL run now includes `listing-performance` again (66 suites and 30 races passed on the last full run).
+

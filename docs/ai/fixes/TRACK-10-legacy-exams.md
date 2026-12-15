@@ -320,3 +320,4 @@ SQL suites (`supabase/tests/`):
 - Deleting the empty `lms-submissions` bucket (group 14).
 - Regenerating `database.types.ts` with the CLI (hand-edited here).
 - Dead locale keys that were already dead before this track (for example `exams.edit`) are left.
+- **Done in track J (`claude/fix-14-cleanup`):** `lms_trusted_identity` no longer names `lms-submissions`; the `offering_id` branches of `can_view_media` and `check_lms_integrity` are removed (`can_download_media` had none); `server/integrations/lms-storage.ts` is deleted. The empty bucket is still the owner's Storage step. `database.types.ts` is still hand-edited.
