@@ -83,4 +83,22 @@ states. The baseline "before" bundle no longer lists the two deleted exam files.
 | `teacher-settings-groups` | Refused add: "may already be in another Group" | "is already in another Group of this course"; the fixture now sends the database's `reason` (`ba68262`). The More actions selector excludes the Help button. |
 | `platform-admin` | Request keys without `spaceName` | With `spaceName` (the teaching space name is required) |
 
+## Second pass: every harness in `scripts/`
+
+| Harness | Before | Now |
+| --- | --- | --- |
+| `settings-browser-components` | 15 switches, 7 events | 17 switches, 8 events. New: **`class_started` in-app** and **`class_started` push** (`b595eca`; sent to Group members). Checked-switch counts 6, 8, 8 became 7, 9, 9. The fixture answers the bell's `count` action (`0350710`). |
+| `teacher-course-page` | Description as text | An editor sees it in the Course settings form (`ba68262`). |
+| `teacher-course-page` | "cannot change this course", "Only the owner, an admin or the course team" | "Only the course owner, its instructor, or the space owner or an admin can publish..." |
+| `teacher-course-page` | Arabic "محرر الدروس" | "افتح درسًا لإضافة أجزائه" (the lesson editor exists, `d0e923a`) |
+| `teacher-attendance` | The "?" is hidden; no "?" button | The "?" is shown; no other "?" button |
+| `teacher-students` | Fails the `roster` read | Fails the `student` read the page uses now |
+| `homework-correct` | Allowed calls | Also `POST /api/learning/opened` (`cdcd6ba`) |
+
+**App bug fixed, not a test change:** the student notification settings offered a `support_ticket` switch, which only a space's owners and
+admins are ever sent. The settings harness asserts the eight student events by name, and `communications.test.cjs` pins the list.
+
+**Intermittent, not resolved:** `teacher-course-content-browser` fails in most runs on a keyboard-focus step, a different one each time
+(one run in six passed). Its assertions are unchanged. Not determined whether the cause is the harness's timing or the screen.
+
 Fixture and setup changes (no assertion affected) are described in each commit.
