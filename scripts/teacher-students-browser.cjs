@@ -150,7 +150,7 @@ function administration(body) {
     if (data.afterId !== undefined) { const at = (data.afterName || '').toLowerCase() + '\u0000' + data.afterId; rows = rows.filter(r => keyOf(r) > at); return { manage: known.manage, page: 0, rows: rows.slice(0, PAGE) }; }
     return { manage: known.manage, page: data.page, rows: rows.slice(data.page * PAGE, data.page * PAGE + PAGE) };
   }
-  if (action === 'student') { const row = S.data.roster[offeringId].find(r => r.user_id === subjectId); return { manage: known.manage, row: row || null }; }
+  if (action === 'student') { if (take('student:' + offeringId)) throw new Fail(503); const row = S.data.roster[offeringId].find(r => r.user_id === subjectId); return { manage: known.manage, row: row || null }; }
   if (action === 'requests') {
     if (take('requests:' + offeringId)) throw new Fail(503);
     return { manage: known.manage, page: 0, rows: S.data.requests[offeringId].filter(r => data.filter === 'all' || r.status === data.filter) };
@@ -535,7 +535,7 @@ function groupsCommand(body) {
   assert.equal(await page.locator('[data-access-change]').count(), 0, 'no Suspend where the teacher cannot manage'); await context.close();
   ({ page, context } = await open(desktop, `/teacher/students/${stu(1)}?course=${O.science}`)); await page.locator('[data-state="empty"]').waitFor(); assert.match(await main(page), /could not find this student/); await context.close();
   ({ page, context } = await open(desktop, `/teacher/students/${stu(1)}`)); await page.locator('[data-state="empty"]').waitFor(); await context.close();
-  await ctl({ reset: true, fail: { ['roster:' + O.maths]: 1 } });
+  await ctl({ reset: true, fail: { ['student:' + O.maths]: 1 } });
   ({ page, context } = await open(desktop, `/teacher/students/${stu(1)}?course=${O.maths}`)); await page.locator('[role="alert"]').first().waitFor(); await page.locator('[role="alert"] button').first().click(); await page.locator('[data-attendance-row]').first().waitFor(); await context.close();
   await ctl({ reset: true, fail: { history: 1 } });
   ({ page, context } = await open(desktop, `/teacher/students/${stu(1)}?course=${O.maths}`)); await page.locator('[data-student-attendance] [role="alert"]').waitFor(); assert.match(await page.locator('[data-student-groups-section]').innerText(), /Synthetic Algebra Group/, 'Groups still shown'); await context.close();
