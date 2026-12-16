@@ -45,6 +45,22 @@ node_modules containing those tools; LMS_CHROMIUM_EXECUTABLE identifies the brow
 LMS_COMPONENT_FONT_BUILD and LMS_LANGUAGE_FONT_BUILD identify the isolated Firebase
 build with its static CSS/fonts. No .env files or credentials belong in archives.
 
+### One runtime folder for every harness
+
+Some harnesses load Playwright and esbuild from the same folder. Make one from the Playwright runtime and the repository's esbuild:
+
+```sh
+mkdir -p /tmp/lms-rt
+ln -sfn "$LMS_BROWSER_RUNTIME/playwright" /tmp/lms-rt/playwright
+ln -sfn "$PWD/node_modules/esbuild" /tmp/lms-rt/esbuild
+export LMS_BROWSER_RUNTIME=/tmp/lms-rt LMS_ESBUILD_RUNTIME=/tmp/lms-rt
+export EDULABS_BROWSER_TOOLS=/tmp/lms-rt   # milestone1-browser
+```
+
+A local `npm run build` must exist: these harnesses read the font files from `.next` (`LMS_COMPONENT_FONT_BUILD` and
+`LMS_LANGUAGE_FONT_BUILD` point elsewhere). `public-website-browser` does not pass while `/t/*` is switched off (V1).
+Assertions removed or changed with the retired screens: [BROWSER-TEST-CHANGES.md](BROWSER-TEST-CHANGES.md).
+
 Continue Learning must pass multiple independent optimized Next server/browser runs:
 Back cache, normal navigation, completion, late writes, out-of-order reads, failure/
 retry, >1,000-row truncation, revoked access and rapid navigation. The fixture build
