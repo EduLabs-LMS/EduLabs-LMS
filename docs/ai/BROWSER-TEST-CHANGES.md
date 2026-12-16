@@ -98,7 +98,15 @@ states. The baseline "before" bundle no longer lists the two deleted exam files.
 **App bug fixed, not a test change:** the student notification settings offered a `support_ticket` switch, which only a space's owners and
 admins are ever sent. The settings harness asserts the eight student events by name, and `communications.test.cjs` pins the list.
 
-**Intermittent, not resolved:** `teacher-course-content-browser` fails in most runs on a keyboard-focus step, a different one each time
-(one run in six passed). Its assertions are unchanged. Not determined whether the cause is the harness's timing or the screen.
+**Intermittent failures, resolved:** `teacher-course-content-browser` failed in most runs. All three causes were the harness's timing, fixed
+with no assertion changed (22 of 22 runs pass afterwards):
+
+- A full-page screenshot taken while a dialog was open resized the page past the phone breakpoint; the row swapped its ⋯ button and the
+  closing dialog had nothing to hand focus back to. Screenshots are now viewport-only while a dialog is open.
+- "The same name sends nothing" pressed Enter before the name box had focus. It now waits for the focus.
+- The chapter drag started while the lesson move was still saving, which the screen ignores. It now waits for the "moved" announcement.
+
+Seen on the way, not changed: a real window crossing 767px while a row dialog is open (rotating a tablet) would leave the focus on the page
+body when the dialog closes, for the same reason as the first point.
 
 Fixture and setup changes (no assertion affected) are described in each commit.

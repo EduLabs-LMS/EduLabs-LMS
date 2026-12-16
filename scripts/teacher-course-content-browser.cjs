@@ -187,7 +187,8 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
  const ready = async page => { await page.locator('[data-content-note]').waitFor(); return page; };
  const only = process.env.LMS_ONLY_STEPS ? new RegExp(process.env.LMS_ONLY_STEPS) : null;
  const step = async (name, fn) => { if (only && !only.test(name)) return; try { await ctl({ reset: true }); await fn(); results.push('PASS ' + name); console.log('PASS', name); } catch (e) { console.log('FAIL', name); throw e; } };
- const shot = (page, name) => page.screenshot({ path: path.join(shots, name + '.png'), fullPage: true });
+ // Viewport only while a dialog is open: a full-page shot resizes past the phone breakpoint, which swaps the row's button under the dialog and loses the focus.
+const shot = async (page, name) => page.screenshot({ path: path.join(shots, name + '.png'), fullPage: !(await page.locator('[role="dialog"]').count()) });
  const overflow = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
  const tinyTargets = page => page.evaluate(() => [...document.querySelectorAll('main a, main button, main input, [role="dialog"] button, [role="menu"] [role="menuitem"]')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5) && getComputedStyle(e).visibility !== 'hidden'; }).map(e => (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30) + ':' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height)));
  const smallText = page => page.evaluate(() => { const bad = []; const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!n.textContent.trim()) continue; const s = parseFloat(getComputedStyle(n.parentElement).fontSize); if (s < 12) bad.push(n.textContent.trim().slice(0, 30) + ':' + s); } return bad; });
@@ -255,6 +256,8 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
   const post = await lastPost();
   assert.deepEqual(post, { action: 'reorder_lessons', parentId: CH.motion, items: [L.acceleration, L.speed, L.velocity].map(id => ({ id, updated_at: row(before, id).updatedAt })) });
   await waitFocus(page, L.acceleration, 'handle');
+  // The move is announced once it is saved; a drag started while it is still sending is ignored by the screen.
+  await page.waitForFunction(() => document.querySelector('[data-content-live]').textContent.length > 0);
   // A chapter, among chapters; the new numbers show.
   const s = await state();
   await dragTo(page, handle(page, CH.waves), page.locator(`[data-chapter="${CH.energy}"]`), 'top');
@@ -352,7 +355,7 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
   await page.locator('[data-chapter-title]', { hasText: 'Waves and sound' }).waitFor(); await waitFocus(page, CH.waves, 'menu');
   assert.deepEqual(await lastPost(), { action: 'rename_chapter', id: CH.waves, updatedAt: row(s, CH.waves).updatedAt, title: 'Waves and sound' });
   // The same name sends nothing.
-  const n = (await state()).posts.length; await pick(page, L.work, 'rename'); await page.keyboard.press('Enter'); await waitFocus(page, L.work, 'menu'); assert.equal((await state()).posts.length, n);
+  const n = (await state()).posts.length; await pick(page, L.work, 'rename'); await waitFocus(page, L.work, 'input'); await page.keyboard.press('Enter'); await waitFocus(page, L.work, 'menu'); assert.equal((await state()).posts.length, n);
   await context.close();
  });
 
