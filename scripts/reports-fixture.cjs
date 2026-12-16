@@ -3,6 +3,11 @@
 // state.mode: 'normal' (default) | 'empty' (nothing to show) | 'fail' (every read fails 503) | 'fail-once' (each route fails its first read, then answers).
 // state.delay: milliseconds to wait before answering (the harness uses it to look at the loading state); the caller applies it.
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+// The course's first month, always three months before this one (Cairo): a fixed month would add a picker option every month.
+const firstMonth = () => {
+  const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 4, 15)).toISOString().slice(0, 7);
+};
 const range = month => ({ month: month || 'last4weeks', timezone: 'Africa/Cairo', from: '2026-10-31T22:00:00.000Z', to: '2026-11-30T22:00:00.000Z' });
 const seen = new Set();
 const line = (n, name, att, hw, ex, reasons) => ({ userId: uuid(7000 + n), name, attendance: { pct: att, present: att === null ? 0 : Math.round(att / 25), total: att === null ? 0 : 4 }, homework: { done: hw[0], given: hw[1], missing: hw[1] - hw[0] }, exams: { pct: ex, count: ex === null ? 0 : 1, absent: 0 }, reasons });
@@ -20,7 +25,7 @@ function body(path, query, mode) {
       : { groupId: id, hasNumbers: true, attendance: { pct: 91, present: 10, total: 11 }, homework: { pct: 84, done: 21, given: 25 }, exams: { pct: 72, count: 2 }, attention: i % 3 === 0 ? 2 : 0 }) };
   }
   if (/^\/api\/teacher\/reports\/groups\/[^/]+$/.test(path)) {
-    return { ...range(query.get('month')), firstMonth: '2026-08', group: { id: path.split('/').pop(), name: 'Synthetic group' },
+    return { ...range(query.get('month')), firstMonth: firstMonth(), group: { id: path.split('/').pop(), name: 'Synthetic group' },
       summary: empty ? { attendance: { pct: null, sessions: 0 }, homework: { pct: null, given: 0 }, exams: { pct: null, count: 0 } } : { attendance: { pct: 91, sessions: 8 }, homework: { pct: 84, given: 6 }, exams: { pct: 72, count: 2 } },
       attentionTotal: empty ? 0 : attention.length, attention: empty ? [] : attention, everyoneTotal: empty ? 0 : everyone.length, everyone: empty ? [] : everyone };
   }
@@ -30,7 +35,7 @@ function body(path, query, mode) {
   }
   if (/^\/api\/teacher\/reports\/students\/[^/]+$/.test(path)) {
     const days = [2, 5, 9, 12, 16, 19];
-    return { ...range(query.get('month')), firstMonth: '2026-08', groups: [{ id: uuid(301), name: 'Synthetic group' }],
+    return { ...range(query.get('month')), firstMonth: firstMonth(), groups: [{ id: uuid(301), name: 'Synthetic group' }],
       attendance: empty ? { pct: null, present: 0, total: 0 } : { pct: 67, present: 4, total: 6 }, homework: empty ? { done: 0, given: 0, missing: 0, avgPct: null } : { done: 2, given: 3, missing: 1, avgPct: 80 },
       exams: empty ? { pct: null, count: 0, absent: 0 } : { pct: 72, count: 2, absent: 1 },
       sessions: empty ? [] : days.map((d, i) => ({ id: uuid(8000 + i), groupId: uuid(301), day: d, date: '2026-11-' + String(d).padStart(2, '0'), state: i === 1 || i === 4 ? 'absent' : 'present' })),
@@ -46,7 +51,7 @@ function body(path, query, mode) {
   }
   if (/^\/api\/teacher\/reports\/courses\/[^/]+$/.test(path)) {
     const g = [{ id: uuid(301), name: 'Synthetic group' }, { id: uuid(302), name: 'Online group' }];
-    return { ...range(query.get('month')), firstMonth: '2026-08', groups: g, chapters: empty ? [] : [
+    return { ...range(query.get('month')), firstMonth: firstMonth(), groups: g, chapters: empty ? [] : [
       { id: uuid(401), number: 1, title: 'Electric current', exams: 2, homework: 3, pct: 82, weakest: false, groups: [{ groupId: uuid(301), pct: 88, marks: 6 }, { groupId: uuid(302), pct: 74, marks: 5 }] },
       { id: uuid(402), number: 2, title: 'Magnetism', exams: 1, homework: 2, pct: 48, weakest: true, groups: [{ groupId: uuid(301), pct: 52, marks: 4 }, { groupId: uuid(302), pct: 41, marks: 3 }] },
       { id: uuid(403), number: 3, title: 'Induction', exams: 0, homework: 0, pct: null, weakest: false, groups: [] }] };
