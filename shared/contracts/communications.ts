@@ -1,8 +1,6 @@
 import { z } from 'zod';
 export const notificationEvents = ['account_approved','lesson_published','session_details','session_starting','exam_released','homework_released','support_reply','class_started','support_ticket'] as const;
 export type NotificationEvent = typeof notificationEvents[number];
-/** What a student can be sent: support_ticket goes only to a space's owners and admins, so the student settings do not offer it. */
-export const studentNotificationEvents: readonly NotificationEvent[] = notificationEvents.filter(e => e !== 'support_ticket');
 export const eventLabels: Record<NotificationEvent,string> = {
  account_approved:'Learning access approved',lesson_published:'A new lesson is available',session_details:'Online session details published',
  session_starting:'Your online session starts soon',exam_released:'Your exam results are available',homework_released:'Your homework feedback is available',support_reply:'You have a support reply',class_started:'Your class has started',support_ticket:'A student opened or answered a support ticket',

@@ -9,8 +9,10 @@ import { Switch } from '@/frontend/components/design/controls';
 import { Button } from '@/frontend/components/ui/button';
 import { Popover,PopoverContent,PopoverTrigger } from '@/frontend/components/ui/popover';
 import { communicate } from '@/frontend/lib/communications';
-import { eventLabels,notificationEvents,studentNotificationEvents,type NotificationCount,type NotificationPage,type NotificationPreference } from '@/shared/contracts/communications';
+import { eventLabels,notificationEvents,type NotificationCount,type NotificationPage,type NotificationPreference } from '@/shared/contracts/communications';
 const panel='rounded-2xl border-2 border-black bg-white p-5 shadow-hard-sm';
+// support_ticket goes only to a space's owners and admins, so the student settings do not offer it.
+const studentNotificationEvents=notificationEvents.filter(e=>e!=='support_ticket');
 export function NotificationBell({onNavigate}:{onNavigate?:()=>void}={}){
  const { t, language, number } = useLanguage();
  const [open,setOpen]=useState(false);
