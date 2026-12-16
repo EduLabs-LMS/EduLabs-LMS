@@ -1,31 +1,45 @@
 -- private.can_view_media through the indexes (20261228120000_can_view_media_plan.sql): the same answers as before, and a plan that no longer runs
 -- the lesson helpers over whole tables. The old function is kept here word for word (checked by its md5) as pg_temp.can_view_media_before.
 --  1. structure: the function's text, settings and grants, and the old text;
---  2. the same answers: 36 callers x 24 synthetic files (every way a file can be used: item, cover, video, picture, attachment, in published and
+--  2. the plan, by EXPLAIN: no SubPlan (hashed or per row) in the function, with the planner as it comes, without sequential scans, and without
+--     index scans. The same look at can_view_lesson and can_view_segment;
+--  3. the plan, by counting: copies of the function whose lesson helpers are a counter. One call asks exactly once per place that uses THIS file
+--     (0 for a file nothing uses), again under the three planner settings;
+--  4. the same answers: 36 callers x 24 synthetic files (every way a file can be used: item, cover, video, picture, attachment, in published and
 --     draft lessons and parts, in a published, draft and archived course, a suspended and another space, in two places, in none), up to 5 files
 --     that were there before, an unknown id and NULL; plus how many files each kind of user sees, counted by hand;
---  3. the plan, by EXPLAIN: no SubPlan (hashed or per row) in the function, with the planner as it comes, without sequential scans, and without
---     index scans. The same look at can_view_lesson and can_view_segment;
---  4. the plan, by counting: copies of the function whose lesson helpers are a counter. One call asks exactly once per place that uses THIS file
---     (0 for a file nothing uses), again under the three planner settings;
 --  5. the callers: can_download_media and the Storage read policy, and the triggers on lesson_resources, lesson_segments and lesson_blocks.
 --
 -- HOW TO RUN. Apply the migration first; this file applies nothing. It needs no seed rows, makes its own synthetic people, spaces and courses,
 -- and ends with ROLLBACK, so it leaves nothing behind. Plain SQL in one transaction, no psql commands. On dev, as the postgres role, with any
 -- client. It passed if the last result is can_view_media_plan_tests with "passed": N. The first difference stops it with "FAILED <what>".
--- "STOPPED (too slow...)" is the time budget (85 s), not a difference. Local runner: LMS_SQL_ONLY=can-view-media-plan.
+-- "STOPPED (too slow...)" is the time budget (85 s), not a difference. Both show the seconds of each step. Local runner: LMS_SQL_ONLY=can-view-media-plan.
 --
--- The old function is asked with enable_seqscan off: a planner setting changes the speed of an answer, never the answer, and as planned by default
--- one old call took 324 to 466 ms on dev. The new function is asked with the planner as it comes. The last result shows both costs.
+-- HOW SECTION 4 ASKS. The first version called the real old and the real new function for every caller and file, and did not finish on dev in 85 s:
+-- one can_view_lesson or can_view_segment resolves the caller dozens of times. The old and the new function call the same helpers, which depend
+-- only on the caller and their argument. So now:
+--  * each real helper is asked once per caller and argument, and its answer is kept (pg_temp.known);
+--  * for every caller and file, the old text and the new text run with the helpers read from those answers, and must agree. The copies are made from
+--    the functions themselves by replacing the helper names, and nothing else;
+--  * the real new function is called for all 36 callers on 5 arguments (a file in two places, a draft lesson's cover, a file nothing uses, an unknown
+--    id, NULL) and, through can_download_media, for 4 callers on the 22 ready files; the real old function for 6 callers on the same 5 arguments.
+-- These calls run with enable_seqscan off: a planner setting changes the speed of an answer, never the answer. Two callers also ask the new function
+-- with the planner as it comes. The cost of one call each way is in the result ("oneCallMs"), measured before section 4.
 begin;
 set local statement_timeout='10min';
 set local jit=off; -- enable_seqscan=off gives some plans a huge cost, which would start the JIT compiler
-select set_config('cv.start',clock_timestamp()::text,true),set_config('cv.budget_seconds','85',true);
+select set_config('cv.start',clock_timestamp()::text,true),set_config('cv.lap',clock_timestamp()::text,true),set_config('cv.budget_seconds','85',true);
 create temp table cv_notes(name text primary key,value jsonb);
+create temp table cv_seconds(n int generated always as identity,step text primary key,s numeric not null);
 create temp table cv_results(name text primary key);
--- Stops with a readable message before a client's own limit does.
-create function pg_temp.in_time(step text) returns void language plpgsql as $$declare s numeric:=extract(epoch from clock_timestamp()-current_setting('cv.start')::timestamptz); begin
- if s>current_setting('cv.budget_seconds')::numeric then raise exception 'STOPPED (too slow, not a difference) after % s at %; %',round(s,1),step,(select jsonb_object_agg(name,value) from pg_temp.cv_notes); end if; end$$;
+-- Adds the time since the last call to a step, and stops with a readable message before a client's own limit does.
+create function pg_temp.lap(p_step text) returns void language plpgsql as $$declare t timestamptz:=clock_timestamp(); total numeric; begin
+ insert into pg_temp.cv_seconds as x(step,s) values(p_step,extract(epoch from t-current_setting('cv.lap')::timestamptz)) on conflict(step) do update set s=x.s+excluded.s;
+ perform set_config('cv.lap',t::text,true);
+ insert into pg_temp.cv_notes select 'secondsByStep',jsonb_object_agg(x.step,round(x.s,1)) from pg_temp.cv_seconds x on conflict(name) do update set value=excluded.value;
+ total:=extract(epoch from t-current_setting('cv.start')::timestamptz);
+ if total>current_setting('cv.budget_seconds')::numeric then
+  raise exception 'STOPPED (too slow, not a difference) after % s at %, caller %; %',round(total,1),p_step,coalesce(current_setting('cv.caller',true),'-'),(select jsonb_object_agg(name,value) from pg_temp.cv_notes); end if; end$$;
 create function pg_temp.ok(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'FAILED %',label; end if; insert into pg_temp.cv_results values(label) on conflict do nothing; end$$;
 -- The planner as it comes, without sequential scans, or without index scans.
 create function pg_temp.planner(mode text) returns void language sql as $$
@@ -50,6 +64,8 @@ select pg_temp.ok((select p.prosecdef and p.provolatile='s' and p.proconfig=arra
  'it is still stable security definer with an empty search_path');
 select pg_temp.ok(has_function_privilege('authenticated','private.can_view_media(uuid)','execute') and not has_function_privilege('anon','private.can_view_media(uuid)','execute'),
  'authenticated may execute it, anonymous may not');
+
+select pg_temp.lap('1 structure');
 
 -- Files that were there before the test: at most 5. n keeps the order; places is filled after the fixture.
 create temp table cv_files(n int generated always as identity primary key, label text, id uuid, mine boolean not null, places int);
@@ -178,26 +194,165 @@ update cv_files f set places=(select count(*) from public.lesson_blocks b where 
  +(select count(*) from public.lessons l where l.cover_asset_id=f.id)+(select count(*) from public.lesson_resources r where r.media_asset_id=f.id);
 select pg_temp.ok((select count(*)=24 from cv_files f join public.media_assets m on m.id=f.id where f.mine),'the 24 synthetic files exist');
 select pg_temp.ok((select string_agg(distinct places::text,',' order by places::text)='0,1,2' from cv_files where mine),'they are used in no place, in one and in two');
-select pg_temp.in_time('the fixture');
+select pg_temp.lap('the fixture');
 
--- ===== 2. The same answers, for every caller and file =====
-create temp table cv_answers(caller text, n int, now_ boolean, before_ boolean, primary key(caller,n));
-do $$ declare c text; ids uuid[]:=array(select id from pg_temp.cv_files order by n); ns int[]:=array(select n from pg_temp.cv_files order by n); a boolean[]; b boolean[]; begin
- for c in select label from pg_temp.cv_callers loop
-  perform pg_temp.as_(c);
-  execute 'set local role authenticated';
-  execute 'select array(select private.can_view_media(x.id) from unnest($1) with ordinality x(id,i) order by x.i)' into a using ids;
-  execute 'reset role';
-  perform pg_temp.planner('no seqscan');
-  execute 'select array(select pg_temp.can_view_media_before(x.id) from unnest($1) with ordinality x(id,i) order by x.i)' into b using ids;
-  perform pg_temp.planner('default');
-  insert into pg_temp.cv_answers select c,x.n,x.a,x.b from unnest(ns,a,b) x(n,a,b);
-  perform pg_temp.in_time('section 2, caller '||c);
+-- ===== 2. The plan, by EXPLAIN =====
+create function pg_temp.plan(q text) returns text language plpgsql as $$declare line text; result text:=''; begin
+ for line in execute 'explain (costs off) '||q loop result:=result||line||E'\n'; end loop; return result; end$$;
+-- The body of a function with an id in place of its parameter ($1 or a name).
+create function pg_temp.body(f regprocedure,param text,id uuid) returns text language sql stable as $$select replace(p.prosrc,param,quote_literal(id)||'::uuid') from pg_proc p where p.oid=f$$;
+select pg_temp.as_('nospace');
+do $$ declare mode text; p text; f uuid:=pg_temp.k('C1-l0-item'); begin
+ foreach mode in array array['default','no seqscan','no index'] loop
+  perform pg_temp.planner(mode);
+  p:=pg_temp.plan(pg_temp.body('private.can_view_media(uuid)','$1',f));
+  perform pg_temp.ok(p !~ 'SubPlan' and p ~ 'can_view_lesson' and p ~ 'can_view_segment' and regexp_count(p,'\mInitPlan \d+\s*(\(returns [^)]*\))?\n')>=5,'can_view_media has one-time InitPlans and no SubPlan, planner: '||mode);
+  perform pg_temp.ok(pg_temp.plan(pg_temp.body('private.can_view_lesson(uuid)','$1',pg_temp.k('C1-l0'))) !~ 'SubPlan','can_view_lesson has no SubPlan, planner: '||mode);
+  perform pg_temp.ok(pg_temp.plan(pg_temp.body('private.can_view_segment(uuid)','p_id',pg_temp.k('C1-l0-p0'))) !~ 'SubPlan','can_view_segment has no SubPlan, planner: '||mode);
+ end loop;
+ perform pg_temp.planner('default');
+ insert into pg_temp.cv_notes values('hashedSubplansByDefault',jsonb_build_object('old',regexp_count(pg_temp.plan(pg_temp.body('pg_temp.can_view_media_before(uuid)','$1',f)),'hashed SubPlan'),
+  'new',regexp_count(pg_temp.plan(pg_temp.body('private.can_view_media(uuid)','$1',f)),'hashed SubPlan')));
+end $$;
+
+select pg_temp.lap('2 explain');
+
+-- ===== 3. The plan, by counting the helper calls of one call =====
+-- A helper that counts, and answers what it is told. Same declared cost as the real ones, so the planner decides the same way.
+create function pg_temp.asked(answer boolean,id uuid) returns boolean language plpgsql stable as $$begin perform set_config('cv.asked',(current_setting('cv.asked')::int+1)::text,true); return answer; end$$;
+create function pg_temp.asked(answer boolean,id uuid,roles text[]) returns boolean language plpgsql stable as $$begin perform set_config('cv.asked',(current_setting('cv.asked')::int+1)::text,true); return answer; end$$;
+select pg_temp.ok((select count(*)=5 and count(distinct procost)=1 from pg_proc where oid in ('private.can_view_lesson(uuid)'::regprocedure,'private.can_view_segment(uuid)'::regprocedure,
+ 'private.can_edit_course(uuid)'::regprocedure,'private.can_view_course(uuid)'::regprocedure,'pg_temp.asked(boolean,uuid)'::regprocedure)),'the counter has the cost of the real helpers');
+do $$ declare d text:=' returns boolean language sql stable security definer set search_path='''' as '; f text; begin
+ foreach f in array array['private.can_view_media','pg_temp.can_view_media_before'] loop
+  execute 'create function pg_temp.counted_'||case f when 'private.can_view_media' then 'new' else 'old' end||'(asset_id uuid)'||d
+   ||quote_literal((select regexp_replace(prosrc,'private\.can_view_(lesson|segment)\(','pg_temp.asked(false,','g') from pg_proc where oid=(f||'(uuid)')::regprocedure));
+ end loop;
+ -- can_view_lesson and can_view_segment, where only the last helper says yes.
+ execute 'create function pg_temp.counted_lesson(lesson_id uuid)'||d||quote_literal((select replace(regexp_replace(prosrc,'private\.(can_edit_course|is_course_staff)\(','pg_temp.asked(false,','g'),
+  'private.can_view_course(','pg_temp.asked(true,') from pg_proc where oid='private.can_view_lesson(uuid)'::regprocedure));
+ execute 'create function pg_temp.counted_segment(p_id uuid)'||d||quote_literal((select replace(regexp_replace(prosrc,'private\.(can_edit_course|is_course_staff)\(','pg_temp.asked(false,','g'),
+  'private.can_view_lesson(','pg_temp.asked(true,') from pg_proc where oid='private.can_view_segment(uuid)'::regprocedure));
+ execute 'create function pg_temp.counted_manage(offering_id uuid)'||d||quote_literal((select regexp_replace(prosrc,'private\.(has_org_role|is_org_member)\(','pg_temp.asked(false,','g')
+  from pg_proc where oid='private.can_manage_offering(uuid)'::regprocedure));
+end $$;
+select pg_temp.ok((select bool_and(prosrc !~ 'private\.can_view_(lesson|segment)' and regexp_count(prosrc,'pg_temp\.asked\(')=4) from pg_proc
+ where oid in ('pg_temp.counted_new(uuid)'::regprocedure,'pg_temp.counted_old(uuid)'::regprocedure)),'the counted copies replace the four helper calls and nothing else');
+create function pg_temp.calls(f text,id uuid) returns int language plpgsql as $$declare answer boolean; begin
+ perform set_config('cv.asked','0',true); execute 'select pg_temp.'||f||'($1)' into answer using id; return current_setting('cv.asked')::int; end$$;
+-- 'nospace' has no right to any file, and the counter says no, so every branch is tried to its end: the most work one call can do.
+do $$ declare mode text; wrong text; begin
+ foreach mode in array array['default','no seqscan','no index'] loop
+  perform pg_temp.planner(mode);
+  select string_agg(x.label||' '||x.got||' instead of '||x.places,', ') into wrong from (select f.label,f.places,pg_temp.calls('counted_new',f.id) got from pg_temp.cv_files f where f.mine or f.label in ('unknown id','null')) x
+   where x.got<>x.places;
+  perform pg_temp.ok(wrong is null,'one call asks a lesson helper once per place that uses the file, planner: '||mode||coalesce(': '||wrong,''));
+ end loop;
+ perform pg_temp.planner('default');
+ insert into pg_temp.cv_notes values('helperCallsForAFileNothingUses',jsonb_build_object('old',pg_temp.calls('counted_old',pg_temp.k('loose-other')),'new',pg_temp.calls('counted_new',pg_temp.k('loose-other')))),
+  -- Not a check: 3 is the least possible for each.
+  ('helperCallsOfOneCall',jsonb_build_object('can_view_lesson',pg_temp.calls('counted_lesson',pg_temp.k('C1-l0')),'can_view_segment',pg_temp.calls('counted_segment',pg_temp.k('C1-l0-p0')),
+   'chaptersInDatabase',(select count(*) from public.course_modules)));
+ -- Not a check: how often can_manage_offering asks about a membership for ONE run. 2 is the least possible; about 2 per course means that its
+ -- condition was applied to the whole courses table.
+ insert into pg_temp.cv_notes select 'membershipQuestionsOfOneCanManageOffering',jsonb_build_object('plannerAsItComes',pg_temp.calls('counted_manage',pg_temp.k('C1a')),'coursesInDatabase',(select count(*) from public.courses));
+ perform pg_temp.planner('no seqscan');
+ update pg_temp.cv_notes set value=value||jsonb_build_object('withoutSeqscan',pg_temp.calls('counted_manage',pg_temp.k('C1a'))) where name='membershipQuestionsOfOneCanManageOffering';
+ perform pg_temp.planner('default');
+end $$;
+select pg_temp.lap('3 counting');
+
+-- Not a check: what one real call costs, in ms (the second of two). 'nospace' sees nothing, so every branch runs to its end.
+create function pg_temp.ms(f text,id uuid) returns numeric language plpgsql as $$declare t0 timestamptz; r boolean; begin
+ execute 'select '||f||'($1)' into r using id; t0:=clock_timestamp(); execute 'select '||f||'($1)' into r using id; return round(extract(epoch from clock_timestamp()-t0)*1000,1); end$$;
+do $$ declare loose uuid:=pg_temp.k('loose-other'); video uuid:=pg_temp.k('C1-l0-p0-video'); asis jsonb; noseq jsonb; begin
+ asis:=jsonb_build_object('newVideo',pg_temp.ms('private.can_view_media',video),'newLoose',pg_temp.ms('private.can_view_media',loose),'oldLoose',pg_temp.ms('pg_temp.can_view_media_before',loose),
+  'can_view_segment',pg_temp.ms('private.can_view_segment',pg_temp.k('C1-l0-p0')),'can_view_lesson',pg_temp.ms('private.can_view_lesson',pg_temp.k('C1-l0')),
+  'can_view_course',pg_temp.ms('private.can_view_course',pg_temp.k('C1')),'can_manage_offering',pg_temp.ms('private.can_manage_offering',pg_temp.k('C1a')),'is_org_member',pg_temp.ms('private.is_org_member',pg_temp.k('R')));
+ perform pg_temp.planner('no seqscan');
+ noseq:=jsonb_build_object('newVideo',pg_temp.ms('private.can_view_media',video),'newLoose',pg_temp.ms('private.can_view_media',loose),'oldLoose',pg_temp.ms('pg_temp.can_view_media_before',loose),
+  'can_view_segment',pg_temp.ms('private.can_view_segment',pg_temp.k('C1-l0-p0')),'can_view_lesson',pg_temp.ms('private.can_view_lesson',pg_temp.k('C1-l0')),
+  'can_view_course',pg_temp.ms('private.can_view_course',pg_temp.k('C1')),'can_manage_offering',pg_temp.ms('private.can_manage_offering',pg_temp.k('C1a')),'is_org_member',pg_temp.ms('private.is_org_member',pg_temp.k('R')));
+ perform pg_temp.planner('default');
+ insert into pg_temp.cv_notes values('oneCallMs',jsonb_build_object('plannerAsItComes',asis,'withoutSeqscan',noseq));
+end $$;
+select pg_temp.lap('3 cost of one call');
+
+-- ===== 4. The same answers, for every caller and file =====
+-- What a real helper says to a caller, asked once.
+create temp table cv_known(caller text, kind text, id uuid, answer boolean not null, primary key(caller,kind,id));
+create function pg_temp.known(p_kind text,p_id uuid) returns boolean language plpgsql volatile as $$declare said boolean; begin
+ select k.answer into said from pg_temp.cv_known k where k.caller=current_setting('cv.caller') and k.kind=p_kind and k.id=p_id;
+ if not found then
+  said:=case p_kind when 'lesson' then private.can_view_lesson(p_id) when 'segment' then private.can_view_segment(p_id) when 'space' then private.has_org_role(p_id,array['owner','admin']) end;
+  insert into pg_temp.cv_known values(current_setting('cv.caller'),p_kind,p_id,said) on conflict do nothing;
+ end if;
+ return said; end$$;
+create function pg_temp.known_role(org uuid,roles text[]) returns boolean language plpgsql volatile as $$begin
+ if roles is distinct from array['owner','admin'] then raise exception 'FAILED unexpected roles %',roles; end if; return pg_temp.known('space',org); end$$;
+create function pg_temp.known_me() returns uuid language sql stable as $$select nullif(current_setting('cv.me'),'')::uuid$$;
+create function pg_temp.known_active() returns boolean language sql stable as $$select current_setting('cv.active')::boolean$$;
+do $$ declare f text; begin
+ foreach f in array array['private.can_view_media','pg_temp.can_view_media_before'] loop
+  execute 'create function pg_temp.known_'||case f when 'private.can_view_media' then 'new' else 'old' end||'(asset_id uuid) returns boolean language sql volatile security definer set search_path='''' as '
+   ||quote_literal((select replace(replace(replace(regexp_replace(prosrc,'private\.can_view_(lesson|segment)\(','pg_temp.known(''\1'',','g'),'private.has_org_role(','pg_temp.known_role('),
+    'private.current_app_user_id()','pg_temp.known_me()'),'private.is_active_user()','pg_temp.known_active()') from pg_proc where oid=(f||'(uuid)')::regprocedure));
  end loop;
 end $$;
+select pg_temp.ok((select count(*)=2 and bool_and(prosrc !~ 'private\.' and regexp_count(prosrc,'pg_temp\.known\(''(lesson|segment)'',')=4 and regexp_count(prosrc,'pg_temp\.known_role\(')=1
+ and regexp_count(prosrc,'pg_temp\.known_me\(\)')=1 and regexp_count(prosrc,'pg_temp\.known_active\(\)')=1) from pg_proc
+ where oid in ('pg_temp.known_new(uuid)'::regprocedure,'pg_temp.known_old(uuid)'::regprocedure)),'both copies read every helper from the kept answers');
+-- The lessons, parts and spaces the files lead to.
+create temp table cv_ids as
+ select 'lesson' kind,b.lesson_id id from public.lesson_blocks b where b.media_asset_id in (select id from cv_files) union select 'lesson',l.id from public.lessons l where l.cover_asset_id in (select id from cv_files)
+ union select 'segment',s.id from public.lesson_segments s where s.video_asset_id in (select id from cv_files) or s.thumbnail_asset_id in (select id from cv_files)
+ union select 'segment',r.segment_id from public.lesson_resources r where r.media_asset_id in (select id from cv_files)
+ union select 'space',m.organization_id from public.media_assets m where m.id in (select id from cv_files);
+insert into cv_notes select 'helperQuestionsPerCaller',to_jsonb(count(*)) from cv_ids;
+create temp table cv_answers(caller text, n int, now_ boolean, before_ boolean, primary key(caller,n));
+create temp table cv_real(caller text, n int, how text, answer boolean, primary key(caller,n,how));
+do $$ declare c text; ids uuid[]:=array(select f.id from pg_temp.cv_files f order by f.n); ns int[]:=array(select f.n from pg_temp.cv_files f order by f.n); a boolean[]; b boolean[];
+ few int[]:=array(select f.n from pg_temp.cv_files f where f.label in ('two-places','C1-l1-cover','loose-teacher','unknown id','null') order by f.n); few_ids uuid[]; begin
+ few_ids:=array(select f.id from pg_temp.cv_files f where f.n=any(few) order by f.n);
+ perform pg_temp.planner('no seqscan');
+ for c in select label from pg_temp.cv_callers loop
+  perform pg_temp.as_(c);
+  perform set_config('cv.caller',c,true),set_config('cv.me',coalesce(private.current_app_user_id()::text,''),true),set_config('cv.active',private.is_active_user()::text,true);
+  perform pg_temp.known(k.kind,k.id) from pg_temp.cv_ids k;
+  perform pg_temp.lap('4 real helpers, once each');
+  execute 'select array(select pg_temp.known_new(x.id) from unnest($1) with ordinality x(id,i) order by x.i)' into a using ids;
+  execute 'select array(select pg_temp.known_old(x.id) from unnest($1) with ordinality x(id,i) order by x.i)' into b using ids;
+  insert into pg_temp.cv_answers select c,x.n,x.a,x.b from unnest(ns,a,b) x(n,a,b);
+  perform pg_temp.lap('4 old and new text compared');
+  execute 'set local role authenticated';
+  execute 'select array(select private.can_view_media(x.id) from unnest($1) with ordinality x(id,i) order by x.i)' into a using few_ids;
+  execute 'reset role';
+  insert into pg_temp.cv_real select c,x.n,'new',x.a from unnest(few,a) x(n,a);
+  perform pg_temp.lap('4 real new function');
+  if c in ('owner','cs_editor','st_two','xteacher','ta_nomember','nospace') then
+   execute 'select array(select pg_temp.can_view_media_before(x.id) from unnest($1) with ordinality x(id,i) order by x.i)' into b using few_ids;
+   insert into pg_temp.cv_real select c,x.n,'old',x.a from unnest(few,b) x(n,a);
+   perform pg_temp.lap('4 real old function');
+  end if;
+  if c in ('st_two','nospace') then
+   perform pg_temp.planner('default');
+   execute 'set local role authenticated';
+   execute 'select array(select private.can_view_media(x.id) from unnest($1) with ordinality x(id,i) order by x.i)' into a using few_ids;
+   execute 'reset role';
+   insert into pg_temp.cv_real select c,x.n,'new, planner as it comes',x.a from unnest(few,a) x(n,a);
+   perform pg_temp.planner('no seqscan');
+   perform pg_temp.lap('4 real new function, planner as it comes');
+  end if;
+ end loop;
+ perform pg_temp.planner('default');
+end $$;
 select pg_temp.ok((select count(*)=36*(select count(*) from cv_files) and count(distinct caller)=36 from cv_answers),'every caller was asked about every file');
+select pg_temp.ok((select count(*)=36*(select count(*) from cv_ids) from cv_known),'every helper was asked exactly once per caller and argument, and about nothing else');
 select pg_temp.ok(not exists(select 1 from cv_answers where now_ is null or before_ is null or now_<>before_),'every caller gets the old answer for every file: '
  ||coalesce((select string_agg(a.caller||'/'||f.label,', ') from cv_answers a join cv_files f using(n) where a.now_ is distinct from a.before_),'no difference'));
+select pg_temp.ok((select count(*) from cv_real where how='new')=36*5 and (select count(*) from cv_real where how='old')=6*5 and (select count(*) from cv_real where how like 'new,%')=2*5,'220 real calls were compared');
+select pg_temp.ok(not exists(select 1 from cv_real r join cv_answers a using(caller,n) where r.answer is distinct from a.before_),'the real functions give the same answers: '
+ ||coalesce((select string_agg(r.caller||'/'||f.label||' ('||r.how||')',', ') from cv_real r join cv_answers a using(caller,n) join cv_files f using(n) where r.answer is distinct from a.before_),'no difference'));
 select pg_temp.ok(not exists(select 1 from cv_answers a join cv_files f using(n) where f.label in ('unknown id','null') and a.now_),'nobody sees an unknown id or NULL');
 -- Not no-against-no: the number of the 24 files each kind of user sees, counted by hand from the fixture.
 create function pg_temp.sees(who text,want int) returns void language plpgsql as $$declare got int; begin
@@ -230,82 +385,21 @@ select pg_temp.sees('none',0);
 update public.enrollments set expires_at=now()-interval '1 second' where offering_id=pg_temp.k('C1a') and user_id=pg_temp.u('st_active');
 select pg_temp.as_('st_active');
 select pg_temp.ok(not private.can_view_media(pg_temp.k('C1-l0-cover')),'a student whose enrollment has just ended no longer sees the cover');
-select pg_temp.in_time('section 2');
-
--- ===== 3. The plan, by EXPLAIN =====
-create function pg_temp.plan(q text) returns text language plpgsql as $$declare line text; result text:=''; begin
- for line in execute 'explain (costs off) '||q loop result:=result||line||E'\n'; end loop; return result; end$$;
--- The body of a function with an id in place of its parameter ($1 or a name).
-create function pg_temp.body(f regprocedure,param text,id uuid) returns text language sql stable as $$select replace(p.prosrc,param,quote_literal(id)||'::uuid') from pg_proc p where p.oid=f$$;
-select pg_temp.as_('nospace');
-do $$ declare mode text; p text; f uuid:=pg_temp.k('C1-l0-item'); begin
- foreach mode in array array['default','no seqscan','no index'] loop
-  perform pg_temp.planner(mode);
-  p:=pg_temp.plan(pg_temp.body('private.can_view_media(uuid)','$1',f));
-  perform pg_temp.ok(p !~ 'SubPlan' and p ~ 'can_view_lesson' and p ~ 'can_view_segment' and regexp_count(p,'\mInitPlan \d+\s*(\(returns [^)]*\))?\n')>=5,'can_view_media has one-time InitPlans and no SubPlan, planner: '||mode);
-  perform pg_temp.ok(pg_temp.plan(pg_temp.body('private.can_view_lesson(uuid)','$1',pg_temp.k('C1-l0'))) !~ 'SubPlan','can_view_lesson has no SubPlan, planner: '||mode);
-  perform pg_temp.ok(pg_temp.plan(pg_temp.body('private.can_view_segment(uuid)','p_id',pg_temp.k('C1-l0-p0'))) !~ 'SubPlan','can_view_segment has no SubPlan, planner: '||mode);
- end loop;
- perform pg_temp.planner('default');
- insert into pg_temp.cv_notes values('hashedSubplansByDefault',jsonb_build_object('old',regexp_count(pg_temp.plan(pg_temp.body('pg_temp.can_view_media_before(uuid)','$1',f)),'hashed SubPlan'),
-  'new',regexp_count(pg_temp.plan(pg_temp.body('private.can_view_media(uuid)','$1',f)),'hashed SubPlan')));
-end $$;
-
--- ===== 4. The plan, by counting the helper calls of one call =====
--- A helper that counts, and answers what it is told. Same declared cost as the real ones, so the planner decides the same way.
-create function pg_temp.asked(answer boolean,id uuid) returns boolean language plpgsql stable as $$begin perform set_config('cv.asked',(current_setting('cv.asked')::int+1)::text,true); return answer; end$$;
-select pg_temp.ok((select count(*)=5 and count(distinct procost)=1 from pg_proc where oid in ('private.can_view_lesson(uuid)'::regprocedure,'private.can_view_segment(uuid)'::regprocedure,
- 'private.can_edit_course(uuid)'::regprocedure,'private.can_view_course(uuid)'::regprocedure,'pg_temp.asked(boolean,uuid)'::regprocedure)),'the counter has the cost of the real helpers');
-do $$ declare d text:=' returns boolean language sql stable security definer set search_path='''' as '; f text; begin
- foreach f in array array['private.can_view_media','pg_temp.can_view_media_before'] loop
-  execute 'create function pg_temp.counted_'||case f when 'private.can_view_media' then 'new' else 'old' end||'(asset_id uuid)'||d
-   ||quote_literal((select regexp_replace(prosrc,'private\.can_view_(lesson|segment)\(','pg_temp.asked(false,','g') from pg_proc where oid=(f||'(uuid)')::regprocedure));
- end loop;
- -- can_view_lesson and can_view_segment, where only the last helper says yes.
- execute 'create function pg_temp.counted_lesson(lesson_id uuid)'||d||quote_literal((select replace(regexp_replace(prosrc,'private\.(can_edit_course|is_course_staff)\(','pg_temp.asked(false,','g'),
-  'private.can_view_course(','pg_temp.asked(true,') from pg_proc where oid='private.can_view_lesson(uuid)'::regprocedure));
- execute 'create function pg_temp.counted_segment(p_id uuid)'||d||quote_literal((select replace(regexp_replace(prosrc,'private\.(can_edit_course|is_course_staff)\(','pg_temp.asked(false,','g'),
-  'private.can_view_lesson(','pg_temp.asked(true,') from pg_proc where oid='private.can_view_segment(uuid)'::regprocedure));
-end $$;
-select pg_temp.ok((select bool_and(prosrc !~ 'private\.can_view_(lesson|segment)' and regexp_count(prosrc,'pg_temp\.asked\(')=4) from pg_proc
- where oid in ('pg_temp.counted_new(uuid)'::regprocedure,'pg_temp.counted_old(uuid)'::regprocedure)),'the counted copies replace the four helper calls and nothing else');
-create function pg_temp.calls(f text,id uuid) returns int language plpgsql as $$declare answer boolean; begin
- perform set_config('cv.asked','0',true); execute 'select pg_temp.'||f||'($1)' into answer using id; return current_setting('cv.asked')::int; end$$;
--- 'nospace' has no right to any file, and the counter says no, so every branch is tried to its end: the most work one call can do.
-do $$ declare mode text; wrong text; begin
- foreach mode in array array['default','no seqscan','no index'] loop
-  perform pg_temp.planner(mode);
-  select string_agg(x.label||' '||x.got||' instead of '||x.places,', ') into wrong from (select f.label,f.places,pg_temp.calls('counted_new',f.id) got from pg_temp.cv_files f where f.mine or f.label in ('unknown id','null')) x
-   where x.got<>x.places;
-  perform pg_temp.ok(wrong is null,'one call asks a lesson helper once per place that uses the file, planner: '||mode||coalesce(': '||wrong,''));
- end loop;
- perform pg_temp.planner('default');
- insert into pg_temp.cv_notes values('helperCallsForAFileNothingUses',jsonb_build_object('old',pg_temp.calls('counted_old',pg_temp.k('loose-other')),'new',pg_temp.calls('counted_new',pg_temp.k('loose-other')))),
-  -- Not a check: 3 is the least possible for each.
-  ('helperCallsOfOneCall',jsonb_build_object('can_view_lesson',pg_temp.calls('counted_lesson',pg_temp.k('C1-l0')),'can_view_segment',pg_temp.calls('counted_segment',pg_temp.k('C1-l0-p0')),
-   'chaptersInDatabase',(select count(*) from public.course_modules)));
-end $$;
-select pg_temp.in_time('section 4');
-
--- Not a check: what one real call costs, for a file nothing uses (old and new) and an item (new), with the planner as it comes.
-do $$ declare t0 timestamptz; r boolean; o numeric; n numeric; i numeric; begin
- execute 'select private.can_view_media($1)' into r using pg_temp.k('loose-other');
- t0:=clock_timestamp(); execute 'select private.can_view_media($1)' into r using pg_temp.k('loose-other'); n:=extract(epoch from clock_timestamp()-t0)*1000;
- t0:=clock_timestamp(); execute 'select private.can_view_media($1)' into r using pg_temp.k('C1-l0-item'); i:=extract(epoch from clock_timestamp()-t0)*1000;
- t0:=clock_timestamp(); execute 'select pg_temp.can_view_media_before($1)' into r using pg_temp.k('loose-other'); o:=extract(epoch from clock_timestamp()-t0)*1000;
- insert into pg_temp.cv_notes values('oneCallMs',jsonb_build_object('old',round(o,1),'new',round(n,1),'newForAnItem',round(i,1)));
-end $$;
+select pg_temp.lap('4 the rest');
 
 -- ===== 5. The callers =====
--- can_download_media (Storage reads): a ready file the caller may view, by the old answers of section 2.
+-- can_download_media (Storage reads): a ready file the caller may view, by the old answers of section 4.
 do $$ declare c text; wrong text; begin
+ perform pg_temp.planner('no seqscan');
  foreach c in array array['teacher','cs_editor','st_two','xowner'] loop
   perform pg_temp.as_(c);
   select string_agg(f.label,', ') into wrong from pg_temp.cv_files f join public.media_assets m on m.id=f.id join pg_temp.cv_answers a on a.n=f.n and a.caller=c
    where f.mine and private.can_download_media(m.bucket,m.object_path) is distinct from (m.status='ready' and a.before_);
   perform pg_temp.ok(wrong is null,'can_download_media gives '||c||' the ready files of the old rule'||coalesce(': '||wrong,''));
  end loop;
+ perform pg_temp.planner('default');
 end $$;
+select pg_temp.lap('5 can_download_media');
 select pg_temp.ok((select count(*)=1 and bool_and(qual ~ 'lms-course-media' and qual ~ 'private\.can_download_media\(bucket_id, name\)') from pg_policies
  where schemaname='storage' and tablename='objects' and policyname='lms_objects_select' and cmd='SELECT'),'the Storage read policy still asks can_download_media');
 -- The triggers. cs_editor edits C1 and C2, so may put a C2 file in C1; cs_instructor works on C1 only. Every accepted write is undone at once.
@@ -321,12 +415,13 @@ insert into cv_writes values
 do $$ declare w record; who text; got text; old_rule boolean; begin
  for w in select * from pg_temp.cv_writes loop
   foreach who in array array['cs_editor','cs_instructor'] loop
-   got:=pg_temp.tries(who,w.q);
-   perform pg_temp.planner('no seqscan'); execute 'select pg_temp.can_view_media_before($1)' into old_rule using pg_temp.k(w.file); perform pg_temp.planner('default');
+   perform pg_temp.planner('no seqscan'); got:=pg_temp.tries(who,w.q); execute 'select pg_temp.can_view_media_before($1)' into old_rule using pg_temp.k(w.file); perform pg_temp.planner('default');
    perform pg_temp.ok(old_rule=(who='cs_editor') and got=case when old_rule then 'accepted' else '23514 Invalid lesson media' end,'a C2 file as '||w.name||' in C1, by '||who||': as the old rule says, got '||got);
   end loop;
  end loop;
 end $$;
+
+select pg_temp.lap('5 triggers');
 
 select jsonb_build_object('passed',(select count(*) from cv_results),'seconds',round(extract(epoch from clock_timestamp()-current_setting('cv.start')::timestamptz),1))
  ||(select jsonb_object_agg(name,value) from cv_notes) as can_view_media_plan_tests;
