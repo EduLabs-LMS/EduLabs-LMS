@@ -66,3 +66,4 @@ supabase/migrations/20261225120000_demo_polish.sql -text
 supabase/migrations/20261226120000_cleanup.sql -text
 supabase/migrations/20261227120000_my_scope_policies.sql -text
 supabase/migrations/20261228120000_can_view_media_plan.sql -text
+supabase/migrations/20261229120000_visible_helpers_plan.sql -text

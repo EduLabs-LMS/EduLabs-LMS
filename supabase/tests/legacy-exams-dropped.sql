@@ -173,7 +173,8 @@ insert into lea_exam_md5 values
  ('private.exam_student_window(uuid,uuid)','4db8e4d660d9052dcb7cab4aa80b6994'),
  ('private.exam_taker(uuid)','6fc1d176dbeeaf04c05b937d302fd9bd'),
  ('private.exam_upload(uuid,text,uuid,jsonb)','7d9fbfc2eb24c91ac1828666a248191f'),
- ('private.exam_upload_visible(uuid)','e73a7f4276448d95bd3d122c32b5c931'),
+ -- exam_upload_visible was replaced again, for its plan only, by 20261229120000_visible_helpers_plan.sql (it was e73a7f4276448d95bd3d122c32b5c931).
+ ('private.exam_upload_visible(uuid)','c217c1b26dad3d183a76a704172aa827'),
  ('private.exam_user_windows(uuid)','cadb09dc47a6928ee25680d9312f235d'),
  ('private.exam_window_freeze()','e084389249d872ef0628d3b9f580c201'),
  ('private.exam_windows(uuid)','c19f2ab950ebaa314c0dc94459852c65'),
