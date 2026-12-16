@@ -1,6 +1,9 @@
 // Actual Next production routes + actual React visitor UI. Outbound catalog/gateway adapters are FICTIONAL.
 // No connected provider data, identity, Storage object or configuration is modified.
 const fs=require('fs'),path=require('path'),cp=require('child_process'),net=require('net'),assert=require('node:assert/strict');
+// Teacher websites are OFF in V1: middleware.ts answers 404 on /t/* before anything else. While that line is there this harness has nothing
+// to test, so it skips; once the line goes it runs again by itself (against a current `npm run build`).
+if(/path\.startsWith\('\/t\/'\)\)\s*return new NextResponse\('Not found', \{ status: 404/.test(fs.readFileSync('middleware.ts','utf8'))){console.log('SKIP public-website-browser: website feature off in V1 (middleware 404 on /t/*)');process.exit(0);}
 const runtime=process.env.LMS_BROWSER_RUNTIME;if(!runtime)throw Error('LMS_BROWSER_RUNTIME required');
 const {chromium}=require(path.join(runtime,'playwright')),out=path.resolve('.local/m6c-browser');fs.mkdirSync(out,{recursive:true});
 const uuid=n=>'30000000-0000-0000-0000-'+String(n).padStart(12,'0'),stage=uuid(101),diploma=uuid(102),program=uuid(201),other=uuid(202);
