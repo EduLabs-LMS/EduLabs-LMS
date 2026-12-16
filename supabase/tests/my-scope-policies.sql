@@ -11,13 +11,29 @@
 --  5. the plan: each policy evaluates its sets once (hashed SubPlan), with no per-row helper.
 --
 -- HOW TO RUN. Apply the migration first; this file applies nothing. It needs no seed rows, makes its own synthetic people, spaces and courses,
--- and ends with ROLLBACK, so it leaves nothing behind. On dev, as the postgres role:
---   psql "<dev connection string>" -v ON_ERROR_STOP=1 -f supabase/tests/my-scope-policies.sql
--- It passed if the last result is my_scope_policies_tests = {"passed": N}. The first difference stops it with "FAILED <what>".
--- Local runner: LMS_SQL_ONLY=my-scope-policies. Rows that were there before are part of the comparison too: every row for the new policy, the
--- first 50 of each table for the old expression, which is slow per row (no caller here has a link to any of them).
+-- and ends with ROLLBACK, so it leaves nothing behind. Plain SQL in one transaction, no psql commands. On dev, as the postgres role, with any
+-- client. It passed if the last result is my_scope_policies_tests with "passed": N. The first difference stops it with "FAILED <what>".
+-- "STOPPED (too slow...)" is the time budget below, not a difference. Local runner: LMS_SQL_ONLY=my-scope-policies.
+--
+-- WHY THE OLD RULE IS EVALUATED THE WAY IT IS (section 2). The first version ran each old expression row by row and took over 10 minutes on dev.
+--  * can_support_offering, can_view_course and has_org_role depend only on the caller and their argument, so each is called once per caller and
+--    run, course or space, and its answer is used for every row that names it. Same helpers, same arguments, same rows. The expressions are
+--    also run word for word, row by row, for four callers, and must give the same rows.
+--  * can_view_media is still called for every file, but planned with enable_seqscan off. Its branches `exists(... where x.media_asset_id=a.id and
+--    can_view_lesson(...))` may otherwise become hashed subplans: then EVERY call runs can_view_lesson / can_view_segment for every item, cover and
+--    attachment of the database, not only for the file's own. A planner setting changes the speed of an answer, never the answer. The last
+--    result shows which plan this database picks by default ("canViewMedia").
+--  * Rows that were there before the test: every row of the five tables is in the new side. The old helpers are asked about at most 10 existing runs
+--    with progress, 10 courses, 10 spaces and 5 files, so the time does not grow with the database ("existingAsked" shows asked / all). An
+--    existing row beyond those counts as not accepted by the old rule, so the test fails if the new policy shows it to anyone.
 begin;
 set local statement_timeout='10min';
+set local jit=off; -- enable_seqscan=off gives some plans a huge cost, which would start the JIT compiler
+select set_config('sp.start',clock_timestamp()::text,true),set_config('sp.budget_seconds','85',true);
+-- Stops with a readable message before a client's own limit does.
+create function pg_temp.in_time(step text) returns void language plpgsql as $$declare s numeric:=extract(epoch from clock_timestamp()-current_setting('sp.start')::timestamptz); begin
+ if s>current_setting('sp.budget_seconds')::numeric then raise exception 'STOPPED (too slow, not a difference) after % s at %; %',round(s,1),step,(select jsonb_object_agg(name,value) from pg_temp.sp_notes); end if; end$$;
+create temp table sp_notes(name text primary key,value jsonb);
 create temp table sp_results(name text primary key);
 grant select,insert on sp_results to authenticated,anon;
 create function pg_temp.ok(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'FAILED %',label; end if; insert into pg_temp.sp_results values(label) on conflict do nothing; end$$;
@@ -40,8 +56,8 @@ select pg_temp.ok((select bool_and(qual !~ 'can_support_offering|can_view_course
 select pg_temp.ok((select count(*)=4 from pg_policies where schemaname='public' and policyname='trusted_identity' and permissive='RESTRICTIVE' and tablename in
  ('lesson_progress','course_staff','organization_memberships','media_assets')),'the restrictive trusted_identity policies stay');
 
--- The old expressions (pg_policies before the migration), run below as the table owner under the caller's token. The restrictive
--- trusted_identity policy (a resolved caller) applies to the four original tables, not to lesson_segment_progress.
+-- The old expressions (pg_policies before the migration). The restrictive trusted_identity policy (a resolved caller) applies to the four
+-- original tables, not to lesson_segment_progress.
 create temp table sp_old(tbl text primary key, expr text not null);
 insert into sp_old values
  ('lesson_progress','(select private.current_app_user_id()) is not null and ((user_id=(select private.current_app_user_id()) and private.is_active_user()) or private.can_support_offering(offering_id))'),
@@ -49,11 +65,17 @@ insert into sp_old values
  ('course_staff','(select private.current_app_user_id()) is not null and private.can_view_course(course_id)'),
  ('organization_memberships','(select private.current_app_user_id()) is not null and (user_id=(select private.current_app_user_id()) or private.has_org_role(organization_id,array[''owner'',''admin'']))'),
  ('media_assets','(select private.current_app_user_id()) is not null and private.can_view_media(id)');
--- Rows that were already there, beyond the first 50 of each table: left out of the old expression only.
-create temp table sp_skip(tbl text, id uuid, primary key(tbl,id));
-do $$ declare t text; begin
- for t in select tbl from pg_temp.sp_old loop execute format('insert into pg_temp.sp_skip select %L,id from public.%I order by id offset 50',t,t); end loop;
-end $$;
+-- What the old helpers are asked about: here the existing runs, courses, spaces and files; the fixture's own are added after the fixture.
+create temp table sp_ask(kind text, id uuid, primary key(kind,id));
+insert into sp_ask select 'run',x.offering_id from (select offering_id from public.lesson_progress union select offering_id from public.lesson_segment_progress) x order by x.offering_id limit 10;
+insert into sp_ask select 'course',c.id from public.courses c order by exists(select 1 from public.course_staff s where s.course_id=c.id) desc,c.id limit 10;
+insert into sp_ask select 'space',o.id from public.organizations o order by o.id limit 10;
+insert into sp_ask select 'file',m.id from public.media_assets m order by m.id limit 5;
+insert into sp_notes select 'existingAsked',jsonb_build_object(
+ 'runs',(select count(*) from sp_ask where kind='run')||'/'||(select count(*) from (select offering_id from public.lesson_progress union select offering_id from public.lesson_segment_progress) x),
+ 'courses',(select count(*) from sp_ask where kind='course')||'/'||(select count(*) from public.courses),
+ 'spaces',(select count(*) from sp_ask where kind='space')||'/'||(select count(*) from public.organizations),
+ 'files',(select count(*) from sp_ask where kind='file')||'/'||(select count(*) from public.media_assets));
 
 -- ===== Fixture (2a's role matrix, without its seed rows, plus a second active space) =====
 create function pg_temp.u(label text) returns uuid language sql immutable as $$select md5('scope-policies:person:'||label)::uuid$$;
@@ -170,23 +192,79 @@ delete from public.organization_memberships where user_id=pg_temp.u('ta_nomember
 update public.courses set status='archived' where id=pg_temp.k('C3');
 update public.organizations set status='suspended' where id=pg_temp.k('R2');
 
+-- The fixture's runs, courses, spaces and files: all of them.
+create temp table sp_mine(id uuid primary key);
+insert into sp_mine select pg_temp.k(x) from unnest(array['R','R2','X','C1','C2','C3','S1','X1','C1a','C1b','C2a','C3a','S1a','X1a']) x;
+insert into sp_ask select 'course',c.id from public.courses c where c.organization_id in (pg_temp.k('R'),pg_temp.k('R2'),pg_temp.k('X'));
+insert into sp_ask select 'run',o.id from public.course_offerings o where o.course_id in (select pg_temp.k(x) from unnest(array['C1','C2','C3','S1','X1']) x);
+insert into sp_ask select 'space',pg_temp.k(x) from unnest(array['R','R2','X']) x;
+insert into sp_ask select 'file',m.id from public.media_assets m where m.organization_id in (pg_temp.k('R'),pg_temp.k('R2'),pg_temp.k('X'));
+select pg_temp.in_time('the fixture');
+
+-- ===== Not a check: how this database plans can_view_media by default, and what one call costs with that plan and with the indexes =====
+do $$ declare body text; line text; hashed int:=0; t0 timestamptz; by_index numeric; by_default numeric; f uuid:=pg_temp.k('loose-other'); begin
+ perform pg_temp.as_('teacher'); -- may not see the file, so every branch is tried
+ select replace(prosrc,'$1',quote_literal(f)||'::uuid') into body from pg_proc where oid='private.can_view_media(uuid)'::regprocedure;
+ for line in execute 'explain (costs off) '||body loop hashed:=hashed+regexp_count(line,'hashed SubPlan'); end loop;
+ perform set_config('enable_seqscan','off',true);
+ perform private.can_view_media(f); t0:=clock_timestamp(); perform private.can_view_media(f); by_index:=extract(epoch from clock_timestamp()-t0)*1000;
+ perform set_config('enable_seqscan','on',true);
+ t0:=clock_timestamp(); perform private.can_view_media(f); by_default:=extract(epoch from clock_timestamp()-t0)*1000;
+ insert into pg_temp.sp_notes values('canViewMedia',jsonb_build_object('hashedSubplansByDefault',hashed,'oneCallMsByDefault',round(by_default,1),'oneCallMsByIndex',round(by_index,1)));
+end $$;
+
 -- ===== 2. Every caller: the new policies return exactly the rows the old expressions accept =====
 create temp table sp_seen(caller text, tbl text, new_ids uuid[], old_ids uuid[], primary key(caller,tbl));
-do $$ declare c text; t record; n uuid[]; o uuid[]; begin
+create temp table sp_sets(caller text primary key, new_set text[], old_set text[]);
+do $$ declare c text; t text; n uuid[]; me uuid; act boolean;
+ runs uuid[]:=array(select id from pg_temp.sp_ask where kind='run'); courses uuid[]:=array(select id from pg_temp.sp_ask where kind='course');
+ spaces uuid[]:=array(select id from pg_temp.sp_ask where kind='space'); files uuid[]:=array(select id from pg_temp.sp_ask where kind='file');
+ ok_runs uuid[]; ok_courses uuid[]; ok_spaces uuid[]; ok_files uuid[]; old_set_ text[]; begin
  for c in select label from pg_temp.sp_callers loop
   perform pg_temp.as_(c);
-  for t in select * from pg_temp.sp_old loop
-   execute 'set local role authenticated';
-   execute format('select coalesce(array_agg(id order by id),''{}'') from public.%I',t.tbl) into n;
-   execute 'reset role';
-   execute format('with t as materialized (select * from public.%I x where not exists(select 1 from pg_temp.sp_skip s where s.tbl=%L and s.id=x.id))
-    select coalesce(array_agg(id order by id),''{}'') from t where %s',t.tbl,t.tbl,t.expr) into o;
-   insert into pg_temp.sp_seen values(c,t.tbl,n,o);
+  -- New: what the caller really reads, whole tables, the planner as it comes.
+  execute 'set local role authenticated';
+  foreach t in array array['lesson_progress','lesson_segment_progress','course_staff','organization_memberships','media_assets'] loop
+   execute format('select array(select id from public.%I order by id)',t) into n;
+   execute 'reset role'; insert into pg_temp.sp_seen values(c,t,n,null); execute 'set local role authenticated';
   end loop;
+  execute 'reset role';
+  -- Old: the old helpers, each asked once per argument, as the table owner under the caller's token.
+  perform set_config('enable_seqscan','off',true);
+  me:=private.current_app_user_id(); act:=private.is_active_user();
+  ok_runs:=array(select x from unnest(runs) x where private.can_support_offering(x));
+  ok_courses:=array(select x from unnest(courses) x where private.can_view_course(x));
+  ok_spaces:=array(select x from unnest(spaces) x where private.has_org_role(x,array['owner','admin']));
+  ok_files:=case when me is null then '{}'::uuid[] else array(select x from unnest(files) x where private.can_view_media(x)) end;
+  old_set_:=array(select x||':'||(private.can_edit_course(x) or private.is_course_staff(x)) from unnest(ok_courses) x order by x);
+  perform set_config('enable_seqscan','on',true);
+  update pg_temp.sp_seen s set old_ids=case s.tbl
+   when 'lesson_progress' then array(select x.id from public.lesson_progress x where me is not null and ((x.user_id=me and act) or x.offering_id=any(ok_runs)) order by x.id)
+   when 'lesson_segment_progress' then array(select x.id from public.lesson_segment_progress x where (x.user_id=me and act) or x.offering_id=any(ok_runs) order by x.id)
+   when 'course_staff' then array(select x.id from public.course_staff x where me is not null and x.course_id=any(ok_courses) order by x.id)
+   when 'organization_memberships' then array(select x.id from public.organization_memberships x where me is not null and (x.user_id=me or x.organization_id=any(ok_spaces)) order by x.id)
+   when 'media_assets' then array(select x.id from public.media_assets x where me is not null and x.id=any(ok_files) order by x.id) end
+   where s.caller=c;
+  insert into pg_temp.sp_sets values(c,array(select a.course_id||':'||a.staff from private.caller_course_access() a order by a.course_id),old_set_);
+  perform pg_temp.in_time('section 2, caller '||c);
  end loop;
 end $$;
+-- The old expressions word for word, row by row, over the fixture's rows, for four callers: the same rows as above. (media_assets is not here:
+-- above, can_view_media is already called for every file.)
+do $$ declare c text; t record; o uuid[]; begin
+ perform set_config('enable_seqscan','off',true);
+ foreach c in array array['asst_run','cs_instructor','st_two','dual'] loop
+  perform pg_temp.as_(c);
+  for t in select q.tbl,q.expr,case q.tbl when 'course_staff' then 'x.course_id in (select id from pg_temp.sp_mine)' when 'organization_memberships' then 'x.organization_id in (select id from pg_temp.sp_mine)'
+    else 'x.offering_id in (select id from pg_temp.sp_mine)' end mine from pg_temp.sp_old q where q.tbl<>'media_assets' loop
+   execute format('with t as materialized (select * from public.%I x where %s) select array(select id from t where %s order by id)',t.tbl,t.mine,t.expr) into o;
+   perform pg_temp.ok((select s.old_ids=o from pg_temp.sp_seen s where s.caller=c and s.tbl=t.tbl),'the old '||t.tbl||' expression, row by row, gives the same rows for '||c);
+  end loop;
+ end loop;
+ perform set_config('enable_seqscan','on',true);
+end $$;
 select pg_temp.ok((select count(*)=36*5 from sp_seen),'180 caller and table pairs compared');
-select pg_temp.ok(not exists(select 1 from sp_seen where new_ids is distinct from old_ids),
+select pg_temp.ok(not exists(select 1 from sp_seen where old_ids is null or new_ids is distinct from old_ids),
  'every caller sees exactly the rows of the old policies: '||coalesce((select string_agg(caller||'/'||tbl,', ') from sp_seen where new_ids is distinct from old_ids),'no difference'));
 -- The comparison is not empty against empty: how many rows each kind of user sees, counted by hand from the fixture.
 create function pg_temp.sees(who text,progress int,parts int,staff int,members int,media int) returns void language plpgsql as $$
@@ -245,16 +323,9 @@ reset role;
 select pg_temp.ok(true,'anonymous reads none of the five tables (42501)');
 
 -- ===== 3. The course set equals its old helpers =====
-create temp table sp_sets(caller text, same boolean);
-do $$ declare c text; begin
- for c in select label from pg_temp.sp_callers loop
-  perform pg_temp.as_(c);
-  insert into pg_temp.sp_sets select c,
-   (select coalesce(array_agg(a.course_id||':'||a.staff order by a.course_id),'{}') from private.caller_course_access() a)
-   = (select coalesce(array_agg(k.id||':'||(private.can_edit_course(k.id) or private.is_course_staff(k.id)) order by k.id),'{}') from public.courses k where private.can_view_course(k.id));
- end loop;
-end $$;
-select pg_temp.ok((select count(*)=36 and bool_and(same) from sp_sets),'caller_course_access() equals can_view_course, staff flag included, for every caller: '||coalesce((select string_agg(caller,', ') from sp_sets where not same),'no difference'));
+select pg_temp.ok((select count(*)=36 from sp_sets) and not exists(select 1 from sp_sets where new_set is distinct from old_set),
+ 'caller_course_access() equals can_view_course, staff flag included, for every caller: '||coalesce((select string_agg(caller,', ') from sp_sets where new_set is distinct from old_set),'no difference'));
+select pg_temp.in_time('section 3');
 
 -- ===== 4. The caller and the clock are read per statement =====
 -- An enrollment that ends inside the transaction: is_enrolled (clock_timestamp(), A0-14) says no from then on, and so does the new set.
@@ -295,5 +366,6 @@ select pg_temp.ok((select bool_and(p ~ 'hashed SubPlan' and p !~ 'can_support_of
  'select count(*) from public.organization_memberships','select count(*) from public.media_assets']) q) x),'each of the five policies checks hashed sets, with no per-row helper');
 reset role;
 
-select jsonb_build_object('passed',count(*)) as my_scope_policies_tests from sp_results;
+select jsonb_build_object('passed',(select count(*) from sp_results),'seconds',round(extract(epoch from clock_timestamp()-current_setting('sp.start')::timestamptz),1))
+ ||(select jsonb_object_agg(name,value) from sp_notes) as my_scope_policies_tests;
 rollback;
