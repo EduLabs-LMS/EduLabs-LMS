@@ -288,7 +288,7 @@ function command(body) {
   assert.equal(await page.locator('h1').innerText(), 'Synthetic lesson 10', 'the class title, no "Session N"');
   assert.equal(await page.locator('[data-back]').getAttribute('href'), '/teacher/groups/' + G.alg); assert.match(await page.locator('[data-back]').innerText(), /Back to Synthetic Algebra Group/);
   assert.match(await page.locator('[data-session-subtitle]').innerText(), /\d[\s\S]*Online/);
-  const help = page.locator('[data-tour="help"]'); assert.equal(await help.count(), 1, 'the tour target stays in the page'); assert.equal(await help.isVisible(), false, 'the "?" is hidden until the Helper exists'); assert.equal(await page.locator('main button:has-text("?")').count(), 0);
+  const help = page.locator('[data-tour="help"]'); assert.equal(await help.count(), 1, 'the tour target stays in the page'); assert.equal(await help.isVisible(), true, 'the Helper\'s "?" is shown'); assert.equal(await page.locator('main button:has-text("?"):not([data-help-button])').count(), 0);
   for (const t of ['status-bar', 'mark-all', 'student-rows', 'save-actions']) assert.equal(await page.locator(`[data-tour="${t}"]`).count(), 1, t);
   assert.equal(await counts(page), '0 present · 0 absent · 12 not marked'); assert.equal(await page.locator('[data-mark-all]').innerText(), 'Mark the rest present');
   assert.equal(await page.locator('[data-save-draft]').count(), 0, 'no Save draft'); assert.equal(await page.locator('[data-sheet-badge]').count(), 0, 'no status bar');
