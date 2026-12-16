@@ -89,3 +89,9 @@ test('service worker has no private cache, arbitrary navigation or token handlin
 test('Firebase support and notifications routes require application authentication',()=>{for(const route of ['app/(dashboard)/(routes)/support/page.tsx','app/(dashboard)/(routes)/notifications/page.tsx'])assert.match(fs.readFileSync(route,'utf8'),/getApplicationViewer\(\)/);const routes=load('shared/website-routes.ts');assert.ok(routes.isPhaseOneRoute('/support'));assert.ok(routes.isPhaseOneRoute('/notifications'));});
 test('support renders messages as escaped React text and displays real response deadlines',()=>{const source=fs.readFileSync('frontend/features/support/supabase-support-view.tsx','utf8');assert.match(source,/\{m.body\}/);assert.doesNotMatch(source,/dangerouslySetInnerHTML/);assert.match(source,/response_due_at/);assert.match(source,/overdue/);assert.match(source,/crypto.randomUUID\(\)/);});
 test('notification permission is explicitly requested only by the enable action',()=>{const s=fs.readFileSync('frontend/features/notifications/notifications-view.tsx','utf8');assert.match(s,/async function push\(enable:boolean\)/);assert.match(s,/Notification.requestPermission\(\)/);assert.match(s,/onChange=\{next=>void push\(next\)/);assert.equal((s.match(/Notification\.requestPermission\(\)/g)||[]).length,1);assert.match(s,/Browser push is not configured/);});
+
+test('student notification settings offer only what a student can be sent; support_ticket is staff only',()=>{
+ assert.deepEqual([...contract.studentNotificationEvents],['account_approved','lesson_published','session_details','session_starting','exam_released','homework_released','support_reply','class_started']);
+ const view=fs.readFileSync('frontend/features/notifications/notifications-view.tsx','utf8');
+ assert.match(view,/studentNotificationEvents\.map\(/);assert.doesNotMatch(view,/[^a-zA-Z]notificationEvents\.map\(/);
+});
