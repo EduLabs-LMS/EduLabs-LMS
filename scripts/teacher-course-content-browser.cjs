@@ -248,7 +248,7 @@ const structure = () => ({ archived: S.archived, canEdit: S.canEdit && !S.archiv
   assert.equal(await page.locator(`[data-lesson="${L.speed}"][data-drop="before"]`).count(), 1, 'the line shows where it lands');
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'nothing animates');
   assert.equal((await state()).posts.length, 0, 'nothing is sent until the drop');
-  await shot(page, `drag-${look}`); await page.mouse.up();
+  await page.screenshot({ path: path.join(shots, `drag-${look}.png`) }); await page.mouse.up(); // viewport only: a full-page shot drops the pointer capture mid-drag
   await page.locator(`[data-chapter="${CH.motion}"] [data-lesson]:first-child[data-lesson="${L.acceleration}"]`).waitFor();
   assert.deepEqual(await lessons(page, CH.motion), ['1.1 Acceleration', '1.2 Speed', '1.3 Velocity']);
   await page.waitForFunction(() => !document.querySelector('[data-dragging]'));
