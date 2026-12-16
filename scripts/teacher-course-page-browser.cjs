@@ -86,7 +86,7 @@ const bump = () => { tick++; S.updatedAt = `2026-11-05T09:00:${String(tick).padS
   if (url.pathname.startsWith('/__load/')) { // the server component's read
    if (S.load === 'missing') return send({ state: 'missing' });
    if (S.load === 'error') return send({ state: 'error', status: null });
-   return send({ state: 'ready', course: { id: COURSE, organizationId: ORG, spaceName: 'Synthetic Space', showSpace: S.showSpace, title: S.title, description: S.description, status: S.status, updatedAt: S.updatedAt, canEdit: S.canEdit } });
+   return send({ state: 'ready', course: { id: COURSE, organizationId: ORG, spaceName: 'Synthetic Space', showSpace: S.showSpace, title: S.title, description: S.description, status: S.status, updatedAt: S.updatedAt, canEdit: S.canEdit, canChangeStatus: S.canEdit, canRestore: S.canEdit && S.status === 'archived' } });
   }
   requests.push(req.method + ' ' + req.url);
   const decision = gate(url.pathname);
@@ -163,7 +163,7 @@ const bump = () => { tick++; S.updatedAt = `2026-11-05T09:00:${String(tick).padS
   await page.locator('[data-teacher-course]').waitFor(); await settled(page);
   assert.equal((await page.locator('[data-course-title]').innerText()).trim(), 'Synthetic Physics 9');
   const text = await main(page);
-  assert.match(text, /Education system\s+American Diploma/); assert.match(text, /Grade\s+Grade 9/); assert.match(text, /A synthetic course about motion and energy\./);
+  assert.match(text, /Education system\s+American Diploma/); assert.match(text, /Grade\s+Grade 9/); assert.equal(await page.locator('[data-course-about]').inputValue(), 'A synthetic course about motion and energy.');
   assert.equal(await page.locator('[data-status="draft"]').count(), 1); assert.match(await page.locator('[data-status-note]').innerText(), /Students cannot see this course yet/);
   assert.equal(await page.locator('[data-course-publish]').innerText(), 'Publish');
   assert.match(await page.locator('[data-content-note]').innerText(), /open a lesson to add its parts, videos and files/i);
@@ -205,7 +205,7 @@ const bump = () => { tick++; S.updatedAt = `2026-11-05T09:00:${String(tick).padS
   const { page, context } = await open(phone, PAGE, { lang: 'ar' }); await page.locator('[data-teacher-course]').waitFor(); await settled(page);
   assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
   const text = await main(page);
-  for (const part of ['التفاصيل', 'النظام التعليمي', 'الصف', 'الظهور', 'مسودة', 'نشر', 'المحتوى', 'محرر الدروس']) assert.ok(text.includes(part), part);
+  for (const part of ['التفاصيل', 'النظام التعليمي', 'الصف', 'الظهور', 'مسودة', 'نشر', 'المحتوى', 'افتح درسًا لإضافة أجزائه']) assert.ok(text.includes(part), part);
   await page.locator('[data-course-publish]').click(); await page.locator('[data-confirm]').waitFor(); assert.ok((await page.locator('[data-confirm]').innerText()).includes('سيستطيع الطلاب الذين تدعوهم رؤيتها'));
   await clean(page, 'arabic'); await shot(page, 'phone-arabic'); await context.close();
  });
@@ -235,7 +235,7 @@ const bump = () => { tick++; S.updatedAt = `2026-11-05T09:00:${String(tick).padS
  await step('Publish failures are honest: refused, failed (retry keeps the question), and a lost reply is an unknown outcome with Reload', async () => {
   const { page, context } = await open(desktop); await page.locator('[data-course-publish]').waitFor();
   await ctl({ patch: '403' }); await page.locator('[data-course-publish]').click(); await page.locator('[data-confirm-yes]').click();
-  await page.locator('[data-failure="denied"]').waitFor(); assert.match(await page.locator('[data-failure="denied"]').innerText(), /cannot change this course/); assert.equal(await page.locator('[data-course-reload]').count(), 0);
+  await page.locator('[data-failure="denied"]').waitFor(); assert.match(await page.locator('[data-failure="denied"]').innerText(), /Only the course owner, its instructor, or the space owner or an admin can publish/); assert.equal(await page.locator('[data-course-reload]').count(), 0);
   await page.locator('[data-confirm-no]').click(); await ctl({ patch: 'ok', failPatch: 1 });
   await page.locator('[data-course-publish]').click(); await page.locator('[data-confirm-yes]').click(); await page.locator('[data-failure="failed"]').waitFor();
   assert.match(await page.locator('[data-failure="failed"]').innerText(), /Nothing changed\. Try again\./); assert.equal(await page.locator('[data-confirm]').count(), 1, 'the question is still open for a retry');
@@ -261,7 +261,7 @@ const bump = () => { tick++; S.updatedAt = `2026-11-05T09:00:${String(tick).padS
 
  await step('Not allowed, archived, missing and server error: no Publish button, a plain note, or an honest page', async () => {
   await ctl({ canEdit: false }); let o = await open(desktop); await o.page.locator('[data-teacher-course]').waitFor();
-  assert.equal(await o.page.locator('[data-course-publish]').count(), 0); assert.match(await o.page.locator('[data-cannot-edit]').innerText(), /Only the owner, an admin or the course team/); await o.page.locator('[data-content-readonly="staff"]').waitFor(); await o.context.close();
+  assert.equal(await o.page.locator('[data-course-publish]').count(), 0); assert.match(await o.page.locator('[data-cannot-edit]').innerText(), /Only the course owner, its instructor, or the space owner or an admin can publish/); await o.page.locator('[data-content-readonly="staff"]').waitFor(); await o.context.close();
   await ctl({ reset: true, status: 'archived' }); o = await open(desktop); await o.page.locator('[data-teacher-course]').waitFor();
   assert.equal(await o.page.locator('[data-course-publish]').count(), 0); assert.equal(await o.page.locator('[data-status="archived"]').count(), 1); await o.context.close();
   await ctl({ reset: true, load: 'missing' }); o = await open(phone); await o.page.locator('[data-state="missing"]').waitFor(); assert.match(await main(o.page), /Course not found/); await clean(o.page, 'missing'); await o.context.close();
