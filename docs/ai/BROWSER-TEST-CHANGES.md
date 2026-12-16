@@ -6,7 +6,14 @@ Every assertion removed or changed while repairing the stale harnesses. Commits 
 - `0aa23b9` (2026-12-14): legacy exam route, frontend and locale keys deleted.
 - `cdcd6ba` (2026-11-27): the Home placeholder slides deleted (one welcome slide).
 
-"Related harness" names a harness for the newer screen. Its steps were **not** compared one by one with the removed ones.
+A check whose screen was **replaced** is **ported**: the table says where it is asserted now ("already there" means the newer harness
+asserted it before this branch). A check for a **deleted** feature stays dropped.
+
+## Skipped, not removed
+
+`public-website-browser` prints `SKIP ... website feature off in V1 (middleware 404 on /t/*)` and exits 0 while `middleware.ts` switches
+`/t/*` off. It keeps every assertion and runs again when that line is removed (it needs a current `npm run build`; it has not run against
+one since the build-hook requirement was removed).
 
 ## Removed assertions
 
@@ -30,8 +37,8 @@ no page errors. The course page's read-only grade display has related coverage i
 | Removed | Removed by | Note |
 | --- | --- | --- |
 | Website preview descendants unchanged by the dark switch | `d3451e5` | `WebsitePreview` gone. The "no network" half stays. |
-| Teacher dashboard status totals have AA contrast | `d3451e5` | `AdminHome` gone. Related: `teacher-home-browser`. |
-| Teacher title editor accepts text | `d3451e5` | `TitleForm` gone. Related: `teacher-course-content-browser`. |
+| Teacher dashboard status totals have AA contrast | `d3451e5` | **Ported** (already there): `teacher-home-browser`, "Dark appearance" and the Attendance on Home step assert 4.5:1. |
+| Teacher title editor accepts text | `d3451e5` | **Ported** (already there): `teacher-course-content-browser`, "Add and rename inline". The course title itself has no editor now. |
 
 The gallery no longer renders the learning tree editor (`d3451e5`). The legacy exam components are replaced by `StudentExamsList`
 (`0aa23b9`), and the Quill check renders `components/editor` directly instead of opening it from the removed course editor.
@@ -47,10 +54,17 @@ The gallery no longer renders the learning tree editor (`d3451e5`). The legacy e
 
 ### `group-browser-components` (staff controls left the student Group page in `d3451e5`)
 
-Assigned assistant sees attendance but no configuration; teacher stream label and icon, unsafe URL rejection, save, refresh and meeting
-clear; center mode and location save (the student-side check stays, set through the fixture); 409 stays visible; attendance save,
-finalize and lock; teacher overflow and screenshots; teacher dashboard attendance summaries (`AdminHome`).
-Related: `teacher-settings-groups-browser`, `teacher-attendance-browser`. Stream label and icon editing has no teacher screen now.
+| Removed | Now |
+| --- | --- |
+| Meeting link: unsafe URL rejected, save, reload, clear; meeting defaults applied, times left out | **Ported** (new step): `teacher-settings-groups-browser`, "Edit, meeting link". |
+| Center mode and location save | **Ported** (already there): same harness, "Edit from Details". The student-side check also stays here, set through the fixture. |
+| 409 stays visible, no success claimed | **Ported** (already there): same harness, "Edit, conflicts and limits". |
+| Attendance save, finalize, locked sheet (and reopen) | **Ported** (already there): `teacher-attendance-browser`, "Desktop English". |
+| Assistant takes attendance, cannot configure the Group | **Ported** (already there): `teacher-attendance-browser`, "A finalized sheet opens read-only"; `teacher-settings-groups-browser`, "Edit, conflicts and limits" (no Edit for a non-instructor). |
+| Teacher overflow and screenshots at phone and desktop | **Ported** (already there): `teacher-settings-groups-browser`, the phone and Edit steps. |
+| Assistant has no "Create group" button | **Not ported:** the Groups list now shows Create to every staff member. Open question (design or bug). |
+| Stream label and icon editing; "Open Jitsi" link | Dropped: no teacher screen has them. |
+| Teacher dashboard attendance totals (`AdminHome`) | Dropped: no teacher screen shows these totals. |
 
 ### `milestone1-browser` (legacy exam screens, `0aa23b9`)
 
@@ -66,6 +80,7 @@ states. The baseline "before" bundle no longer lists the two deleted exam files.
 | `group` | "No assigned groups yet. Your teacher will arrange your group." | "No Group yet. Your teacher will add you to one." |
 | `language` | Exams heading "الاختبارات" | "الامتحانات" |
 | `appearance`, `language` | `input[type=radio]` selectors | `role=radio` buttons (`1955217`) |
+| `teacher-settings-groups` | Refused add: "may already be in another Group" | "is already in another Group of this course"; the fixture now sends the database's `reason` (`ba68262`). The More actions selector excludes the Help button. |
 | `platform-admin` | Request keys without `spaceName` | With `spaceName` (the teaching space name is required) |
 
 Fixture and setup changes (no assertion affected) are described in each commit.
