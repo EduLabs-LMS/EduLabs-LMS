@@ -16,8 +16,8 @@ for (const f of fs.readdirSync(shots)) if (f.endsWith('.png')) fs.unlinkSync(pat
 
 // ---- the original fonts, exactly as the application ships them -----------------------------------------
 const cssDir = path.resolve('.next/static/css'), mediaDir = path.resolve('.next/static/media');
-const fontSheet = fs.existsSync(cssDir) ? fs.readdirSync(cssDir).map(f => fs.readFileSync(path.join(cssDir, f), 'utf8')).find(c => c.includes('@font-face') && c.includes('Caprasimo')) : null;
-if (!fontSheet) throw Error('Run `npm run build` first: the original next/font output (.next/static/css) is needed to verify the real brand fonts');
+const fontSheet = fs.existsSync(cssDir) ? fs.readdirSync(cssDir).filter(f => f.endsWith('.css')).map(f => fs.readFileSync(path.join(cssDir, f), 'utf8')).join('\n') : '';
+if (!fontSheet.includes('Caprasimo'))throw Error('Run `npm run build` first: the original next/font output (.next/static/css) is needed to verify the real brand fonts');
 const fontFaces = fontSheet.match(/@font-face\{[^}]*\}/g) || [], fontVars = fontSheet.match(/\.__variable_[a-z0-9]+\{[^}]*\}/g) || [];
 assert.ok(fontFaces.length >= 8 && fontVars.length === 4, 'expected Figtree, Caprasimo, Cairo and Lalezar from next/font');
 const bodyClass = fontVars.map(v => v.match(/^\.([^{]+)\{/)[1]).join(' ');
@@ -42,7 +42,7 @@ function fictionalPortal(request, status = 'pending') {
  return detail;
 }
 const sampleRequest = (email = 'list.teacher@example.test') => ({ teacherEmail: email, expiresInDays: 7, systems: [{ label: 'IGCSE', examinationBoard: 'Cambridge', grades: [{ key: 'g1', label: 'Grade 10' }, { key: 'g2', label: 'Grade 11' }] }], subjects: [{ key: 's1', label: 'Physics' }, { key: 's2', label: 'Chemistry' }], course: { title: 'Physics - Grade 10', gradeKey: 'g1', subjectKey: 's1' } });
-const summary = d => ({ organizationId: d.organizationId, teacherEmail: d.invitations[0].teacherEmail, createdAt: d.createdAt, expiresAt: d.invitations[0].expiresAt, acceptedAt: d.invitations[0].acceptedAt,
+const summary = d => ({ organizationId: d.organizationId, name: d.name || 'Fictional Academy', teacherEmail: d.invitations[0].teacherEmail, createdAt: d.createdAt, expiresAt: d.invitations[0].expiresAt, acceptedAt: d.invitations[0].acceptedAt,
  invitationStatus: d.invitations[0].status, course: { id: d.courses[0].id, title: d.courses[0].title, subject: d.courses[0].subject, grade: d.courses[0].gradeLevel, educationSystem: d.courses[0].educationSystem, examinationBoard: d.educationSystems[0].examinationBoard } });
 const secret = () => { const s = randomBytes(32).toString('base64url'); secrets.push(s); return s; };
 const linkOf = () => 'https://staging.example.test/teacher-invitation#' + secret();
@@ -299,7 +299,7 @@ createRoot(document.getElementById('root')).render(
  const states = () => page.locator('.eds-stepper li').evaluateAll(items => items.map(li => li.dataset.state));
  // Walks the real wizard: each step is filled and left through Next, ending on the First course step (or earlier with upTo).
  const fillBasics = async ({ customTitle = true, upTo = 4 } = {}) => {
-  await page.locator('#pa-email').fill('New.Teacher@Example.test'); if (upTo === 1) return; await nextStep();
+  await page.locator('#pa-email').fill('New.Teacher@Example.test'); if (upTo === 1) return; await page.locator('#pa-space').fill('Example Academy'); await nextStep();
   await stepHeading('Education systems').waitFor(); await page.locator('#pa-sys-0').fill('IGCSE');
   if (await page.locator('#pa-board-0').isHidden()) await page.getByRole('button', { name: 'Examination board (optional)' }).click();
   await page.locator('#pa-board-0').fill('Cambridge');
@@ -400,7 +400,7 @@ createRoot(document.getElementById('root')).render(
   await page.getByRole('button', { name: 'Invitation settings' }).click(); await page.locator('#pa-lifetime').selectOption('14');
   await page.getByRole('button', { name: 'Invitation settings' }).click();
   assert.equal(await page.locator('#pa-lifetime').inputValue(), '14', 'collapsing keeps the chosen lifetime');
-  await page.locator('#pa-email').fill('disclose@example.test'); await nextStep(); await stepHeading('Education systems').waitFor();
+  await page.locator('#pa-email').fill('disclose@example.test'); await page.locator('#pa-space').fill('Example Academy'); await nextStep(); await stepHeading('Education systems').waitFor();
   assert.equal(await page.locator('#pa-board-0').isVisible(), false); assert.equal(await page.getByRole('button', { name: 'Examination board (optional)' }).getAttribute('aria-expanded'), 'false');
   await page.getByRole('button', { name: 'Examination board (optional)' }).click(); await page.locator('#pa-board-0').fill('Cambridge');
   await page.getByRole('button', { name: 'Examination board (optional)' }).click();
@@ -414,13 +414,13 @@ createRoot(document.getElementById('root')).render(
   assert.equal(await page.locator('#pa-lifetime').inputValue(), '14', 'the lifetime survived the round trip');
  });
  await step('Next validates only the current step, shows specific errors, focuses the first invalid field and never advances early', async () => {
-  reset(); await open('view=new');
+  reset(); await open('view=new'); await page.locator('#pa-space').fill('Example Academy');
   await nextStep(); await page.getByText('Some details need attention').waitFor(); await stepHeading('Teacher').waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'pa-email'); await page.getByText('Enter the teacher email.').waitFor();
   assert.equal(await page.getByText('Add at least one grade level.').count(), 0, 'later steps stay quiet');
   await page.locator('#pa-email').fill('not-an-email'); await nextStep(); await page.getByText('Enter a valid email address.').waitFor();
   await accessible('wizard step 1, with errors');
-  await page.locator('#pa-email').fill('step@example.test'); await nextStep(); await stepHeading('Education systems').waitFor();
+  await page.locator('#pa-email').fill('step@example.test'); await page.locator('#pa-space').fill('Example Academy'); await nextStep(); await stepHeading('Education systems').waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'pa-step-title', 'focus moves to the new step heading');
   assert.deepEqual(await states(), ['completed', 'current', 'upcoming', 'upcoming']);
   assert.equal(await page.getByText('Enter the teacher email.').count(), 0);
@@ -515,7 +515,7 @@ createRoot(document.getElementById('root')).render(
   await page.getByRole('heading', { name: 'Portal created' }).waitFor();
   assert.equal(posts.length - before, 1, 'a double click sends one request');
   const request = posts.at(-1);
-  assert.deepEqual(Object.keys(request).sort(), ['course', 'expiresInDays', 'subjects', 'systems', 'teacherEmail']);
+  assert.deepEqual(Object.keys(request).sort(), ['course', 'expiresInDays', 'spaceName', 'subjects', 'systems', 'teacherEmail']);
   assert.equal(request.teacherEmail, 'new.teacher@example.test'); assert.equal(request.systems[0].examinationBoard, 'Cambridge');
   assert.deepEqual(Object.keys(request.course).sort(), ['gradeKey', 'subjectKey', 'title']);
   const shown = await page.locator('[data-invitation-link]').innerText(); assert.match(shown, /^https:\/\/staging\.example\.test\/teacher-invitation#[A-Za-z0-9_-]{43}$/); assert.equal(shown.split('#')[1], secrets.at(-1));
@@ -658,7 +658,7 @@ createRoot(document.getElementById('root')).render(
  await step('phone width English: every wizard step and the review fit without horizontal scroll, and Back/Next stay on screen', async () => {
   reset(); await page.setViewportSize({ width: 390, height: 844 }); await open('view=new'); await noOverflow('step 1');
   const visible = async name => { const box = await page.getByRole('button', { name, exact: true }).boundingBox(); assert.ok(box && box.y >= 0 && box.y + box.height <= 844, name + ' is inside the viewport: ' + JSON.stringify(box)); };
-  await visible('Next'); await page.locator('#pa-email').fill('phone@example.test'); await nextStep(); await noOverflow('step 2'); await visible('Next'); await visible('Back');
+  await visible('Next'); await page.locator('#pa-space').fill('Example Academy'); await page.locator('#pa-email').fill('phone@example.test'); await nextStep(); await noOverflow('step 2'); await visible('Next'); await visible('Back');
   const labels = await page.evaluate(() => [...document.querySelectorAll('.eds-stepper-label')].map(l => l.scrollWidth <= l.parentElement.clientWidth + 1)); assert.ok(labels.every(Boolean), 'step labels fit under their points');
   await page.locator('#pa-sys-0').fill('IGCSE'); await page.locator('#pa-grade-0').fill('Grade 10'); await page.locator('#pa-grade-0').press('Enter'); await nextStep();
   await noOverflow('step 3'); await page.locator('#pa-subject').fill('Physics'); await page.locator('#pa-subject').press('Enter'); await nextStep(); await noOverflow('step 4'); await visible('Review setup');
@@ -697,7 +697,7 @@ createRoot(document.getElementById('root')).render(
   await dot('Education').focus(); await page.keyboard.press('Enter'); await page.getByText('Enter the teacher email.').waitFor(); assert.equal(await page.locator('#pa-email').count(), 1, 'a blocked step does not open from the keyboard either');
   await page.locator('#pa-email').focus(); await page.keyboard.type('kbd@example.test'); await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-controls')), 'pa-settings', 'Tab reaches the invitation settings toggle');
   await page.keyboard.press('Enter'); await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.id), 'pa-lifetime', 'the opened section is next in order');
-  await page.locator('#pa-email').focus(); await page.keyboard.press('Enter');
+  await page.locator('#pa-space').fill('Example Academy'); await page.locator('#pa-email').focus(); await page.keyboard.press('Enter');
   await stepHeading('Education systems').waitFor(); assert.equal(await page.evaluate(() => document.activeElement.id), 'pa-step-title', 'Enter in the email field acts as Next and focus follows the step');
   await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.id), 'pa-sys-0');
   await page.keyboard.type('IGCSE'); await page.locator('#pa-grade-0').focus(); await page.keyboard.type('Grade 9'); await page.keyboard.press('Enter');
@@ -835,7 +835,7 @@ createRoot(document.getElementById('root')).render(
     const setMode = async () => { await fontsReady(); assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), mode === 'dark'); };
     await open('view=list'); await page.getByText('amira.teacher@example.test').waitFor(); await setMode(); await noOverflow(`list ${device} ${mode}`); await accessible(`list ${device} ${mode}`); await shot('1-teacher-list');
     await open('view=new'); await setMode();
-    await page.locator('#pa-email').fill('New.Teacher@Example.test'); await noOverflow(`step1 ${device} ${mode}`); await accessible(`step1 ${device} ${mode}`); await shot('2-create-step1-teacher');
+    await page.locator('#pa-space').fill('Example Academy'); await page.locator('#pa-email').fill('New.Teacher@Example.test'); await noOverflow(`step1 ${device} ${mode}`); await accessible(`step1 ${device} ${mode}`); await shot('2-create-step1-teacher');
     await nextStep(); await stepHeading('Education systems').waitFor(); await page.locator('#pa-sys-0').fill('IGCSE');
     await page.getByRole('button', { name: 'Examination board (optional)' }).click(); await page.locator('#pa-board-0').fill('Cambridge');
     await page.locator('#pa-grade-0').fill('Grade 10'); await page.locator('#pa-grade-0').press('Enter'); await page.locator('#pa-grade-0').fill('Grade 11'); await page.getByRole('button', { name: 'Add grade level' }).click();
@@ -1134,7 +1134,7 @@ createRoot(document.getElementById('root')).render(
  await step('demo checkbox: off by default, never part of the provisioning request, and nothing is marked unless ticked', async () => {
   await createWithDemo({ tick: false });
   assert.equal(demoPosts.length, 0, 'unticked: no demo request'); assert.equal(await page.locator('[data-demo-result]').count(), 0);
-  assert.equal('demo' in posts.at(-1), false, 'the provisioning body has no demo field'); assert.deepEqual(Object.keys(posts.at(-1)).sort(), ['course', 'expiresInDays', 'subjects', 'systems', 'teacherEmail']);
+  assert.equal('demo' in posts.at(-1), false, 'the provisioning body has no demo field'); assert.deepEqual(Object.keys(posts.at(-1)).sort(), ['course', 'expiresInDays', 'spaceName', 'subjects', 'systems', 'teacherEmail']);
   await createWithDemo({ tick: true });
   await page.getByText('This teaching space is now a demo space.').waitFor();
   assert.deepEqual(demoPosts, [{ action: 'mark' }]); assert.equal('demo' in posts.at(-1), false); assert.equal(demos.get(portals[0].organizationId).demo, true);
