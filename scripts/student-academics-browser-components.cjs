@@ -14,7 +14,7 @@ const entry=`import React from'react';import{createRoot}from'react-dom/client';i
  '@/shared/contracts/student-academics':`export * from './shared/contracts/student-academics';export const studentAcademicSelectionEnabled=true;`,
  'next/link':`import React from'react';export default function Link(p){return <a {...p}/>};`,
  'next/image':`export default function Image(){return null};`,
- 'next/navigation':`export const useRouter=()=>({refresh(){},push(){}});`,
+ 'next/navigation':`export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/self-learning';`,
  '@/frontend/components/providers/v2-identity':`export const useUser=()=>({user:{firstName:'Synthetic Learner'}});`,
  '@/frontend/features/groups/use-group-summary':`export const useGroupSummary=()=>({loading:false,data:{own:{attended:0,absent:0},pendingHomework:0}});`,
  '@/frontend/features/groups/use-group-sessions':`export const useGroupSessions=()=>({sessions:[],loading:false});`
