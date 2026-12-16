@@ -64,3 +64,4 @@ supabase/migrations/20261223120000_support_push_email.sql -text
 supabase/migrations/20261224120000_single_fixes.sql -text
 supabase/migrations/20261225120000_demo_polish.sql -text
 supabase/migrations/20261226120000_cleanup.sql -text
+supabase/migrations/20261227120000_my_scope_policies.sql -text
