@@ -118,7 +118,7 @@ test('groups: changes ask first, send the version they read, and Archive is for 
 });
 test('groups: pages are staff-only, validate the id, and the list route sits next to the menu entry', () => {
  const list = read('app/(dashboard)/(routes)/teacher/groups/page.tsx'), one = read('app/(dashboard)/(routes)/teacher/groups/[groupId]/page.tsx');
- assert.match(list, /await staffContext\(\);\s*return <>\s*<TeacherGroupsList \/>/); assert.match(one, /notFound\(\)/); assert.match(one, /await staffContext\(\);\s*return <>\s*<TeacherGroupView/);
+ assert.match(list, /const context = await staffContext\(\);\s*return <>\s*<TeacherGroupsList canCreate=\{canCreateGroup\(context\.courses, context\.offerings, context, Date\.now\(\)\)\} \/>/); assert.match(one, /notFound\(\)/); assert.match(one, /await staffContext\(\);\s*return <>\s*<TeacherGroupView/);
  assert.match(read('shared/teacher-home.ts'), /href: '\/teacher\/groups'/);
 });
 
@@ -272,4 +272,14 @@ test('group screens: Create, Edit, add and remove send what the contract and the
  assert.doesNotMatch(form, /offering_id|offering_name\}.*tg\.form/, 'the run never reaches a label');
  assert.doesNotMatch(view, /offering_name/, 'the name of the run is never drawn'); assert.match(view, /titles\.get\(group\.offering_id\)/, 'the course title comes from the offerings read');
  assert.match(view, /href=\{inviteHref\(group\.offering_id\)\}/); assert.equal(model.inviteHref('x'), '/teacher/students/invite?invite=x');
+});
+
+// The server refuses an assistant (private.can_manage_offering); the Groups list must not offer them the button.
+test('Create group is offered by the same rule the database enforces, never to an assistant', () => {
+ const { canCreateGroup } = load('shared/teacher-groups.ts', { '@/shared/contracts/groups': localization.load('shared/contracts/groups.ts') });
+ const courses = [{ id: 'c', organization_id: 'o', title: 'T', status: 'published' }], runs = [{ id: 'r', course_id: 'c', status: 'active' }];
+ const can = (member, course, run) => canCreateGroup(courses, runs, { memberships: member ? [{ organization_id: 'o', role: member, status: 'active' }] : [], courseStaff: course ? [{ course_id: 'c', role: course }] : [], offeringStaff: run ? [{ offering_id: 'r', role: run }] : [] }, 0);
+ assert.equal(can('assistant', 'assistant', 'assistant'), false);
+ assert.equal(can('assistant'), false); assert.equal(can(null, 'assistant'), false); assert.equal(can(null, null, 'assistant'), false);
+ for (const yes of [['owner'], ['admin'], ['teacher'], ['assistant', 'instructor'], ['assistant', 'owner'], ['assistant', null, 'instructor']]) assert.equal(can(...yes), true, yes.join());
 });

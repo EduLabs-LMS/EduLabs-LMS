@@ -216,3 +216,10 @@ export function groupCourseChoices(courses: readonly GroupCourse[], runs: readon
   }
   return choices.sort((a, b) => a.title.localeCompare(b.title) || a.courseId.localeCompare(b.courseId));
 }
+/**
+ * Whether to offer "Create group" at all: a course this person may create one in, or the right to create a course first (the create page then
+ * says so). An assistant has neither, and the database refuses them (private.can_manage_offering).
+ */
+export function canCreateGroup(courses: readonly GroupCourse[], runs: readonly RunRow[], access: Access, now: number): boolean {
+  return groupCourseChoices(courses, runs, access, now).length > 0 || access.memberships.some(m => m.status === 'active' && ['owner', 'admin', 'teacher'].includes(m.role));
+}

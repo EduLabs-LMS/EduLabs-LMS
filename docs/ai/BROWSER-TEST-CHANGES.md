@@ -62,7 +62,7 @@ The gallery no longer renders the learning tree editor (`d3451e5`). The legacy e
 | Attendance save, finalize, locked sheet (and reopen) | **Ported** (already there): `teacher-attendance-browser`, "Desktop English". |
 | Assistant takes attendance, cannot configure the Group | **Ported** (already there): `teacher-attendance-browser`, "A finalized sheet opens read-only"; `teacher-settings-groups-browser`, "Edit, conflicts and limits" (no Edit for a non-instructor). |
 | Teacher overflow and screenshots at phone and desktop | **Ported** (already there): `teacher-settings-groups-browser`, the phone and Edit steps. |
-| Assistant has no "Create group" button | **Not ported:** the Groups list now shows Create to every staff member. Open question (design or bug). |
+| Assistant has no "Create group" button | **Ported** (new step): `teacher-settings-groups-browser`, "someone who may not create a Group". The list had shown the button to every staff member although the database refuses an assistant; the UI now hides it. |
 | Stream label and icon editing; "Open Jitsi" link | Dropped: no teacher screen has them. |
 | Teacher dashboard attendance totals (`AdminHome`) | Dropped: no teacher screen shows these totals. |
 

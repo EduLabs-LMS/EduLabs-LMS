@@ -58,7 +58,7 @@ document.documentElement.lang = lang; document.documentElement.dir = lang === 'a
 const section = pathname.split('/')[3] || '';
 function Body() {
  if (pathname === '/teacher/courses') return <TeacherCoursesView courses={courses} targets={targets} />;
- if (pathname === '/teacher/groups') return <TeacherGroupsList />;
+ if (pathname === '/teacher/groups') return <TeacherGroupsList canCreate={new URLSearchParams(location.search).get('create') !== 'none'} />;
  if (pathname === '/teacher/groups/new') { const c = new URLSearchParams(location.search).get('courses'); return <CreateGroupView courses={c === 'none' ? { ok: true, value: [] } : c === 'fail' ? { ok: false, status: 503 } : { ok: true, value: [{ courseId: uuid(10), title: 'Synthetic Physics', runId: uuid(101) }, { courseId: uuid(11), title: 'Synthetic Chemistry', runId: null }] }} />; }
  const m = /^\\/teacher\\/groups\\/([0-9a-f-]{36})$/.exec(pathname); if (m) return <TeacherGroupView groupId={m[1]} />;
  return <p>Harness page {pathname}</p>;
@@ -626,6 +626,16 @@ function command(body) {
   await page.reload(); await edit(); assert.equal(await page.locator('[data-group-join]').inputValue(), 'https://meet.jit.si/new-component');
   await page.locator('[data-group-join]').fill(''); await page.locator('[data-save-edit]').click(); await page.locator('[data-group-details]').waitFor();
   sent = await posts(); assert.equal(sent[1].data.joinUrl, ''); await page.reload(); await edit(); assert.equal(await page.locator('[data-group-join]').inputValue(), ''); await context.close(); await ctl({ reset: true });
+ });
+ await step('Groups list for someone who may not create a Group (an assistant): no Create button on desktop, phone or the empty list', async () => {
+  for (const scenario of ['filled', 'cleared']) {
+   await ctl({ reset: true, ...(scenario === 'cleared' ? { scenario } : {}) });
+   for (const viewport of [desktop, phone]) {
+    const { page, context } = await open(viewport, '/teacher/groups?create=none'); await page.locator(scenario === 'cleared' ? '[data-state="empty"]' : '[data-group-card]').first().waitFor();
+    assert.equal(await page.locator('[data-create-group], [data-create-group-empty]').count(), 0, scenario + ' ' + viewport.width); await context.close();
+   }
+  }
+  await ctl({ reset: true });
  });
  await step('Students: add from those with access (never one already here), several in a row with no reload, remove asks first and the list follows', async () => {
   const { page, context } = await open(desktop, '/teacher/groups/' + G.alg); await page.locator('[data-tab="students"]').click(); await page.locator('[data-group-students]').waitFor();

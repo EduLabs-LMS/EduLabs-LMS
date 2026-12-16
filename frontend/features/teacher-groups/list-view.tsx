@@ -36,7 +36,7 @@ async function readOverview(signal: AbortSignal): Promise<Overview> {
 }
 const asCallError = (e: unknown) => e instanceof GroupCallError ? e : new GroupCallError(null);
 
-export function TeacherGroupsList() {
+export function TeacherGroupsList({ canCreate }: { canCreate: boolean }) {
   const { t } = useLanguage();
   // Stale-while-revalidate: a revisit shows the last list at once and refreshes it in the background (frontend/lib/swr-cache.ts).
   const { data: overview, retry } = useSwr<Overview, GroupCallError>('groups:overview', readOverview, asCallError);
@@ -51,7 +51,7 @@ export function TeacherGroupsList() {
   const numbers = useGroupNumbers(useMemo(() => shown.map(g => g.id), [shown]));
 
   return <div data-teacher-groups className="d-page">
-    <PageHeader title={<L id="tg.title" />} meta={<L id="tg.intro" />} primary={{ key: 'create', href: '/teacher/groups/new', label: <L id="tg.create.button" />, data: { 'data-create-group': '', 'data-tour': 'create-group' } }} />
+    <PageHeader title={<L id="tg.title" />} meta={<L id="tg.intro" />} primary={canCreate ? { key: 'create', href: '/teacher/groups/new', label: <L id="tg.create.button" />, data: { 'data-create-group': '', 'data-tour': 'create-group' } } : undefined} />
     {overview.state === 'loading' && <GroupsListBodySkeleton />}
     {overview.state === 'error' && <GroupError kind={overview.error.kind} onRetry={retry} />}
     {overview.state === 'ready' && <>
@@ -64,7 +64,7 @@ export function TeacherGroupsList() {
       {overview.value.truncated && <p data-truncated className="d-body"><L id="tg.truncated" values={{ count: LIST_PAGES * PAGE_SIZE }} /></p>}
       {shown.length === 0
         ? <div data-state="empty" className="d-card d-card--pad d-stack"><p className="d-body"><L id={query.trim() ? 'tg.empty.search' : filter === 'active' ? 'tg.empty.active' : 'tg.empty.archived'} /></p>
-          {!query.trim() && filter === 'active' && <Link href="/teacher/groups/new" data-create-group-empty className={buttonClass('primary')}><L id="tg.create.button" /></Link>}</div>
+          {canCreate && !query.trim() && filter === 'active' && <Link href="/teacher/groups/new" data-create-group-empty className={buttonClass('primary')}><L id="tg.create.button" /></Link>}</div>
         : <ul className="d-group-list" data-group-list data-tour="group-list">{shown.map(g => <li key={g.id}><GroupCard group={g} course={titleOf(g)} numbers={numbers.stateOf(g.id)} onRetryNumbers={numbers.retry} onNear={numbers.want} /></li>)}</ul>}
     </>}
   </div>;
