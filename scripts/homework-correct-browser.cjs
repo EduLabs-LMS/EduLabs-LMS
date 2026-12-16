@@ -446,7 +446,7 @@ const photo = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" 
  assert.deepEqual(external, [], 'no external requests');
  assert.deepEqual((await Promise.resolve(S.invalid)), [], 'every request matched the contract');
  const apis = [...new Set(requests.filter(r => /\/api\//.test(r)).map(r => r.replace(/[0-9a-f-]{36}/g, ':id')))].sort();
- assert.deepEqual(apis.filter(r => !/^(GET \/api\/teacher\/homework\/:id\/(queue|tries\/:id)|POST \/api\/teacher\/homework\/:id\/(tries\/:id|release-many)|POST \/api\/homework\/(:id|new)\/(list|get|revisions|history|work|media)|(GET|POST) \/api\/communications|GET \/api\/user\/status)$/.test(r)), [], 'only the correcting and student homework routes: ' + apis.join(', '));
+ assert.deepEqual(apis.filter(r => !/^(GET \/api\/teacher\/homework\/:id\/(queue|tries\/:id)|POST \/api\/teacher\/homework\/:id\/(tries\/:id|release-many)|POST \/api\/homework\/(:id|new)\/(list|get|revisions|history|work|media)|(GET|POST) \/api\/communications|POST \/api\/learning\/opened|GET \/api\/user\/status)$/.test(r)), [], 'only the correcting and student homework routes: ' + apis.join(', '));
  if (process.env.LMS_COPY_SHOTS === 'correct' || process.env.LMS_COPY_SHOTS === '1') {
   fs.mkdirSync(docs, { recursive: true }); for (const f of fs.readdirSync(docs)) if (f.endsWith('.png')) fs.unlinkSync(path.join(docs, f));
   for (const f of pictures) fs.copyFileSync(path.join(shots, f), path.join(docs, f));
