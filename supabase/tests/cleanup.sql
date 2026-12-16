@@ -17,8 +17,9 @@ create function pg_temp.md5of(sig text) returns text language sql security defin
 select pg_temp.eq('group_command keeps search_path and lock_timeout 3s',(select proconfig::text from pg_proc where oid='private.group_command(uuid,text,integer,jsonb)'::regprocedure),'{"search_path=\"\"",lock_timeout=3s}');
 select pg_temp.eq('worker_retention keeps search_path and lock_timeout 3s',(select proconfig::text from pg_proc where oid='private.worker_retention(boolean)'::regprocedure),'{"search_path=\"\"",lock_timeout=3s}');
 select pg_temp.eq('can_view_media and check_lms_integrity carry search_path only',(select string_agg(proconfig::text,' ' order by proname) from pg_proc where oid in ('private.can_view_media(uuid)'::regprocedure,'private.check_lms_integrity()'::regprocedure)),'{"search_path=\"\""} {"search_path=\"\""}');
+-- can_view_media was replaced again, for its plan only, by 20261228120000_can_view_media_plan.sql (it was 208dab0fa9572cf572d54ce3124e0f27 after 20261226120000).
 select pg_temp.eq('the four replaced functions have exactly their pinned md5',(select string_agg(f||' '||pg_temp.md5of(f),' | ' order by f) from unnest(array['private.can_view_media(uuid)','private.check_lms_integrity()','private.group_command(uuid,text,integer,jsonb)','private.worker_retention(boolean)']) f),
- 'private.can_view_media(uuid) 208dab0fa9572cf572d54ce3124e0f27 | private.check_lms_integrity() 22d2ca59829502f41a0e867364a82e6f | private.group_command(uuid,text,integer,jsonb) c24e94c34c648788ffbda7ce7f9add78 | private.worker_retention(boolean) 25662bbdea520faa3d7e373e794c9c8f');
+ 'private.can_view_media(uuid) 1b91b348d3aec0ef6c89314701b571dc | private.check_lms_integrity() 22d2ca59829502f41a0e867364a82e6f | private.group_command(uuid,text,integer,jsonb) c24e94c34c648788ffbda7ce7f9add78 | private.worker_retention(boolean) 25662bbdea520faa3d7e373e794c9c8f');
 
 -- ===== 2. A4-06: one stream_label update in group_command, and it is the one after the branches =====
 select pg_temp.eq('A4-06 group_command writes stream_label once',pg_temp.occ(pg_temp.src('private.group_command(uuid,text,integer,jsonb)'),'stream_label=case')::text,'1');
