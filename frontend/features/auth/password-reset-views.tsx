@@ -126,7 +126,6 @@ export function ResetPasswordView(props: ResetViewProps) {
     <p className="d-strength-text" role="status">{t('pr.reset.strength', { level: t(levelKeys[level]) })}</p>
    </div>}
    <Field label={t('pr.reset.confirm')} required type={confirmShown ? 'text' : 'password'} autoComplete="new-password" dir="ltr" value={confirm} onChange={(e) => onConfirm(e.target.value)} trailing={confirmToggle} error={confirmError} hint={confirm.length > 0 && !confirmError ? t(matches ? 'pr.reset.match' : 'pr.reset.mismatch') : undefined} />
-   <p className="d-field-hint">{t('pr.reset.strength_tip')}</p>
    {state.notice && <p role="alert" className="d-notice d-auth-message">{state.notice === 'weak' ? t('pr.reset.weak_server') : t('pr.reset.network')}</p>}
    <Button type="submit" variant="primary" size="lg" block>{busy ? t('pr.reset.saving') : t('pr.reset.save')}</Button>
   </fieldset></form>

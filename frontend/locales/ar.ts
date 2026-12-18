@@ -2710,7 +2710,6 @@ export const ar: Record<keyof typeof en, string> = {
   "pr.reset.s2": "مقبولة",
   "pr.reset.s3": "جيدة",
   "pr.reset.s4": "قوية",
-  "pr.reset.strength_tip": "امزج بين الكلمات والأرقام والرموز لكلمة مرور أقوى.",
   "pr.reset.save": "حفظ كلمة المرور الجديدة",
   "pr.reset.saving": "جارٍ الحفظ…",
   "pr.reset.too_short": "استخدم 8 أحرف على الأقل مع رقم.",

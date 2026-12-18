@@ -2710,7 +2710,6 @@ export const en = {
   "pr.reset.s2": "okay",
   "pr.reset.s3": "good",
   "pr.reset.s4": "strong",
-  "pr.reset.strength_tip": "Mix words, numbers, and symbols for a stronger password.",
   "pr.reset.save": "Save new password",
   "pr.reset.saving": "Saving…",
   "pr.reset.too_short": "Use at least 8 characters with a number.",

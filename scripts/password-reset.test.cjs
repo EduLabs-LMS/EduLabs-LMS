@@ -501,7 +501,7 @@ test('screens: every state shows its own words in English and in Arabic, never a
   ['forgot rate limited', () => forgot({ error: 'wait' }), ['pr.forgot.wait']],
   ['forgot bad email', () => forgot({ error: 'bad_email', email: 'x' }), ['pr.forgot.bad_email']],
   ['reset checking', () => resetView(S('checking')), ['pr.reset.title', 'pr.reset.checking']],
-  ['reset ready', () => resetView(S('ready'), { password: 'a-long-enough-1', confirm: 'a-long-enough-1' }), ['pr.reset.new', 'pr.reset.confirm', 'pr.reset.save', 'pr.reset.rule', 'pr.reset.match', 'pr.reset.strength_tip']],
+  ['reset ready', () => resetView(S('ready'), { password: 'a-long-enough-1', confirm: 'a-long-enough-1' }), ['pr.reset.new', 'pr.reset.confirm', 'pr.reset.save', 'pr.reset.rule', 'pr.reset.match']],
   ['reset saving', () => resetView(S('saving')), ['pr.reset.saving']],
   ['reset done', () => resetView(S('done')), ['pr.reset.done_title', 'pr.reset.done', 'pr.reset.signin']],
   ['reset expired', () => resetView(S('expired')), ['pr.reset.expired_title', 'pr.reset.expired', 'pr.reset.new_link']],
