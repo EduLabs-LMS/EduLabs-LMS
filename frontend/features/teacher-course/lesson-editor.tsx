@@ -327,7 +327,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
       <div className="d-content-head">
         <div className="d-stack-xs">
           <h2 id="le-p" className="d-section"><L id="tc.editor.parts" /></h2>
-          <span data-parts-summary className="d-meta">{parts.length ? `${countWord(t, 'part', parts.length)} · ${t('tc.editor.parts_hint')}` : t('tc.editor.no_parts')}</span>
+          <span data-parts-summary className="d-meta">{parts.length ? countWord(t, 'part', parts.length) : t('tc.editor.no_parts')}</span>
         </div>
         {canEdit && !adding && <Button variant="secondary" data-add-part data-tour="add-part" data-focus="add-part" disabled={Boolean(busy)} onClick={() => { setAdding(true); setNewTitle(''); setNewTitleError(false); setShown(null); focusOn('new-part'); }}><Icon name="plus" size={18} /><L id="tc.editor.add_part" /></Button>}
       </div>
@@ -358,7 +358,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
                 <Field label={<L id="tc.editor.part_title" />} data-part-title-input data-focus={`title-${part.id}`} dir="auto" value={draft.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
                   error={titleError?.at === part.id ? t(titleError.words, { max: LESSON_TITLE_MAX }) : undefined}
                   onChange={e => { setPartText(current => ({ ...current, [part.id]: { ...draft, title: e.target.value } })); setTitleError(null); }} />
-                <TextArea id={`le-notes-${part.id}`} label={<L id="tc.editor.notes" />} hint={<L id="tc.editor.notes_hint" />} value={draft.description} data={{ 'data-part-notes': '' }}
+                <TextArea id={`le-notes-${part.id}`} label={<L id="tc.editor.notes" />} value={draft.description} data={{ 'data-part-notes': '' }}
                   onChange={value => setPartText(current => ({ ...current, [part.id]: { ...draft, description: value } }))} />
                 <div className="d-actions">
                   <Button type="submit" data-part-save data-focus={`save-${part.id}`} aria-disabled={!dirty || undefined} disabled={Boolean(busy)}>{working(part.id) && dirty ? spinner(part.id) : null}<L id="tc.editor.save_part" /></Button>

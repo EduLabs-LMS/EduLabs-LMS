@@ -144,7 +144,6 @@ function NeedsAttention({ unsaved, waiting, homework, retry }: { unsaved: HomeDa
           <IconBadge name="students" tone="info" />
           <span className="d-row-body">
             <span className="d-label"><L id={asking === 1 ? 'th.attention.asked_one' : 'th.attention.asked_many'} values={{ count: number(asking) }} /></span>
-            <span className="d-meta"><L id="th.attention.waiting_meta" /></span>
           </span>
           <span className="d-row-action-link"><L id="th.attention.review" /></span>
         </Link>
@@ -239,7 +238,7 @@ function FirstVisit({ data }: { data: HomeData }) {
   const [how, setHow] = useState(false);
   return <div data-first-visit className="d-page">
     <FirstRunWalkthrough pending={data.firstRun === true} />
-    <PageHeader title={<L id="th.first.title" />} pill={data.demo ? <DemoLabel /> : undefined} meta={<L id="th.first.intro" />} />
+    <PageHeader title={<L id="th.first.title" />} pill={data.demo ? <DemoLabel /> : undefined} />
     <section aria-labelledby="th-first-step" data-first-hero className="d-hero">
       <div className="d-hero-text">
         <p className="d-hero-eyebrow"><L id="th.first.eyebrow" /></p>
@@ -256,7 +255,7 @@ function FirstVisit({ data }: { data: HomeData }) {
       <NextSession data={data.sessions} facts={data.nextFacts} retry={retry} now={now} emptyId="th.first.next" />
       <Updates data={data.updates} retry={retry} />
     </div>
-    <p className="d-body"><L id="th.first.help" /> <Link href="/support" className="d-focus font-bold underline underline-offset-4"><L id="th.first.help_link" /></Link>. <L id="th.first.help_end" /></p>
+    <p className="d-body"><L id="th.first.help" /> <Link href="/support" className="d-focus font-bold underline underline-offset-4"><L id="th.first.help_link" /></Link>.</p>
   </div>;
 }
 

@@ -29,7 +29,6 @@ export function WalkthroughAgain() {
   }
   return <section aria-labelledby="ts-walkthrough-h" data-walkthrough-again data-tour="walkthrough-again" className="d-card d-card--pad d-stack">
     <h2 id="ts-walkthrough-h" className="d-section"><L id="helper.again.title" /></h2>
-    <p className="d-meta"><L id="helper.again.body" /></p>
     <Button type="button" data-walkthrough-again-button className="d-self-start" disabled={busy} onClick={() => void again()}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="helper.again.button" /></Button>
     {error && <p role="alert" data-walkthrough-again-error className="d-field-error"><L id={error} /></p>}
   </section>;

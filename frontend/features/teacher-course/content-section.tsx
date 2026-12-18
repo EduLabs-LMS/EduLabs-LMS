@@ -330,7 +330,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
   };
 
   const summary = <span data-content-summary className="d-meta">
-    {countWord(t, 'chapter', tree.length)} · {totalLessons ? countWord(t, 'lesson', totalLessons) : t('tc.content.no_lessons')}{canEdit && !phone ? ` · ${t('tc.content.hint_drag')}` : ''}
+    {countWord(t, 'chapter', tree.length)} · {totalLessons ? countWord(t, 'lesson', totalLessons) : t('tc.content.no_lessons')}
   </span>;
 
   return <div ref={root} className="d-stack-lg">
@@ -358,7 +358,6 @@ export function CourseContent({ courseId }: { courseId: string }) {
       {canEdit && form?.type === 'add_chapter' && nameForm(ADD_CHAPTER, t('tc.content.new_chapter'), t('tc.content.add'), 120, () => closeForm({ id: ADD_CHAPTER, part: 'button' }))}
       {failureBox(ADD_CHAPTER)}
     </section>
-    {structure && <p data-content-note className="d-content-line"><Icon name="info" /><span><L id="tc.content.note" /></span></p>}
     <p role="status" data-content-live className="sr-only">{live}</p>
     {dialog}
   </div>;
@@ -410,7 +409,6 @@ function RowPopups({ popup, tree, busy, onClosed, close, setPopup, confirmDelete
           </button>; })}
       </div>
       {actions.filter(a => a.note).map(a => <p key={a.key} id={`sheet-note-${a.key}`} data-action-note={a.key} className="d-meta">{a.note}</p>)}
-      {!chapter && !actions.some(a => a.note) && <p className="d-meta"><L id="tc.content.sheet_note" /></p>}
     </Dialog>;
   }
 

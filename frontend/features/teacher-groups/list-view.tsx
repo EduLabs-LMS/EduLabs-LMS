@@ -75,7 +75,7 @@ export function TeacherGroupsList() {
 
   const subtitle = overview.state === 'ready'
     ? <L id="tg.filter.active" values={{ count: number(counts.active) }} />
-    : <L id="tg.intro" />;
+    : undefined;
 
   return <div data-teacher-groups className="d-page">
     <PageHeader

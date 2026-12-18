@@ -160,9 +160,8 @@ function CourseSettings({ course }: { course: CoursePageData }) {
       <div className="d-field">
         <label htmlFor="tc-about" className="d-field-label"><L id="tc.settings.about" /></label>
         <textarea id="tc-about" data-course-about dir="auto" rows={4} value={description} aria-invalid={problem === 'about_long' || undefined}
-          aria-describedby={problem === 'about_long' ? 'tc-about-hint tc-about-error' : 'tc-about-hint'} className="d-field-input d-textarea"
+          aria-describedby={problem === 'about_long' ? 'tc-about-error' : undefined} className="d-field-input d-textarea"
           onChange={e => { setDescription(e.target.value); setProblem(null); setError(null); }} />
-        <p id="tc-about-hint" className="d-field-hint"><L id="tc.settings.about_hint" /></p>
         {problem === 'about_long' && <p id="tc-about-error" role="alert" className="d-field-error"><L id="tc.settings.too_long" values={{ max: COURSE_DESCRIPTION_MAX }} /></p>}
       </div>
       <div className="d-actions">

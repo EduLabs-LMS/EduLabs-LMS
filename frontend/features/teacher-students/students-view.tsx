@@ -66,7 +66,7 @@ export function TeacherStudentsView({ canInvite }: { canInvite: boolean }) {
   const counted = roster.phase === 'ready' && !filtered && offeringRows !== null && roster.shown.length > 0;
   const meta = counted
     ? <><L id={roster.more || roster.capped ? 'ts.students.count_more' : 'tg.card.students'} values={{ count: new Set(roster.shown.map(e => e.row.user_id)).size }} /> · <L id={courseCount === 1 ? 'ts.students.course_one' : 'ts.students.courses_count'} values={{ count: courseCount }} /></>
-    : <L id="ts.students.intro" />;
+    : undefined;
 
   return <div data-teacher-students className="d-page">
     <PageHeader title={<L id="ts.students.title" />} meta={meta} primary={canInvite ? { key: 'invite', href: INVITE, label: <L id="ts.students.invite" />, data: { 'data-invite-students': '', 'data-tour': 'invite-students' } } : undefined} />

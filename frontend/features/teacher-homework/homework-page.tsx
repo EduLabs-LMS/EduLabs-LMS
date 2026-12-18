@@ -163,10 +163,7 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
 
   function toCorrect(rows: PortalRow[], small: boolean) {
     return <section aria-labelledby="hw-correct" data-to-correct data-tour="homework-to-correct" className="d-stack-sm">
-      <div className="d-stack-xs">
-        <h2 id="hw-correct" className="d-section"><L id="hw.to_correct" /></h2>
-        <p className="d-meta"><L id="hw.to_correct_note" /></p>
-      </div>
+      <h2 id="hw-correct" className="d-section"><L id="hw.to_correct" /></h2>
       {rows.length === 0 ? <p data-state="empty" className="d-body"><L id="hw.to_correct_empty" /></p>
         : <ul className="d-list">{rows.map(row => <li key={row.id} data-correct-row={row.id} className="d-row d-row--action">
           <span className="d-row-body">

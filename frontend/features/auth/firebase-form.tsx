@@ -92,7 +92,6 @@ export function FirebaseForm({register=false}:{register?:boolean}){
    </div>
    <header className="d-auth-head">
     <h1 className="d-title">{t(register?'auth.signup.title':'auth.signin.title')}</h1>
-    <p className="d-auth-sub">{t(register?'auth.signup.sub':'auth.signin.sub')}</p>
    </header>
    <div className="d-auth-providers">
     <Button block size="lg" variant="secondary" disabled={busy||loading} onClick={()=>void provider('google')}><GoogleIcon/>{t('auth.continue_google')}</Button>
@@ -100,7 +99,7 @@ export function FirebaseForm({register=false}:{register?:boolean}){
    </div>
    <div className="d-auth-or" aria-hidden="true"><span>{t('auth.or')}</span></div>
    <form onSubmit={e=>{e.preventDefault();void submit();}} className="d-auth-form"><fieldset disabled={busy||loading} className="d-auth-fields">
-    {register&&<><AvatarPicker design file={photo} onChange={setPhoto}/><div className="d-auth-names"><Field label={t('account.first_name')} required maxLength={60} autoComplete="given-name" value={firstName} onChange={e=>setFirstName(e.target.value)}/><Field label={t('account.last_name')} required maxLength={60} autoComplete="family-name" value={lastName} onChange={e=>setLastName(e.target.value)}/></div><p className="d-field-hint">{t('auth.photo_privacy')}</p></>}
+    {register&&<><AvatarPicker design file={photo} onChange={setPhoto}/><div className="d-auth-names"><Field label={t('account.first_name')} required maxLength={60} autoComplete="given-name" value={firstName} onChange={e=>setFirstName(e.target.value)}/><Field label={t('account.last_name')} required maxLength={60} autoComplete="family-name" value={lastName} onChange={e=>setLastName(e.target.value)}/></div></>}
     <Field label={t('pr.forgot.email')} required type="email" inputMode="email" dir="ltr" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={e=>setEmail(e.target.value)}/>
     <Field label={t('auth.password')} required type={show?'text':'password'} minLength={register?12:undefined} dir="ltr" autoComplete={register?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)} trailing={<button type="button" aria-label={show?t('auth.hide_password'):t('auth.show_password')} aria-pressed={show} className="d-field-toggle" onClick={()=>setShow(!show)}>{show?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button>}/>
     {register&&<><Field label={t('auth.confirm_password')} required type={show?'text':'password'} dir="ltr" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} aria-invalid={!!confirm&&password!==confirm}/><p className="d-field-hint">{t('auth.password_rule')}{confirm?` ${password===confirm?t('auth.passwords_match'):t('auth.passwords_mismatch')}`:''}</p></>}

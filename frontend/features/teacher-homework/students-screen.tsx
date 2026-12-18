@@ -54,7 +54,6 @@ export function HomeworkStudentsScreen({ homeworkId }: { homeworkId: string }) {
         {t('hw.s.summary', { handed: number(counts.handedIn), total: number(counts.total), late: number(counts.late) })}
         {hw?.usesMarks && <> · {counts.averageScore === null ? t('hw.average_none') : t('hw.average', { score: number(counts.averageScore), max: number(hw.totalMarks) })}</>}
       </p>}
-      <p className="d-meta"><L id="hw.s.read_only" /></p>
     </header>
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
     {!data && !failure && <div role="status" data-state="loading" className="d-card d-card--pad d-stack-sm">{[0, 1, 2].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}<span className="sr-only"><L id="th.state.loading" /></span></div>}

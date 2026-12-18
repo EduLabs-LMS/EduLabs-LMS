@@ -216,17 +216,16 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   const currentCourse = courses.find(c => c.id === state.courseId);
   if (currentCourse && !courseOptions.some(o => o.value === `${currentCourse.id}:${state.offeringId}`)) courseOptions.push({ value: `${currentCourse.id}:${state.offeringId}`, label: <bdi dir="auto">{currentCourse.title}</bdi> });
 
-  const details = <Card title="hw.w.step.details" hint="hw.w.details_hint">
+  const details = <Card title="hw.w.step.details">
     <Field label={<L id="hw.w.title" />} value={state.title} maxLength={200} dir="auto" autoComplete="off" onChange={e => change(s => ({ ...s, title: e.target.value }))} data-field="title" />
     <label className="d-field" data-field="course"><span className="d-field-label"><L id="hw.w.course" /></span>
       <Select value={state.courseId ? `${state.courseId}:${state.offeringId}` : ''} placeholder={t('hw.w.course_pick')} disabled={fixed} aria-describedby={fixed ? 'hw-fixed' : undefined} options={courseOptions}
         onChange={v => { const [c, o] = v.split(':'); change(s => chooseCourse(s, c, o)); }} />
     </label>
     <label className="d-field" data-field="lesson"><span className="d-field-label"><L id="hw.w.lesson" /></span>
-      <Select value={state.lessonId} placeholder={t('hw.w.lesson_pick')} disabled={fixed || !structure} aria-describedby={fixed ? 'hw-fixed' : 'hw-lesson-hint'}
+      <Select value={state.lessonId} placeholder={t('hw.w.lesson_pick')} disabled={fixed || !structure} aria-describedby={fixed ? 'hw-fixed' : undefined}
         options={lessons.map(l => ({ value: l.id, label: <>{t('tc.content.chapter_n', { n: l.chapter })} · <bdi dir="ltr">{l.label}</bdi> <bdi dir="auto">{l.title}</bdi>{l.status === 'draft' ? ` · ${t('tc.content.draft')}` : ''}</> }))}
         onChange={v => change(s => ({ ...s, lessonId: v }))} />
-      <span id="hw-lesson-hint" className="d-field-hint"><L id="hw.w.lesson_hint" /></span>
     </label>
     {fixed && <p id="hw-fixed" className="d-meta" data-fixed={state.locked ? 'started' : 'versioned'}><L id={fixedWhy} /></p>}
     {structureFailed && <p role="alert" className="d-field-error"><L id="tc.content.failed" /></p>}
@@ -247,7 +246,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
 
   const deadline = wizardDeadline(state);
   const essayCount = state.questions.filter(x => x.kind === 'essay').length;
-  const rules = <Card title="hw.w.step.rules" hint="hw.w.rules_hint">
+  const rules = <Card title="hw.w.step.rules">
     {state.locked && <p className="d-content-line" data-use-change-deadline><Icon name="info" /><span><L id="hw.w.locked_deadline" /> <Link href="/teacher/homework" className="d-inline-link"><L id="hw.action.deadline" /></Link></span></p>}
     <fieldset className="d-stack-xs" data-deadline>
       <legend className="d-field-label"><L id="hw.w.deadline" /></legend>
@@ -279,7 +278,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
 
   const ruleKey: Record<ReturnType<typeof solutionsRule>, MessageKey> = { after_hand_in: 'hw.w.rule.after_hand_in', after_last_try: 'hw.w.rule.after_last_try' };
   const video = files.find(f => f.kind === 'video');
-  const solutions = <Card title="hw.w.step.solutions" hint="hw.w.solutions_hint">
+  const solutions = <Card title="hw.w.step.solutions">
     <p className="d-content-line" data-solutions-rule><Icon name="info" /><span>{t(ruleKey[solutionsRule(state)], { n: state.maxTries })}</span></p>
     <TextArea label={<><L id="hw.w.solution_text" /> <span className="d-meta"><L id="hw.w.optional" /></span></>} value={state.solutionText} maxLength={20000} rows={3} onChange={v => change(s => ({ ...s, solutionText: v }))} data="solution-text" />
     <div className="d-stack-xs" data-solution-files>
@@ -362,9 +361,9 @@ function Frame({ title, status, phone = false, step, onStep, children }: { title
   </div>;
 }
 
-function Card({ title, hint, children }: { title: MessageKey; hint: MessageKey; children: ReactNode }) {
+function Card({ title, hint, children }: { title: MessageKey; hint?: MessageKey; children: ReactNode }) {
   return <section aria-labelledby="hw-card" className="d-stack d-stretch" data-wizard-card>
-    <div className="d-stack-xs"><h2 id="hw-card" className="d-section"><L id={title} /></h2><p className="d-meta"><L id={hint} /></p></div>
+    <div className="d-stack-xs"><h2 id="hw-card" className="d-section"><L id={title} /></h2>{hint && <p className="d-meta"><L id={hint} /></p>}</div>
     {children}
   </section>;
 }

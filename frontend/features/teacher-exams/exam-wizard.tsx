@@ -205,7 +205,7 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
   if (currentCourse && state.offeringId && !courseOptions.some(o => o.value === `${currentCourse.id}:${state.offeringId}`)) courseOptions.push({ value: `${currentCourse.id}:${state.offeringId}`, label: <bdi dir="auto">{currentCourse.title}</bdi> });
 
   // -- Details
-  const details = <Card title="ex.w.step.details" hint={state.kind === 'paper' ? 'ex.w.details_hint_paper' : 'ex.w.details_hint'}>
+  const details = <Card title="ex.w.step.details">
     <ChoiceGroup label={t('ex.w.kind')} value={state.kind} columns={2} disabled={fixed} reason={fixed ? t('ex.w.kind_fixed') : undefined} onChange={kind => change(s => ({ ...s, kind, questions: kind === 'online' && !s.questions.length ? [newExamQuestion('choice', ids)] : s.questions }))} data-field="kind" options={[
       { value: 'online', label: t('ex.kind.online'), description: t('ex.kind.online_hint'), 'data-kind': 'online' },
       { value: 'paper', label: t('ex.kind.paper'), description: t('ex.kind.paper_hint'), 'data-kind': 'paper' },
@@ -224,7 +224,6 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
           {on && <Icon name="check" size={14} />}{t('tc.content.chapter_n', { n: c.number })}{c.title && <> · <bdi dir="auto">{c.title}</bdi></>}</button>; })}
       </div>
       {structureFailed && <p role="alert" className="d-field-error"><L id="tc.content.failed" /></p>}
-      <p className="d-meta"><L id="ex.w.chapters_hint" /></p>
     </fieldset>
     {state.kind === 'paper' && <div className="d-field-pair">
       <Field type="number" inputMode="numeric" min={1} max={PAPER_MAX} label={<L id="ex.w.max_marks" />} value={String(state.maxMarks)} onChange={e => change(s => ({ ...s, maxMarks: Math.round(Number(e.target.value)) || 0 }))} data-field="max-marks" />
@@ -242,7 +241,7 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
 
   // -- When
   const opens = opensIso(state), closes = closesIso(state);
-  const when = <Card title="ex.w.step.when" hint="ex.w.when_hint">
+  const when = <Card title="ex.w.step.when">
     <ChoiceGroup label={t('ex.w.timing')} value={state.timing} onChange={timing => change(s => ({ ...s, timing }))} data-field="timing" options={[
       { value: 'per_group', label: t('ex.timing.per_group'), description: t('ex.timing.per_group_hint'), 'data-timing': 'per_group' },
       { value: 'same_time', label: t('ex.timing.same_time'), description: t('ex.timing.same_time_hint'), 'data-timing': 'same_time' },
@@ -289,7 +288,7 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
 
   // -- Rules
   const essays = hasEssays(state);
-  const rules = <Card title="ex.w.step.rules" hint="ex.w.rules_hint">
+  const rules = <Card title="ex.w.step.rules">
     <ChoiceGroup label={t('ex.w.tries')} value={state.tries} onChange={tries => change(s => ({ ...s, tries }))} data-field="tries" options={[
       { value: 'one_time', label: t('ex.tries.one'), description: t('ex.tries.one_hint'), 'data-tries': 'one_time' },
       { value: 'fix_mistakes', label: t('ex.tries.fix'), description: t('ex.tries.fix_hint'), 'data-tries': 'fix_mistakes' },
@@ -461,9 +460,9 @@ function Frame({ title, status, phone = false, steps, step, kind, children }: { 
   </div>;
 }
 
-function Card({ title, hint, children }: { title: MessageKey; hint: MessageKey; children: ReactNode }) {
+function Card({ title, hint, children }: { title: MessageKey; hint?: MessageKey; children: ReactNode }) {
   return <section aria-labelledby="ex-card" className="d-stack d-stretch" data-wizard-card>
-    <div className="d-stack-xs"><h2 id="ex-card" className="d-section"><L id={title} /></h2><p className="d-meta"><L id={hint} /></p></div>
+    <div className="d-stack-xs"><h2 id="ex-card" className="d-section"><L id={title} /></h2>{hint && <p className="d-meta"><L id={hint} /></p>}</div>
     {children}
   </section>;
 }

@@ -25,7 +25,6 @@ export function SpaceNames({ spaces }: { spaces: SpaceRow[] }) {
   if (!spaces.length) return null;
   return <section aria-labelledby="ts-space-h" data-space-names data-tour="space-name" className="d-card d-card--pad d-stack">
     <h2 id="ts-space-h" className="d-section"><L id="ts.space.title" /></h2>
-    <p className="d-meta"><L id="ts.space.intro" /></p>
     <ul className="d-list">
       {spaces.map(s => <li key={s.id} data-space={s.id} className={editing === s.id ? 'd-space-editing' : 'd-row'}>
         {editing === s.id

@@ -324,6 +324,5 @@ function ExamPhoto({ examId, id, n }: { examId: string; id: string; n: number })
     {url && <a href={url} target="_blank" rel="noreferrer noopener" className="d-focus d-correct-photo" data-photo-open>
       {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, shown exactly as sent */}
       <img src={url} alt={t('hw.c.photo_alt', { n })} referrerPolicy="no-referrer" /></a>}
-    <p className="d-meta"><L id="hw.c.photo_note" /></p>
   </div>;
 }
