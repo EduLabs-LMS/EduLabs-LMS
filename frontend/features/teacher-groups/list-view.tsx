@@ -171,5 +171,5 @@ function GroupRowItem({ group, course, onNear }: { group: StudyGroup; course: st
 
 export function Students({ value }: { value: ReturnType<typeof studentsCount> }) {
   if (value.more) return <L id="tg.card.students_more" values={{ count: value.count }} />;
-  return value.capacity ? <L id="tg.card.students_of" values={{ count: value.count, capacity: value.capacity }} /> : <L id="tg.card.students" values={{ count: value.count }} />;
+  return <L id="tg.card.students" values={{ count: value.count }} />;
 }

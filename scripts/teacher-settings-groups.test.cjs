@@ -272,7 +272,7 @@ test('group screens: Create, Edit, add and remove send what the contract and the
  assert.match(view, /group\.status === 'active' && group\.instructor && <Button type="button" data-edit-group/, 'Edit is for the instructor of an active Group'); assert.match(view, /editing && group\.status === 'active' && group\.instructor/, 'the address cannot open the form for anyone else');
  assert.match(view, /const canChange = group\.status === 'active' && group\.staff/);
  assert.match(list, /href: '\/teacher\/groups\/new'.*'data-create-group': '', 'data-tour': 'create-group'/); assert.match(list, /data-create-group-empty/);
- for (const target of ['group-course', 'group-name', 'group-place', 'weekly-times', 'group-capacity', 'save-group']) assert.match(form, new RegExp(`data-tour="${target}"`), target);
+ for (const target of ['group-course', 'group-name', 'group-place', 'weekly-times', 'save-group']) assert.match(form, new RegExp(`data-tour="${target}"`), target);
  for (const target of ['edit-group', 'add-student', 'student-rows', 'eligible-students']) assert.match(view, new RegExp(`data-tour="${target}"`), target);
  assert.match(view, /'data-tour': 'remove-student'/, 'remove-student, on the button of the row\'s menu');
  assert.doesNotMatch(form, /offering_id|offering_name\}.*tg\.form/, 'the run never reaches a label');

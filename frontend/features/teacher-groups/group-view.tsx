@@ -5,7 +5,6 @@ import { useSwr } from '@/frontend/lib/use-swr';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { ActionMenu, type MenuAction } from '@/frontend/components/design/action-menu';
-import { AttendanceBar } from '@/frontend/components/design/attendance-bar';
 import { Avatar } from '@/frontend/components/design/avatar';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { Countdown } from '@/frontend/components/design/countdown';
@@ -25,11 +24,13 @@ import { classHref, isLiveClass, liveClassOpenAt } from '@/shared/live-class';
 import { useLiveClassOn } from '@/frontend/features/live-class/use-live-class';
 import { NEEDS_SHOWN, attendanceSummary, cairoFields, currentMembers, groupSessions, inviteHref, studentsByName, type GroupRefusal, type WeeklyTime } from '@/shared/teacher-groups';
 import type { MessageKey } from '@/frontend/locales/messages';
+import type { GroupReport, StudentLine } from '@/shared/contracts/teacher-reports';
 import { GroupCallError, groupCall, isAbort } from './api';
-import { readAttendanceTotals, type Totals } from './attendance-totals';
 import { useCourseTitles } from './course-titles';
 import { EditGroup } from './group-form';
-import { GroupReportPanel } from '@/frontend/features/teacher-reports/group-report';
+import { readGroupReport } from '@/frontend/features/teacher-reports/api';
+import { GroupReportPanel, studentHref } from '@/frontend/features/teacher-reports/group-report';
+import { usePct } from '@/frontend/features/teacher-reports/parts';
 import { GroupError, Loading, ModeLabel, ModePill, WeeklyTimes, asError, useCommand } from './parts';
 import { GroupBodySkeleton, PanelSkeleton } from './skeletons';
 
@@ -115,7 +116,6 @@ function Details({ group, schedules, editing, onEditing, onChanged }: { group: S
       <dl className="d-details-dl">
         <div className="d-details-row"><dt><L id="tg.details.weekly" /></dt><dd><WeeklyTimes items={schedules} /></dd></div>
         <div className="d-details-row"><dt><L id="tg.details.place" /></dt><dd className="d-stack-sm"><ModePill mode={group.mode} />{group.mode === 'center' && group.location && <span className="d-wrap"><bdi dir="auto">{group.location}</bdi></span>}</dd></div>
-        <div className="d-details-row"><dt><L id="tg.details.capacity" /></dt><dd>{group.capacity ?? <L id="tg.details.unlimited" />}</dd></div>
         {group.mode === 'online' && <div className="d-details-row"><dt><L id="tg.details.join" /></dt><dd className="d-wrap-all">{group.join_url ? <a href={group.join_url} target="_blank" rel="noopener noreferrer" className="d-inline-link">{group.join_url}</a> : none}</dd></div>}
         {group.instructions && <div className="d-details-row"><dt><L id="tg.details.instructions" /></dt><dd className="d-wrap d-pre">{group.instructions || none}</dd></div>}
       </dl>
@@ -335,14 +335,40 @@ function RescheduleSession({ s, group, now, onClose, onDone }: { s: GroupSession
   </form>;
 }
 
-/** The students' attendance in this Group. A viewer who is not staff has no such read. */
-function useAttendanceTotals(groupId: string, enabled: boolean, revision: number) {
-  const read = useCallback((signal: AbortSignal): Promise<Totals> => enabled ? readAttendanceTotals(groupId, signal) : Promise.resolve({ totals: new Map(), truncated: false }), [groupId, enabled]);
-  const swr = useSwr<Totals, GroupCallError>(`group:${groupId}:attendance`, read, asError);
+/** Per-student TL;DR figures in this Group (attendance, homework, exams) from the staff Group report read. */
+function useGroupStudentTldr(groupId: string, enabled: boolean, revision: number) {
+  const read = useCallback((signal: AbortSignal): Promise<GroupReport | null> => enabled ? readGroupReport(groupId, 'all', signal) : Promise.resolve(null), [groupId, enabled]);
+  const swr = useSwr<GroupReport | null, GroupCallError>(`group:${groupId}:report:all`, read, asError);
   const seen = useRef(revision);
   const { retry } = swr;
   useEffect(() => { if (seen.current !== revision) { seen.current = revision; retry(); } }, [revision, retry]);
   return swr;
+}
+
+function StudentTldr({ line }: { line: StudentLine | undefined }) {
+  const { number } = useLanguage();
+  const pct = usePct();
+  const hasAny = line && (line.attendance.total > 0 || line.homework.given > 0 || line.exams.count > 0 || line.exams.absent > 0);
+  if (!hasAny) return <span className="d-meta" data-student-tldr-empty><L id="tg.students.tldr.none" /></span>;
+  const attTone = (line.attendance.total - line.attendance.present >= 2) || (line.attendance.pct !== null && line.attendance.pct < 60)
+    ? 'warning'
+    : line.attendance.present === line.attendance.total ? 'success' : 'neutral';
+  const hwTone = line.homework.missing > 0 && line.homework.done === 0
+    ? 'danger'
+    : line.homework.missing > 0 ? 'warning'
+    : line.homework.done >= line.homework.given ? 'success' : 'neutral';
+  const examTone = line.exams.pct === null
+    ? 'danger'
+    : line.exams.pct < 50 ? 'danger'
+    : line.exams.pct < 70 || line.exams.absent > 0 ? 'warning'
+    : line.exams.pct >= 80 ? 'success' : 'neutral';
+  return <span className="d-student-tldr" data-student-tldr>
+    {line.attendance.total > 0 && <StatusPill tone={attTone} data-tldr="attendance"><L id="tg.students.tldr.attendance" values={{ present: number(line.attendance.present), total: number(line.attendance.total) }} /></StatusPill>}
+    {line.homework.given > 0 && <StatusPill tone={hwTone} data-tldr="homework"><L id="tg.students.tldr.homework" values={{ done: number(line.homework.done), given: number(line.homework.given) }} /></StatusPill>}
+    {(line.exams.count > 0 || line.exams.absent > 0) && (line.exams.pct !== null
+      ? <StatusPill tone={examTone} data-tldr="exams"><L id={line.exams.absent > 0 ? 'tg.students.tldr.exams_absent' : 'tg.students.tldr.exams'} values={{ score: pct(line.exams.pct), absent: number(line.exams.absent) }} /></StatusPill>
+      : <StatusPill tone="danger" data-tldr="exams"><L id={line.exams.absent === 1 ? 'tg.students.tldr.exam_missed_one' : 'tg.students.tldr.exam_missed'} values={{ count: number(line.exams.absent) }} /></StatusPill>)}
+  </span>;
 }
 
 function StudentsPanel({ group, members, revision, onVersion, onStale }: { group: StudyGroup; members: ReturnType<typeof usePaged<GroupRow>>; revision: number; onVersion: (version: number) => void; onStale: () => void }) {
@@ -350,7 +376,15 @@ function StudentsPanel({ group, members, revision, onVersion, onStale }: { group
   const { data, retry, refresh, more } = members;
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
-  const attendance = useAttendanceTotals(group.id, group.staff, revision);
+  const report = useGroupStudentTldr(group.id, group.staff, revision);
+  const tldrByStudent = useMemo(() => {
+    const map = new Map<string, StudentLine>();
+    if (report.data.state === 'ready' && report.data.value) {
+      for (const line of report.data.value.attention) map.set(line.userId, line);
+      for (const line of report.data.value.everyone) map.set(line.userId, line);
+    }
+    return map;
+  }, [report.data]);
   if (data.state === 'loading') return <div role="status" data-state="loading" className="d-card d-card--pad"><PanelSkeleton /><span className="sr-only"><L id="tg.loading_students" /></span></div>;
   if (data.state === 'error') return <GroupError kind={data.error.kind} onRetry={retry} />;
   const students = studentsByName(currentMembers(data.rows));
@@ -362,35 +396,34 @@ function StudentsPanel({ group, members, revision, onVersion, onStale }: { group
   return <div data-group-students className="d-stack">
     {empty
       ? <div data-state="empty" className="d-card d-card--pad d-stack"><p className="d-body"><L id="tg.students.empty" /></p>{group.instructor && group.status === 'active' && <Link href={inviteHref(group.offering_id)} data-invite-from-group data-tour="invite-students" className={buttonClass('primary')}><L id="ts.students.invite" /></Link>}</div>
-      : <>
-        <h2 className="d-section" data-students-total>{data.hasMore ? <L id="tg.card.students_more" values={{ count: students.length }} /> : group.capacity ? <L id="tg.card.students_of" values={{ count: students.length, capacity: group.capacity }} /> : <L id="tg.card.students" values={{ count: students.length }} />}</h2>
-        <div className="d-groups-bar d-stretch">
-          <div className="d-groups-search"><SearchField label={t('tg.students.search')} value={search} maxLength={160} placeholder={t('tg.students.search')} onChange={e => setSearch(e.target.value)} /></div>
-          {canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
-        </div>
-      </>}
+      : <div className="d-groups-bar d-stretch">
+        <div className="d-groups-search"><SearchField label={t('tg.students.search')} value={search} maxLength={160} placeholder={t('tg.students.search')} onChange={e => setSearch(e.target.value)} /></div>
+        {canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
+      </div>}
     {empty && canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
     {canChange && <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.students.add" />}><AddStudents group={group} present={students.map(r => r.user_id)} full={full} onAdded={changed} onStale={onStale} onClose={() => setAdding(false)} /></Dialog>}
-    {attendance.data.state === 'error' && <GroupError kind={attendance.data.error.kind} onRetry={attendance.retry} />}
-    {filtered.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{filtered.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} attendance={attendance.data} onRemoved={changed} onStale={onStale} />)}</ul>}
+    {report.data.state === 'error' && <GroupError kind={report.data.error.kind} onRetry={report.retry} />}
+    {filtered.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{filtered.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} reportState={report.data.state} tldr={tldrByStudent.get(r.user_id)} onRemoved={changed} onStale={onStale} />)}</ul>}
     {data.hasMore && <Button type="button" data-more-students disabled={data.more === 'loading'} onClick={() => void more()}><Busy on={data.more === 'loading'} /><L id="tg.students.more" /></Button>}
     {data.more instanceof GroupCallError && <GroupError kind={data.more.kind} onRetry={() => void more()} />}
   </div>;
 }
 
-function StudentRow({ row, group, canChange, attendance, onRemoved, onStale }: { row: GroupRow; group: StudyGroup; canChange: boolean; attendance: ReturnType<typeof useAttendanceTotals>['data']; onRemoved: (version: number) => void; onStale: () => void }) {
+function StudentRow({ row, group, canChange, reportState, tldr, onRemoved, onStale }: { row: GroupRow; group: StudyGroup; canChange: boolean; reportState: 'loading' | 'ready' | 'error'; tldr: StudentLine | undefined; onRemoved: (version: number) => void; onStale: () => void }) {
   const { t } = useLanguage();
   const [confirm, setConfirm] = useState(false);
   const { busy, error, run, clear } = useCommand(() => setConfirm(false));
-  const figures = attendance.state === 'ready' ? attendance.value.totals.get(row.user_id) : undefined;
   return <li data-student={row.user_id} className="d-row">
-    <Avatar id={row.user_id} name={row.display_name} />
-    <div className="d-student-body">
-      <span className="d-label d-wrap"><bdi>{row.display_name}</bdi></span>
-      {attendance.state === 'loading'
-        ? <span aria-hidden="true"><DesignSkeleton className="h-4 w-24" /></span>
-        : attendance.state === 'ready' && <AttendanceBar attended={figures?.attended ?? 0} total={figures?.total ?? 0} data-student-attendance={row.user_id} />}
-    </div>
+    <Link href={studentHref(row.user_id, group.offering_id)} data-student-link={row.user_id} className="d-row-link d-focus">
+      <Avatar id={row.user_id} name={row.display_name} />
+      <span className="d-student-body">
+        <span className="d-label d-wrap"><bdi>{row.display_name}</bdi></span>
+        {reportState === 'loading'
+          ? <span aria-hidden="true"><DesignSkeleton className="h-5 w-44" /></span>
+          : reportState === 'ready' && <StudentTldr line={tldr} />}
+      </span>
+      <Icon name="chevron" size={18} className="d-chevron" />
+    </Link>
     {canChange && <ActionMenu label={t('tg.students.remove_named', { name: row.display_name })} triggerData={{ 'data-student-menu': '', 'data-tour': 'remove-student' }} items={[{ key: 'remove', label: <L id="tg.students.remove" />, destructive: true, onSelect: () => setConfirm(true), data: { 'data-remove-student': '' } }]} />}
     <Dialog open={confirm} onOpenChange={on => { if (!on) clear(); setConfirm(on); }} title={<bdi>{row.display_name}</bdi>} description={<L id="tg.students.remove_confirm" values={{ name: row.display_name }} />}
       footer={<>
