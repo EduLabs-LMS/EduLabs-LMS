@@ -1853,46 +1853,51 @@ html[data-design="new"] .d-picker-pop[data-side="top"] {
   html[data-design="new"] .d-menu-trigger {
     transition: background-color 140ms var(--d-ease-fx), border-color 140ms var(--d-ease-fx), border-radius 150ms cubic-bezier(0.2, 0, 0, 1);
   }
+  html[data-design="new"] .d-menu-trigger[data-menu-closing="true"] {
+    transition: background-color 110ms var(--d-ease-fx) 70ms, border-color 110ms var(--d-ease-fx) 70ms, border-radius 110ms cubic-bezier(0.2, 0, 0, 1) 70ms;
+  }
   html[data-design="new"] .d-select-chevron {
     transition: transform 170ms var(--d-spr-fast);
   }
   html[data-design="new"] .d-select-list[data-state="open"],
   html[data-design="new"] .d-picker-pop[data-state="open"],
   html[data-design="new"] .d-menu[data-state="open"] {
-    animation: d-ext-down var(--d-dur-fast) var(--d-spr-fast) both;
+    animation: d-ext-down-open var(--d-dur-fast) var(--d-spr-fast) both;
   }
   html[data-design="new"] .d-select-list[data-state="closed"],
   html[data-design="new"] .d-picker-pop[data-state="closed"],
   html[data-design="new"] .d-menu[data-state="closed"] {
-    animation: d-ext-down-close 145ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: d-ext-down-close 180ms cubic-bezier(0.32, 0, 0.2, 1) both;
     pointer-events: none;
   }
   html[data-design="new"] .d-select-list[data-side="top"][data-state="open"],
   html[data-design="new"] .d-picker-pop[data-side="top"][data-state="open"],
   html[data-design="new"] .d-menu[data-side="top"][data-state="open"] {
-    animation: d-ext-up var(--d-dur-fast) var(--d-spr-fast) both;
+    animation: d-ext-up-open var(--d-dur-fast) var(--d-spr-fast) both;
   }
   html[data-design="new"] .d-select-list[data-side="top"][data-state="closed"],
   html[data-design="new"] .d-picker-pop[data-side="top"][data-state="closed"],
   html[data-design="new"] .d-menu[data-side="top"][data-state="closed"] {
-    animation: d-ext-up-close 145ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: d-ext-up-close 180ms cubic-bezier(0.32, 0, 0.2, 1) both;
     pointer-events: none;
   }
-  @keyframes d-ext-down {
+  @keyframes d-ext-down-open {
     from { opacity: 0.72; clip-path: inset(0 -24px 100% -24px); transform: translateY(-6px); }
     to { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
   }
   @keyframes d-ext-down-close {
-    from { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
-    to { opacity: 0; clip-path: inset(0 -24px 100% -24px); transform: translateY(-4px); }
+    0% { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
+    70% { opacity: 0.92; }
+    100% { opacity: 0; clip-path: inset(0 -24px 100% -24px); transform: translateY(-6px); }
   }
-  @keyframes d-ext-up {
+  @keyframes d-ext-up-open {
     from { opacity: 0.72; clip-path: inset(100% -24px 0 -24px); transform: translateY(6px); }
     to { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
   }
   @keyframes d-ext-up-close {
-    from { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
-    to { opacity: 0; clip-path: inset(100% -24px 0 -24px); transform: translateY(4px); }
+    0% { opacity: 1; clip-path: inset(-24px -24px -24px -24px); transform: translateY(0); }
+    70% { opacity: 0.92; }
+    100% { opacity: 0; clip-path: inset(100% -24px 0 -24px); transform: translateY(6px); }
   }
 
   /* Desktop framed profile dock: smooth, unclipped CSS grid-row expansion & collapse straight upward */
@@ -2453,10 +2458,21 @@ html[data-design="new"] .d-correct-rail .d-correct-student[aria-current="true"] 
   }
 }
 
-html[data-design="new"] .d-menu-trigger[data-state="open"] {
+html[data-design="new"] .d-menu-trigger {
+  border: 1px solid transparent;
+  border-radius: 20px;
+}
+@media (max-width: 767px) {
+  html[data-design="new"] .d-menu-trigger { border-radius: 24px; }
+}
+html[data-design="new"] .d-menu-trigger[data-menu-closing="true"] {
+  position: relative;
+  z-index: 111;
+}
+html[data-design="new"] .d-menu-trigger.d-btn--icon[data-state="open"] {
   background: var(--d-raised);
   color: var(--d-ink);
-  border: 1px solid var(--d-line-2);
+  border-color: var(--d-line-2);
   border-bottom-color: transparent;
   border-start-start-radius: 16px;
   border-start-end-radius: 16px;
@@ -2466,7 +2482,7 @@ html[data-design="new"] .d-menu-trigger[data-state="open"] {
   position: relative;
   z-index: 111;
 }
-html[data-design="new"] .d-menu-trigger[data-state="open"][data-menu-side="top"] {
+html[data-design="new"] .d-menu-trigger.d-btn--icon[data-state="open"][data-menu-side="top"] {
   border-top-color: transparent;
   border-bottom-color: var(--d-line-2);
   border-start-start-radius: 0;

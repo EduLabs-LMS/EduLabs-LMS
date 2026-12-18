@@ -31,7 +31,7 @@ function Problem({ id, problems, of }: { id: string; problems: GroupFormProblem[
  * - Boxless flat layout directly on surface, filled 16 px fields, connected Where segmented control,
  * - Custom in-app Select (Day, Length) + custom in-app TimePicker (Starts) — zero browser pop-outs!
  */
-function GroupFormFields({ form, set, problems }: { form: GroupForm; set: (next: GroupForm) => void; problems: GroupFormProblem[] }) {
+function GroupFormFields({ form, set, problems, showCapacity = true }: { form: GroupForm; set: (next: GroupForm) => void; problems: GroupFormProblem[]; showCapacity?: boolean }) {
   const { t, language } = useLanguage();
   const id = useId();
   const live = useLiveClassOn();
@@ -71,17 +71,18 @@ function GroupFormFields({ form, set, problems }: { form: GroupForm; set: (next:
           <Button type="button" variant="tertiary" className="d-time-remove" data-time-remove aria-label={t('tg.form.remove_time')} title={t('tg.form.remove_time')} onClick={() => set({ ...form, times: form.times.filter((_, n) => n !== i) })}><Trash2 aria-hidden className="h-5 w-5" /></Button>
         </li>)}
       </ul>
-      <div className="d-time-foot">
-        {form.times.length < MAX_WEEKLY_TIMES && <Button type="button" variant="tertiary" data-time-add onClick={() => set({ ...form, times: [...form.times, emptyTime()] })}><Icon name="plus" size={16} /><L id="tg.form.add_time" /></Button>}
-        <p className="d-meta"><L id="tg.form.times_hint" /></p>
-      </div>
+      {form.times.length < MAX_WEEKLY_TIMES && <div className="d-time-foot">
+        <Button type="button" variant="tertiary" data-time-add onClick={() => set({ ...form, times: [...form.times, emptyTime()] })}><Icon name="plus" size={16} /><L id="tg.form.add_time" /></Button>
+      </div>}
       <Problem id={`${id}-pt`} problems={problems} of={['times_required', 'time', 'times_duplicate']} />
     </div>
 
-    <label className="d-field d-capacity-field" htmlFor={`${id}-c`} data-tour="group-capacity"><span className="d-field-label"><L id="tg.form.capacity" /></span>
-      <input id={`${id}-c`} data-group-capacity inputMode="numeric" className={field} value={form.capacity} maxLength={5} onChange={e => set({ ...form, capacity: e.target.value })} aria-invalid={problems.includes('capacity')} aria-describedby={`${id}-ch`} />
-      <span id={`${id}-ch`} className="d-field-hint"><L id="tg.form.capacity_hint" /></span></label>
-    <Problem id={`${id}-pc`} problems={problems} of={['capacity']} />
+    {showCapacity && <>
+      <label className="d-field d-capacity-field" htmlFor={`${id}-c`} data-tour="group-capacity"><span className="d-field-label"><L id="tg.form.capacity" /></span>
+        <input id={`${id}-c`} data-group-capacity inputMode="numeric" className={field} value={form.capacity} maxLength={5} onChange={e => set({ ...form, capacity: e.target.value })} aria-invalid={problems.includes('capacity')} aria-describedby={`${id}-ch`} />
+        <span id={`${id}-ch`} className="d-field-hint"><L id="tg.form.capacity_hint" /></span></label>
+      <Problem id={`${id}-pc`} problems={problems} of={['capacity']} />
+    </>}
   </>;
 }
 
@@ -114,7 +115,7 @@ export function CreateGroupView({ courses }: { courses: { ok: true; value: Cours
     {courses.ok && courses.value.length > 0 && <form data-create-group-form onSubmit={submit} noValidate className="d-form-flat">
       <label className="d-field" htmlFor={`${id}-course`} data-tour="group-course"><span className="d-field-label"><L id="tg.form.course" /></span>
         <Select id={`${id}-course`} data-group-course value={courseId} onChange={setCourseId} options={courses.value.map(c => ({ value: c.courseId, label: c.title }))} /></label>
-      <GroupFormFields form={form} set={setForm} problems={problems} />
+      <GroupFormFields form={form} set={setForm} problems={problems} showCapacity={false} />
       {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} invalidText="tg.create.invalid" onRetry={error.status === null ? () => router.push('/teacher/groups') : undefined} retryLabel="tg.create.see_groups" />}
       <div className="d-form-actions">
         <Link href="/teacher/groups" className={buttonClass('secondary')}><L id="tg.edit.cancel" /></Link>
