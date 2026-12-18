@@ -144,10 +144,11 @@ test('wording: no tenant, program or studio vocabulary reaches a teacher on thes
   .replace(/organization_id|slug|courseSlug|Slug|staffOrganizationIds/g, '');
  assert.doesNotMatch(shown.replace(/\b(className|class)=("[^"]*"|\{[^}]*\})/g, ''), /Organization|Tenant|Website Studio|>\s*Program|Module/);
 });
-test('layout contract: greeting and hero (no stat cards), then a column for what needs you and what is coming beside a column of updates; a phone stacks that order; no courses block on Home', () => {
+test('layout contract: greeting and hero (no stat cards), then balanced columns for Needs you / Live now beside Coming up (no Updates); a phone stacks that order; no courses block on Home', () => {
  const view = read('frontend/features/teacher-home/home-view.tsx');
  const home = view.slice(view.indexOf('export function TeacherHomeView'));
- assert.deepEqual([...home.matchAll(/<(PageHeader|Summary|NextSession|NeedsAttention|Homework|Updates|ComingUp|CoursesLink)\b/g)].map(m => m[1]), ['PageHeader', 'NextSession', 'NeedsAttention', 'ComingUp', 'Updates']);
+ assert.deepEqual([...home.matchAll(/<(PageHeader|Summary|NextSession|NeedsAttention|Homework|Updates|ComingUp|CoursesLink)\b/g)].map(m => m[1]), ['PageHeader', 'NextSession', 'NeedsAttention', 'ComingUp']);
+ assert.doesNotMatch(view, /data-section="th-updates"|<Updates\b/, 'no Updates section on teacher Home');
  assert.doesNotMatch(view, /function Courses\(|<Courses|CourseCards/, 'a returning teacher has no big Courses card on Home');
  assert.doesNotMatch(view, /CoursesLink|data-home-courses-link|th\.courses\.title/, 'Home has no courses block and no Courses link');
  assert.match(view, /href=\{`\/teacher\/groups\/\$\{next\.groupId\}`\}/, 'Open group opens the teacher Group page');

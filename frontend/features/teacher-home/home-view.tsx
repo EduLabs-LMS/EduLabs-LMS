@@ -5,7 +5,6 @@ import { Countdown } from '@/frontend/components/design/countdown';
 import { Button, Card, CardHead, DateTile, Icon, IconBadge, ListRow, PageHeader, StatusPill, buttonClass } from '@/frontend/components/design';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { useApplicationAuth, useWebsiteNavigation } from '@/frontend/components/providers/application-auth-provider';
-import { eventLabels } from '@/shared/contracts/communications';
 import { cairoHour, greetingKey, sessionsTodayKey, type HomeUnsaved, type TeacherHomeLoad } from '@/shared/teacher-home';
 import { attendanceHref } from '@/shared/teacher-attendance';
 import { classHref, liveClassOpenAt } from '@/shared/live-class';
@@ -21,10 +20,9 @@ type Retry = ReturnType<typeof useRetry>;
 const zone = { timeZone: 'Africa/Cairo' } as const;
 const clock: Intl.DateTimeFormatOptions = { ...zone, hour: 'numeric', minute: '2-digit' };
 const shortDay: Intl.DateTimeFormatOptions = { ...zone, day: 'numeric', month: 'long' };
-const updateStamp: Intl.DateTimeFormatOptions = { ...zone, day: 'numeric', month: 'short' };
 
 /** Nothing to show: said plainly, once. */
-function Quiet({ id }: { id: 'th.next.empty' | 'th.first.next' | 'th.updates.empty' | 'th.coming.empty' }) {
+function Quiet({ id }: { id: 'th.next.empty' | 'th.first.next' | 'th.coming.empty' }) {
   return <p data-state="empty" className="d-body pb-3"><L id={id} /></p>;
 }
 
@@ -180,7 +178,7 @@ function LiveNow({ data, retry, now }: { data: NonNullable<HomeData['exams']>; r
 
 function ComingUp({ data, retry }: { data: HomeData['sessions']; retry: Retry }) {
   if (data.state === 'unavailable') return null;
-  return <Card list aria-labelledby="th-coming" data-section="th-coming">
+  return <Card list aria-labelledby="th-coming" data-section="th-coming" data-tour="home-coming">
     <CardHead id="th-coming" title={<L id="th.coming.title" />}
       action={<Link href="/teacher/groups" data-coming-all className={buttonClass('tertiary')}><L id="th.coming.all_sessions" /></Link>} />
     {data.state === 'error' ? <div className="pb-3"><SectionError status={data.status} onRetry={retry.retry} pending={retry.pending} /></div>
@@ -198,31 +196,6 @@ function ComingUp({ data, retry }: { data: HomeData['sessions']; retry: Retry })
           <Icon name="chevron" size={18} className="d-chevron" />
         </Link>
       </li>)}</ul>}
-  </Card>;
-}
-
-const updateTones = [1, 2, 5, 3] as const;
-
-function Updates({ data, retry }: { data: HomeData['updates']; retry: Retry }) {
-  if (data.state === 'unavailable') return null;
-  return <Card list aria-labelledby="th-updates" data-section="th-updates" data-tour="home-updates">
-    <CardHead id="th-updates" title={<L id="th.updates.title" />} action={<Link href="/notifications" data-updates-all className={buttonClass('tertiary')}><L id="th.updates.all" /></Link>} />
-    {data.state === 'error' ? <div className="pb-3"><SectionError status={data.status} onRetry={retry.retry} pending={retry.pending} /></div>
-      : !data.data.items.length ? <Quiet id="th.updates.empty" />
-      : <ul className="d-list">{data.data.items.map((u, idx) => {
-        const tone = updateTones[idx % updateTones.length];
-        const body = <span className="d-update-text">
-          {u.sessionChange && <span className="sr-only"><L id="th.updates.session" />: </span>}
-          {u.link ? <Link href={u.link} className="d-focus"><L text={eventLabels[u.event]} /></Link> : <L text={eventLabels[u.event]} />}
-        </span>;
-        return <li key={u.id} className="d-row d-row--tight" data-update={u.id}>
-          <span aria-hidden className={`d-avatar d-avatar--${tone}`} style={{ width: 32, height: 32 }}>
-            <Icon name={u.sessionChange ? 'calendar' : 'bell'} size={16} />
-          </span>
-          <span className="d-row-body">{body}</span>
-          <span className="d-row-cap"><LocalDate value={u.createdAt} options={updateStamp} /></span>
-        </li>;
-      })}</ul>}
   </Card>;
 }
 
@@ -251,17 +224,14 @@ function FirstVisit({ data }: { data: HomeData }) {
         <Button type="button" aria-expanded={how} aria-controls="th-first-how" onClick={() => setHow(v => !v)}><L id="th.first.how" /></Button>
       </div>
     </section>
-    <div className="grid gap-5 md:grid-cols-2">
-      <NextSession data={data.sessions} facts={data.nextFacts} retry={retry} now={now} emptyId="th.first.next" />
-      <Updates data={data.updates} retry={retry} />
-    </div>
+    <NextSession data={data.sessions} facts={data.nextFacts} retry={retry} now={now} emptyId="th.first.next" />
     <p className="d-body"><L id="th.first.help" /> <Link href="/support" className="d-focus font-bold underline underline-offset-4"><L id="th.first.help_link" /></Link>.</p>
   </div>;
 }
 
 /**
- * Greeting, Happening now / Next session hero, then two columns on desktop (Needs you + Coming up | Updates).
- * Phone stacks in the same order. Counts stay in the subtitle, never in stat cards (GUIDE.md).
+ * Greeting, Happening now / Next session hero, then two balanced columns on desktop (Needs you + Live now | Coming up), collapsing to a single column when nothing needs attention; phone stacks in the same order.
+ * Counts stay in the subtitle, never in stat cards (GUIDE.md).
  */
 export function TeacherHomeView({ data }: { data: HomeData }) {
   if (data.firstVisit) return <FirstVisit data={data} />;
@@ -271,17 +241,26 @@ export function TeacherHomeView({ data }: { data: HomeData }) {
 function ReturningHome({ data }: { data: HomeData }) {
   const retry = useRetry();
   const now = useServerNow(data.now);
+  const hasAttention =
+    data.unsaved.state === 'error' || (data.unsaved.state === 'ready' && data.unsaved.data.length > 0) ||
+    data.waiting.state === 'error' || (data.waiting.state === 'ready' && data.waiting.data.count > 0) ||
+    data.homework.state === 'error' || (data.homework.state === 'ready' && data.homework.data.items.length > 0);
+  const hasLive = Boolean(data.exams && data.exams.state !== 'unavailable' && (data.exams.state === 'error' || data.exams.data.items.length > 0));
+  const hasPriority = hasAttention || hasLive;
+  const hasComing = data.sessions.state !== 'unavailable';
+  const twoCol = hasPriority && hasComing;
   return <div data-teacher-home className="d-page">
     <FirstRunWalkthrough pending={data.firstRun === true} />
     <PageHeader title={<Greeting now={data.now} />} pill={data.demo ? <DemoLabel /> : undefined} meta={<HomeMeta now={data.now} today={data.sessionsToday} />} />
     <NextSession data={data.sessions} facts={data.nextFacts} retry={retry} now={now} />
-    <div className="d-home-grid">
-      <div className="d-home-col">
+    {(hasPriority || hasComing) && <div className={twoCol ? 'd-home-grid d-home-grid--split' : 'd-home-col'}>
+      {hasPriority && <div className="d-home-col">
         <NeedsAttention unsaved={data.unsaved} waiting={data.waiting} homework={data.homework} retry={retry} />
         {data.exams && <LiveNow data={data.exams} retry={retry} now={now} />}
+      </div>}
+      {hasComing && <div className="d-home-col">
         <ComingUp data={data.sessions} retry={retry} />
-      </div>
-      <div className="d-home-col"><Updates data={data.updates} retry={retry} /></div>
-    </div>
+      </div>}
+    </div>}
   </div>;
 }

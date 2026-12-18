@@ -147,21 +147,19 @@ createRoot(document.getElementById('root')).render(
  const only = process.env.LMS_ONLY_STEPS ? new RegExp(process.env.LMS_ONLY_STEPS) : null;
  const step = async (name, fn) => { if (only && !only.test(name)) return; try { await fn(); results.push('PASS ' + name); console.log('PASS', name); } catch (e) { console.log('FAIL', name); throw e; } };
  const phone = { width: 390, height: 844 }, desktop = { width: 1440, height: 900 };
- const sections = ['th-next', 'th-coming', 'th-updates'];
+ const sections = ['th-next', 'th-coming'];
  const menuItems = ['Home', 'Groups', 'Students', 'Classwork', 'Courses'];
 
  await step('Home with data, English desktop: the sections (the Homework card hidden while its read is unavailable), real data, real tree mark, the menu', async () => {
   const { page, context } = await open(desktop, 'view=home&s=full');
   await page.locator('[data-teacher-home]').waitFor();
   assert.deepEqual((await page.locator('[data-section]').evaluateAll(n => n.map(e => e.dataset.section))).sort(), [...sections].sort());
-  const col = id => page.locator(`[data-section="${id}"]`).evaluate(e => e.getBoundingClientRect().left);
-  assert.ok(await col('th-updates') > await col('th-coming'), 'updates sit beside the column with Coming up');
+  assert.equal(await page.locator('[data-section="th-updates"]').count(), 0);
   const next = page.locator('[data-next-session]'); assert.match(await next.innerText(), /Synthetic Group Alpha/); assert.match(await next.innerText(), /Synthetic lesson 1/);
   assert.match(await page.locator('[data-section="th-coming"]').innerText(), /مجموعة الصف العاشر/);
   assert.equal(await page.locator('[data-section="th-coming"] [data-session]').count(), 3);
   assert.equal(await page.locator('[data-section="th-homework"]').count(), 0, 'the Homework to correct card is hidden when its read is unavailable (it is checked in homework-correct-browser.cjs)'); assert.equal(await page.locator('main a[href="/admin/submissions"]').count(), 0, 'and no link to the old submissions page');
   assert.equal(await page.locator('[data-section="th-next"] a').count(), 1, 'the Next session card has only Open group before the session starts (no All sessions)'); assert.equal(await page.locator('[data-section="th-next"]').getByRole('link', { name: 'All sessions' }).count(), 0);
-  const updates = await page.locator('[data-update]').allInnerTexts(); assert.equal(updates.length, 3); assert.match(updates[0], /Session change/); assert.match(updates[1], /Session change/); assert.doesNotMatch(updates[2], /Session change/);
   assert.equal(await page.locator('[data-create-course]').count(), 0, 'no "Create a course" button on a returning teacher\'s Home, in the header or anywhere');
   assert.equal(await page.locator('[data-course]').count(), 0, 'a returning teacher\'s Home has no Courses card'); assert.equal(await page.locator('[data-section="th-courses"]').count(), 0);
   assert.equal(await page.locator('[data-home-courses-link]').count(), 0, 'no Courses link or block on Home');
@@ -194,7 +192,7 @@ createRoot(document.getElementById('root')).render(
   assert.deepEqual(small, [], 'body text is at least 16px on a phone');
   const tiny = await page.evaluate(() => [...document.querySelectorAll('main a, main button, main input, main select')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map(e => (e.textContent || e.tagName).trim().slice(0, 30) + ':' + Math.round(e.getBoundingClientRect().height)));
   assert.deepEqual(tiny, [], 'touch targets are at least 44px');
-  assert.equal(await page.locator('[data-create-course], [data-home-courses-link]').count(), 0, 'nothing about courses on a phone Home'); assert.equal(boxes.at(-1).id, 'th-updates', 'Updates is the last section');
+  assert.equal(await page.locator('[data-create-course], [data-home-courses-link]').count(), 0, 'nothing about courses on a phone Home'); assert.equal(boxes.at(-1).id, 'th-coming', 'Coming up is the last section');
   await page.screenshot({ path: path.join(shots, 'home-en-390.png'), fullPage: true });
   await context.close();
  });
@@ -230,15 +228,13 @@ createRoot(document.getElementById('root')).render(
    const { page, context } = await open(viewport, 'view=home&s=full&lang=ar');
    await page.locator('[data-teacher-home]').waitFor();
    assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
-   const body = await text(page); assert.match(body, /الحصة القادمة/); assert.doesNotMatch(body, /واجبات تنتظر التصحيح/, 'the Homework card is hidden while its read is unavailable'); assert.match(body, /التحديثات/); assert.doesNotMatch(body, /أنشئ دورة/, 'no Create a course on a returning Home in Arabic either');
+   const body = await text(page); assert.match(body, /الحصة القادمة/); assert.doesNotMatch(body, /واجبات تنتظر التصحيح/, 'the Homework card is hidden while its read is unavailable'); assert.doesNotMatch(body, /التحديثات/); assert.doesNotMatch(body, /أنشئ دورة/, 'no Create a course on a returning Home in Arabic either');
    assert.ok(await overflow(page));
    if (viewport === desktop) { await page.locator('[data-teacher-profile]').click(); assert.match(await page.locator('[data-teacher-support]').innerText(), /المساعدة/); await page.keyboard.press('Escape'); }
    else { await page.locator('[data-bottom-tab="more"]').click(); assert.match(await page.locator('[data-more-item="help"]').innerText(), /المساعدة/); await page.keyboard.press('Escape'); await page.locator('[data-more-sheet]').waitFor({ state: 'detached' }); }
    if (viewport === desktop) {
     const side = await page.locator('aside').first().evaluate(e => e.getBoundingClientRect()), main = await page.locator('[data-teacher-home]').evaluate(e => e.getBoundingClientRect());
     assert.ok(side.left > main.left, 'the sidebar sits on the right in RTL');
-    const next = await page.locator('[data-section="th-coming"]').evaluate(e => e.getBoundingClientRect()), upd = await page.locator('[data-section="th-updates"]').evaluate(e => e.getBoundingClientRect());
-    assert.ok(next.left > upd.left, 'the main column is on the right, updates on the left, in RTL');
    }
    await page.screenshot({ path: path.join(shots, `home-ar-${name}.png`), fullPage: true });
    await context.close();
@@ -265,11 +261,10 @@ createRoot(document.getElementById('root')).render(
   await att.page.screenshot({ path: path.join(shots, 'home-attention-dark-1440.png'), fullPage: true }); await att.context.close();
   await context.close();
  });
- await step('Quiet Home: honest empty cards for no session, no updates and no further sessions; courses still shown', async () => {
+ await step('Quiet Home: honest empty cards for no session and no further sessions; courses still shown', async () => {
   const { page, context } = await open(desktop, 'view=home&s=quiet');
   await page.locator('[data-teacher-home]').waitFor();
   assert.equal(await page.locator('[data-section="th-next"] [data-state="empty"]').count(), 1);
-  assert.equal(await page.locator('[data-section="th-updates"] [data-state="empty"]').count(), 1);
   assert.equal(await page.locator('[data-section="th-coming"] [data-state="empty"]').count(), 1);
   assert.equal(await page.locator('[data-course]').count(), 0, 'no Courses card on a returning Home'); assert.equal(await page.locator('[data-home-courses-link]').count(), 0); assert.equal(await page.locator('[data-first-visit]').count(), 0);
   await page.screenshot({ path: path.join(shots, 'home-quiet-1440.png'), fullPage: true });
@@ -279,7 +274,7 @@ createRoot(document.getElementById('root')).render(
   for (const [lang, viewport, tag] of [['en', desktop, 'en-1440'], ['en', phone, 'en-390'], ['ar', phone, 'ar-390']]) {
    const { page, context } = await open(viewport, `view=home&s=first&lang=${lang}`);
    await page.locator('[data-first-visit]').waitFor();
-   assert.deepEqual((await page.locator('[data-section]').evaluateAll(n => n.map(e => e.dataset.section))).sort(), ['th-next', 'th-updates'], 'only the two quiet cards, no courses or coming-up lists'); assert.equal(await page.locator('[data-course]').count(), 0);
+   assert.deepEqual((await page.locator('[data-section]').evaluateAll(n => n.map(e => e.dataset.section))).sort(), ['th-next'], 'only the quiet next-session card, no courses, updates or coming-up lists'); assert.equal(await page.locator('[data-course]').count(), 0);
    assert.equal(await page.getByRole('button', { name: /Create a course|أنشئ دورة/ }).count(), 1);
    assert.doesNotMatch(await page.locator('[data-first-visit]').innerText(), /\d/, 'no numbers');
    assert.match(await page.locator('[data-first-visit]').innerText(), /Welcome to your teaching space|أهلًا بك في مساحة التدريس/); assert.equal(await page.locator('[data-first-visit] a[href="/support"]').count(), 1);
@@ -294,7 +289,6 @@ createRoot(document.getElementById('root')).render(
   await page.locator('[data-teacher-home]').waitFor();
   assert.equal(await page.locator('[data-state="empty"]').count(), 0, 'nothing is presented as empty');
   assert.equal(await page.locator('[data-section="th-next"] [role="alert"]').count(), 1); assert.equal(await page.locator('[data-section="th-coming"] [role="alert"]').count(), 1);
-  assert.match(await page.locator('[data-section="th-updates"]').innerText(), /sign-in has ended/); assert.equal(await page.locator('[data-section="th-updates"] a[href="/sign-in"]').count(), 1);
   assert.equal(await page.locator('[data-first-visit]').count(), 0, 'unknown data is not a first visit');
   await page.screenshot({ path: path.join(shots, 'home-errors-1440.png'), fullPage: true });
   const before = await page.evaluate(() => window.__refreshes || 0);
@@ -302,7 +296,6 @@ createRoot(document.getElementById('root')).render(
   await page.waitForFunction(b => (window.__refreshes || 0) > b, before);
   await context.close();
   const f = await open(desktop, 'view=home&s=forbidden'); await f.page.locator('[data-teacher-home]').waitFor();
-  assert.match(await f.page.locator('[data-section="th-updates"]').innerText(), /do not have permission/); assert.equal(await f.page.locator('[data-section="th-updates"] [role="alert"] button').count(), 0);
   assert.equal(await f.page.locator('[data-section="th-next"] [data-next-session]').count(), 1, 'one failed section does not hide the others');
   await f.context.close();
  });

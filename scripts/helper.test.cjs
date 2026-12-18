@@ -116,7 +116,7 @@ test('registry: every tour has 2 to 5 steps (the first run included), and every 
     assert.equal(new Set(steps.map(s => s.target)).size, steps.length, id + ' points at a target once');
     for (const s of steps) assert.ok(targetsInSource.has(s.target), `${id}: no data-tour="${s.target}" in frontend/ or app/`);
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(registry.tours.first_run.map(s => s.target))), ['menu', 'next-session', 'home-updates'], 'the menu and the main parts of Home (no stat cards or "?" button per GUIDE.md)');
+  assert.deepEqual(JSON.parse(JSON.stringify(registry.tours.first_run.map(s => s.target))), ['menu', 'next-session', 'home-coming'], 'the menu and the main parts of Home (no stat cards or "?" button per GUIDE.md)');
   assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /data-teacher-tabs data-tour="menu"/, 'the phone menu is a target');
   assert.match(read('frontend/features/teacher-home/teacher-nav.tsx'), /data-teacher-nav data-tour="menu"/, 'the desktop menu is a target');
 });

@@ -505,7 +505,7 @@ html[data-design="new"] .d-shell[data-glass="on"] .d-pdock {
 @media (max-width: 479px) { .d-kpi { flex-direction: column; align-items: flex-start; gap: var(--d-space-2); padding: var(--d-space-3); } }
 .d-home-grid { display: flex; flex-direction: column; gap: var(--d-space-4); }
 .d-home-col { display: flex; flex-direction: column; gap: var(--d-space-4); min-width: 0; }
-@media (min-width: 1024px) { .d-home-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--d-space-5); align-items: start; } .d-home-col { gap: var(--d-space-5); } }
+@media (min-width: 1024px) { .d-home-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--d-space-5); align-items: start; } .d-home-grid--split { grid-template-columns: repeat(2, minmax(0, 1fr)); } .d-home-col { gap: var(--d-space-5); } }
 
 /* The hero: the one heavy thing on the screen */
 .d-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: var(--d-space-4); padding: var(--d-space-4); color: var(--d-ink); background: var(--d-hero-bg); border: var(--d-card-border-width) solid var(--d-hero-border); border-radius: var(--d-radius-hero); box-shadow: var(--d-hero-shadow); }
@@ -1382,6 +1382,10 @@ html[data-design="new"] .d-bar::after {
   html[data-design="new"] .d-home-grid {
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: 40px;
+  }
+  html[data-design="new"] .d-home-grid--split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
   }
   html[data-design="new"] .d-home-col { gap: 28px; }
 }

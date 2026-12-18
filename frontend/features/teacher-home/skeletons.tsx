@@ -15,7 +15,7 @@ export function TeacherHomeSkeleton() {
     <div aria-hidden="true" className="flex flex-col gap-2"><DesignSkeleton className="h-8 w-64 max-w-full" /><DesignSkeleton className="h-4 w-48" /></div>
     <div aria-hidden="true" className="d-tiles" style={{ '--d-tile-count': 2 } as React.CSSProperties}>{[0, 1].map(i => <div key={i} className="d-card d-kpi"><DesignSkeleton className="h-9 w-9" /><DesignSkeleton className="h-9 w-16" /></div>)}</div>
     <div aria-hidden="true" className="d-hero"><div className="flex w-full flex-col gap-3"><DesignSkeleton className="h-6 w-32" /><DesignSkeleton className="h-6 w-2/3" /><DesignSkeleton className="h-5 w-1/3" /><DesignSkeleton className="h-12 w-40" /></div></div>
-    <div aria-hidden="true" className="d-home-grid">
+    <div aria-hidden="true" className="d-home-grid d-home-grid--split">
       <div className="d-card d-card--pad flex flex-col gap-3">{row}</div>
       <div className="d-card d-card--pad flex flex-col gap-3">{row}</div>
     </div>

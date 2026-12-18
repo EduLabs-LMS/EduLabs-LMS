@@ -179,7 +179,7 @@ test('middleware: the Notifications page that Home and Settings > Notifications 
  assert.equal(run('/notifications').kind, 'next');
  assert.equal(run('/api/communications').kind, 'next', 'the list/read/preferences API');
  for (const path of ['/notifications/', '/notifications/x', '/notification']) assert.equal(run(path).kind, 'redirect:/unavailable', path);
- for (const file of ['frontend/features/teacher-home/home-view.tsx']) assert.match(read(file), /href="\/notifications"/, file + ' links to it');
+ assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /const NOTIFICATIONS = '\/notifications'[\s\S]*href=\{NOTIFICATIONS\}/, 'teacher frame links to /notifications');
  assert.match(read('frontend/features/notifications/teacher-notifications.tsx'), /\/teacher\/settings\/notifications/, 'Notifications links to Settings > Notifications');
  assert.match(read('app/(dashboard)/(routes)/notifications/page.tsx'), /isFirebaseStaging\(\)[\s\S]*getApplicationViewer\(\)[\s\S]*NotificationsView/, 'the page needs a signed-in viewer, nothing else (a teacher is a viewer)');
 });
