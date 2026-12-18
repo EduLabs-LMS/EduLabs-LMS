@@ -24,7 +24,7 @@ import { GoogleIcon,AppleIcon } from './provider-icons';
 const authErrorEntries:Record<string,{key:MessageKey;fallback:string}>={
  'auth/invalid-credential':{key:'auth.err.invalid_credential',fallback:'Email or password is incorrect.'},
  'auth/email-already-in-use':{key:'auth.err.email_in_use',fallback:'This email already has an account. Sign in or reset your password.'},
- 'auth/weak-password':{key:'auth.err.weak_password',fallback:'Choose a stronger password with at least 12 characters.'},
+ 'auth/weak-password':{key:'auth.err.weak_password',fallback:'Choose a stronger password (at least 8 characters with a number).'},
  'auth/too-many-requests':{key:'auth.err.too_many_requests',fallback:'Too many attempts. Please wait before trying again.'},
  'auth/unauthorized-domain':{key:'auth.err.unauthorized_domain',fallback:'This website domain needs to be authorized in Firebase.'},
  'auth/popup-closed-by-user':{key:'auth.err.popup_closed',fallback:'Sign-in was cancelled.'},
@@ -65,7 +65,7 @@ export function FirebaseForm({register=false}:{register?:boolean}){
  const router=useRouter();const {t,language,setLanguage}=useLanguage();
  const {beginFirstLoad}=useGlobalLoading();
  const {user,loading,error,refresh}=useFirebaseAuth();
- const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[firstName,setFirstName]=useState(''),[lastName,setLastName]=useState(''),[photo,setPhoto]=useState<File|null>(null),[show,setShow]=useState(false),[next,setNext]=useState('/home'),[busy,setBusy]=useState(false),[message,setMessage]=useState<string|null>(null),[retryAt,setRetryAt]=useState(0),[now,setNow]=useState(0);
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[firstName,setFirstName]=useState(''),[lastName,setLastName]=useState(''),[photo,setPhoto]=useState<File|null>(null),[show,setShow]=useState(false),[showConfirm,setShowConfirm]=useState(false),[next,setNext]=useState('/home'),[busy,setBusy]=useState(false),[message,setMessage]=useState<string|null>(null),[retryAt,setRetryAt]=useState(0),[now,setNow]=useState(0);
  const [redirectReady,setRedirectReady]=useState(false);
  const redirecting=useRef(false),operation=useRef(false);const apple=process.env.NEXT_PUBLIC_FIREBASE_APPLE_ENABLED==='true';
  useEffect(()=>{setNext(authDestination(new URLSearchParams(window.location.search).get('next')||readRememberedNext()));const tick=()=>setNow(Date.now());tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer);},[]);
@@ -75,7 +75,7 @@ export function FirebaseForm({register=false}:{register?:boolean}){
  useEffect(()=>{let active=true;void restoreFirebaseAuth().then(()=>getRedirectResult(getFirebaseAuth())).then(async value=>{if(value){beginFirstLoad();await rememberProviderProfile(value);}}).catch(e=>{if(active)setMessage(readableAuthError(e,t));}).finally(()=>{if(active)setRedirectReady(true);});return()=>{active=false;};},[beginFirstLoad,t]);
  useEffect(()=>{if(user?.emailVerified&&!loading&&!error&&!busy&&redirectReady)goHome();},[user,loading,error,busy,redirectReady,goHome]);
  const submit=()=>run(async()=>{
-  if(register){accountNames.parse({firstName,lastName});if(password!==confirm)throw Error(t('auth.err.passwords_must_match'));if(password.length<12)throw Error(t('auth.err.min_length'));if(Date.now()<retryAt)throw Error(t('auth.err.wait_verify'));
+  if(register){accountNames.parse({firstName,lastName});if(password!==confirm)throw Error(t('auth.err.passwords_must_match'));if(password.length<8)throw Error(t('auth.err.min_length'));if(!/\d/.test(password))throw Error(t('auth.err.no_number'));if(Date.now()<retryAt)throw Error(t('auth.err.wait_verify'));
    const result=await registerFirebaseAccount(getFirebaseAuth(),email,password,`${firstName.trim()} ${lastName.trim()}`);setRetryAt(Date.now()+result.retryAfterSeconds*1000);
    const regKey=signupMessageKeys[result.message];const localizedMsg=regKey?t(regKey):result.message;setMessage(localizedMsg);
    try{await storeAccountDraft(result.user.uid,firstName.trim(),lastName.trim(),photo);}catch{setMessage(`${localizedMsg} ${t('auth.msg.draft_not_saved')}`);}
@@ -101,8 +101,8 @@ export function FirebaseForm({register=false}:{register?:boolean}){
    <form onSubmit={e=>{e.preventDefault();void submit();}} className="d-auth-form"><fieldset disabled={busy||loading} className="d-auth-fields">
     {register&&<><AvatarPicker design file={photo} onChange={setPhoto}/><div className="d-auth-names"><Field label={t('account.first_name')} required maxLength={60} autoComplete="given-name" value={firstName} onChange={e=>setFirstName(e.target.value)}/><Field label={t('account.last_name')} required maxLength={60} autoComplete="family-name" value={lastName} onChange={e=>setLastName(e.target.value)}/></div></>}
     <Field label={t('pr.forgot.email')} required type="email" inputMode="email" dir="ltr" autoComplete="email" autoCapitalize="none" spellCheck={false} value={email} onChange={e=>setEmail(e.target.value)}/>
-    <Field label={t('auth.password')} required type={show?'text':'password'} minLength={register?12:undefined} dir="ltr" autoComplete={register?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)} trailing={<button type="button" aria-label={show?t('auth.hide_password'):t('auth.show_password')} aria-pressed={show} className="d-field-toggle" onClick={()=>setShow(!show)}>{show?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button>}/>
-    {register&&<><Field label={t('auth.confirm_password')} required type={show?'text':'password'} dir="ltr" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} aria-invalid={!!confirm&&password!==confirm}/><p className="d-field-hint">{t('auth.password_rule')}{confirm?` ${password===confirm?t('auth.passwords_match'):t('auth.passwords_mismatch')}`:''}</p></>}
+    <Field label={t('auth.password')} required type={show?'text':'password'} minLength={register?8:undefined} dir="ltr" autoComplete={register?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)} trailing={<button type="button" aria-label={show?t('auth.hide_password'):t('auth.show_password')} aria-pressed={show} className="d-field-toggle" onClick={()=>setShow(!show)}>{show?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button>}/>
+    {register&&<><Field label={t('auth.confirm_password')} required type={showConfirm?'text':'password'} dir="ltr" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} aria-invalid={!!confirm&&password!==confirm} trailing={<button type="button" aria-label={showConfirm?t('auth.hide_confirm_password'):t('auth.show_confirm_password')} aria-pressed={showConfirm} className="d-field-toggle" onClick={()=>setShowConfirm(!showConfirm)}>{showConfirm?<EyeOff className="h-5 w-5"/>:<Eye className="h-5 w-5"/>}</button>}/><p className="d-field-hint">{t('auth.password_rule')}{confirm?` ${password===confirm?t('auth.passwords_match'):t('auth.passwords_mismatch')}`:''}</p></>}
     {!register&&<p className="d-auth-forgot"><Link className="d-auth-textlink" href="/forgot-password">{t('pr.signin_link')}</Link></p>}
     <Button type="submit" variant="primary" size="lg" block>{busy?t('auth.please_wait'):t(register?'auth.create_account':'auth.sign_in')}</Button>
    </fieldset></form>

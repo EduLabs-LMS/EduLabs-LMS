@@ -1402,6 +1402,8 @@ html[data-design="new"] .d-select {
   border-radius: 16px;
   color: var(--d-ink);
 }
+html[data-design="new"] .d-field-input--trailing { padding-inline-end: var(--d-target); }
+html[data-design="new"][dir="rtl"] .d-field-input--trailing[dir="ltr"] { padding-inline-start: var(--d-target); padding-inline-end: 16px; }
 html[data-design="new"] .d-field-input[aria-invalid="true"] {
   border-color: var(--d-danger-text);
   background: color-mix(in srgb, var(--d-danger-text) 8%, var(--d-sc-max));

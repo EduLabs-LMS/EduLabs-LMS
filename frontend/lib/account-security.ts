@@ -15,6 +15,6 @@ export async function requestAccountEmailChange(user:User,email:string,password:
 }
 export async function changeAccountPassword(user:User,current:string,password:string,confirmation:string){
  if(!linkedAccountMethods(user).includes('password'))throw Error('Your account uses an external sign-in provider. Manage its password with that provider.');
- if(password.length<12||password!==confirmation)throw Error('Use matching passwords with at least 12 characters.');
+ if(password.length<8||!/\d/.test(password)||password!==confirmation)throw Error('Use matching passwords with at least 8 characters and a number.');
  await reauthenticateAccount(user,current,'password');await updatePassword(user,password);
 }

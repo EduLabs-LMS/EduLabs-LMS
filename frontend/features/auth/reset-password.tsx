@@ -15,7 +15,7 @@ const codeOf = (failure: unknown) => (failure as { code?: string } | null)?.code
 export function ResetPassword() {
  const [state, dispatch] = useReducer(resetReducer, undefined, () => initialResetState(true));
  const [code, setCode] = useState<string | null>(null), [attempt, setAttempt] = useState(0);
- const [password, setPassword] = useState(''), [confirm, setConfirm] = useState(''), [show, setShow] = useState(false), [showProblem, setShowProblem] = useState(false);
+ const [password, setPassword] = useState(''), [confirm, setConfirm] = useState(''), [show, setShow] = useState(false), [showConfirm, setShowConfirm] = useState(false), [showProblem, setShowProblem] = useState(false);
 
  useEffect(() => {
   let active = true;
@@ -44,7 +44,7 @@ export function ResetPassword() {
    (failure) => dispatch({ type: 'save_failed', code: codeOf(failure) }),
   );
  };
- return <ResetPasswordView state={state} password={password} confirm={confirm} show={show} onPassword={setPassword} onConfirm={setConfirm} onToggle={() => setShow((value) => !value)}
+ return <ResetPasswordView state={state} password={password} confirm={confirm} show={show} showConfirm={showConfirm} onPassword={setPassword} onConfirm={setConfirm} onToggle={() => setShow((value) => !value)} onToggleConfirm={() => setShowConfirm((value) => !value)}
   problem={problem} showProblem={showProblem} onSubmit={submit}
   onRetry={() => { dispatch({ type: 'retry' }); setAttempt((value) => value + 1); }} forgotHref="/forgot-password" signInHref="/sign-in" />;
 }
