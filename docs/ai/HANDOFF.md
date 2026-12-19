@@ -97,6 +97,14 @@ Branched from `claude/rls-speed-02` (`cd66a6a`). The teacher's "Move to another 
 Needs attention is the backend's). Tests: `scripts/move-student-screen.test.cjs` and `scripts/teacher-move-student-browser.cjs` (TESTING.md, "The move screen"). Not merged, no PR. Next: the owner tries it
 on dev (a real move between two real Groups, an Arabic teacher on a phone), then decides on the merge.
 
+## Update 2026-12-19: the speed of the teacher pages and the issuer migration on `claude/speed-pages-v1`
+
+Branched from `claude/move-student-v1` (`5fdceef`). Two drafts, **not applied anywhere** (no push, no database, no provider): `20261230120000_teacher_pages_speed.sql` (sha256 `525ec4656ab80b5e1068368f0f331647e91548cbf11e0d1f67318c24a96c4a29`) and
+`20261230130000_trusted_issuers.sql` (sha256 `c6d6b1008253594923f5955de03874985f8ea0a85c236c9a1fbbed558843d3f4`); both are in `scripts/migrations.sha256`. What was slow and what changed is in TESTING.md ("Teacher pages speed and trusted issuers").
+App and database can be deployed in either order. After the speed migration is applied on dev, measure Home, a Group and attendance there with real timings (nothing was measured on a hosted database).
+For the issuer migration, `docs/ai/PRODUCTION-MIGRATIONS.md` P1 says what to set per environment before anybody signs in. Left: the demo label (one read per space, up to 10) and the `upcoming` read
+(it still reads every Group) were not changed; the attendance save path itself (`group_command`) was not slow in the local measurement and was left alone.
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students

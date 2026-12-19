@@ -733,3 +733,29 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - Changed elsewhere: `scripts/teacher-settings-groups.test.cjs` (the screens now call `transfer`, so the pinned command list gains it and its "is not called" line goes) and
   `scripts/teacher-settings-groups-browser.cjs` (the row menu's name is "Actions for {name}"); `scripts/teacher-foundation.test.cjs` pins the two locale files again (layer `moveStudent`).
 - No SQL changed, so no SQL suite is affected; the database side stays `supabase/tests/group-move.sql`.
+
+
+## Teacher pages speed and trusted issuers (`claude/speed-pages-v1`, drafts `20261230120000_teacher_pages_speed.sql` and `20261230130000_trusted_issuers.sql`, not applied)
+
+Measure first. The tools are local and use nothing real:
+
+- `node scripts/speed/measure.cjs` (a production build against `scripts/speed/fake-supabase.cjs`, 25 ms per call, 120 ms for the token check) counts the calls each page and API request makes.
+  The fake answers `my_scope`, `current_viewer` and `group_recent_sessions`; `SPEED_FAKE_NO_NEW_FUNCTIONS=1` makes it answer the last two as a database without the migration would (404, PGRST202).
+- `node scripts/speed/sql-pages.cjs [--groups K] [--runs M] [--compare before.json]` clones the migrated template database on the disposable local PostgreSQL and times each page's database calls
+  (`supabase/tests/teacher-pages-benchmark.sql`: 60 decoy spaces, a teacher with two spaces, rolled back) with the number of functions each call ran (`pg_stat_xact_user_functions`; counts are exact, times
+  are database time only).
+- Measured: every request asked who is signed in with two calls in a row (`current_profile_id`, then a `profiles` read); Home read the first sessions of up to 10 Groups with one call each; the metrics
+  call of Home ran `can_support_offering` once per run of the teacher (109 functions and 9.0 ms for 2 runs, 529 and 38.0 ms for 32 runs); the attendance roster was read one page after another.
+  The SQL of the pages themselves is small (Home's 19 calls take about 55 ms together, none over 9 ms).
+- Fixed (same rows, same access rules): `current_viewer()` (one call); `group_recent_sessions(uuid[])` (one call for up to 10 Groups, a refusal for any Group refuses the call, as the single calls would);
+  offerings and metrics ask `my_supported_offerings()` once (13 functions and 3.3 ms whatever the number of runs); the roster is read four pages at a time after the first. Against the fictional services:
+  Home 22 to 16 upstream calls (307 to 279 ms), a page 7 to 6 (233 to 198 ms), an API call 3 to 2 (217 to 192 ms). Without the migration the app behaves exactly as before: a missing function
+  (PGRST202, 42883) falls back to the old calls and is remembered for 60 seconds so the miss is not paid on every request; a refusal is never remembered or retried.
+- `supabase/tests/teacher-pages-speed.sql` (31 checks): the new calls against the old behaviour person by person with a Supabase and a Firebase sign-in, 128 session-read cases, the previous
+  `student_administration` rebuilt from the new one by putting its two lines back. `scripts/teacher-pages-speed.test.cjs` (15 tests): the migration's shape and that all else in `student_administration`
+  is byte-identical to `20261221120000`, the lookup and read fallbacks, the Home and attendance source guards. `scripts/teacher-attendance-browser.cjs` has a step for the long list (130 students, 150 ms per call:
+  about 700 ms against at least 900 ms one page after another). `scripts/teacher-foundation.test.cjs` pins `server/services/groups.ts` and `database.types.ts` again (layer `pagesSpeed`).
+- Trusted issuers: `supabase/tests/trusted-issuers.sql` (51 checks): the seeded table equals what migration 12 trusted; `is_trusted_identity_token()` gives migration 12's answer for 360 combinations of claims;
+  a new Firebase project is trusted, onboards and revokes; a switched-off project stops at once and comes back when switched on; with the Supabase issuer off a new Supabase account gets a profile
+  but no identity and an existing one is nobody; the guard keeps one active Firebase issuer; no API role can read or change the table; no function holds an issuer literal. `scripts/trusted-issuers.test.cjs`
+  (7 tests) pins the file's shape. Cost: 8 microseconds more per `current_app_user_id()` call (59 against 51) because the trust check now reads a one-row-per-issuer table.

@@ -105,6 +105,8 @@ here, so there is one place to check.
 | 74 | `20261227120000_my_scope_policies` | yes | `claude/rls-speed-01` | **no** | Suite `my-scope-policies.sql`. |
 | 75 | `20261228120000_can_view_media_plan` | yes | `claude/rls-speed-02` | **no** | Suite `can-view-media-plan.sql`. |
 | 76 | `20261229120000_visible_helpers_plan` | yes | `claude/rls-speed-02` | **no** | Suite `visible-helpers-plan.sql`. |
+| 77 | `20261230120000_teacher_pages_speed` | draft, not applied anywhere | `claude/speed-pages-v1` | **no** | Suite `teacher-pages-speed.sql`. Speed only. The app falls back to the old calls until it is applied, so either order is safe. |
+| 78 | `20261230130000_trusted_issuers` | draft, not applied anywhere | `claude/speed-pages-v1` | **no** | Suite `trusted-issuers.sql`. **Before anybody signs in on a new environment:** set its issuers (P1). Where it is applied on dev or staging nothing changes. |
 
 **Files 42 to 76 are flagged: they exist only on unmerged branches.** They are one chain, so merging `claude/rls-speed-02` brings all of
 them. `claude/teacher-v1` and `main` are both ancestors of it, so no migration conflict is expected. `integration/staging` is not an
@@ -127,8 +129,18 @@ before production.
 - **Production gets a different Firebase project:** one new migration is needed first. Without it nobody can sign in.
 - Either way, the trusted Supabase issuer should go from production (A1-03). Until then, Supabase sign-up must be **off** there.
 
-That migration does not exist yet. It should read the issuer from a setting per environment, so all databases keep the same files. Never
-edit migration 12.
+That migration is drafted: `20261230130000_trusted_issuers` (file 78, on `claude/speed-pages-v1`, not applied). The issuers are rows of `private.trusted_issuers`, seeded with exactly what
+migration 12 trusted, so all databases keep the same files. Never edit migration 12. After the chain is applied on a new environment, and before anybody signs in, the operator runs SQL as the
+database owner (the table has no Data API access):
+
+```sql
+insert into private.trusted_issuers(issuer,provider,audience,require_verified_email,note)
+ values ('https://securetoken.google.com/<firebase-project-id>','firebase','<firebase-project-id>',true,'<environment>');
+update private.trusted_issuers set active=false where issuer='https://securetoken.google.com/diagonproduction';  -- only if this environment must not trust it
+update private.trusted_issuers set active=false where provider='supabase';  -- production: Supabase sign-in makes no accounts and trusts no token (A1-03)
+```
+
+The guard refuses a change that leaves no active Firebase issuer. With the Supabase row off, a new Supabase account gets a profile but no identity, and no Supabase token is trusted.
 
 ### P2. The other things to have ready
 
