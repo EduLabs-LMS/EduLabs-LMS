@@ -7,27 +7,18 @@ import Link from 'next/link';
 import { cn } from '@/shared/utils';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
-import FeedbackItem from '@/frontend/features/courses/feedback/feedback-item';
-import FeedbackForm from '@/frontend/features/courses/feedback/feedback-form';
 import { useEffect, useState } from 'react';
 import { api } from '@/frontend/lib/api';
-import type { Feedback } from '@/shared/contracts/courses';
-import { useAuth } from '@/frontend/components/providers/v2-identity';
 import { isFirebaseStaging } from '@/shared/auth-config';
 
 /**
  * The top of a student's course page: title, description, picture and Continue (to the part Continue Learning would open).
- * Feedback and ratings are not a feature of the new platform yet, so nothing of them is shown in Firebase staging: no rating, no
- * empty list, no placeholder line. The older Clerk build keeps its own feedback list and form.
+ * Feedback and ratings are not a feature of the platform, so nothing of them is shown: no rating, no list, no form.
  */
 const CourseDetailPage = ({ initialCourse, continueHref }: { initialCourse?: {id:string;title:string;description:string|null;imageUrl?:string|null}; continueHref?: string }) => {
 	const { courseId } = useParams<{ courseId: string }>();
 
-	const { userId } = useAuth();
-
 	const [course, setCourse] = useState<any>(initialCourse ?? null);
-	const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
-	const [isFeedbacked, setIsFeedbacked] = useState(false);
 
 	useEffect(() => {
 		if (isFirebaseStaging()) return;
@@ -42,35 +33,6 @@ const CourseDetailPage = ({ initialCourse, continueHref }: { initialCourse?: {id
 		})();
 	}, [courseId]);
 
-	useEffect(() => {
-		if (isFirebaseStaging()) return;
-		(async () => {
-			try {
-				const res = await api.get(`/api/courses/${courseId}/feedbacks`);
-
-				setFeedbacks(res.data);
-			} catch (error) {
-				console.log(error);
-			}
-		})();
-	}, [courseId]);
-
-	useEffect(() => {
-		if (!feedbacks.length || !userId) return;
-
-		feedbacks.forEach((feedback) => {
-			if (feedback.userId === userId) {
-				setIsFeedbacked(true);
-			}
-		});
-	}, [feedbacks, userId]);
-
-	const afterSentFeedback = (newFeedback: Feedback) => {
-		setFeedbacks((prev) => [...prev, newFeedback]);
-		setIsFeedbacked(true);
-	};
-
-	const staging = isFirebaseStaging();
 	const description = typeof course?.description === 'string' ? course.description : '';
 	// Text a teacher typed in the course settings is plain; older courses may hold rich text from the retired editor.
 	const rich = /^\s*<[a-z][\s\S]*>/i.test(description);
@@ -104,32 +66,6 @@ const CourseDetailPage = ({ initialCourse, continueHref }: { initialCourse?: {id
 					)}
 				</div>
 			</div>
-
-			{!staging && (
-				<div className="mt-12">
-					<h2 className="text-2xl font-bold mt-8 mb-4"><L id="common.feedbacks"/></h2>
-
-					<div className="grid grid-cols-1 gap-y-3">
-						{feedbacks.map((feedback, index) => (
-							<FeedbackItem
-								key={feedback.id}
-								content={feedback.content}
-								fullName={feedback.fullName}
-								imageUrl={feedback.avatarUrl}
-								rating={5}
-								duration={index + 1}
-							/>
-						))}
-					</div>
-
-					{course && !isFeedbacked && (
-						<FeedbackForm
-							courseId={course.id}
-							afterSentFeedback={afterSentFeedback}
-						/>
-					)}
-				</div>
-			)}
 		</div>
 	);
 };

@@ -20,10 +20,11 @@ test('item 1: the lesson card says Locked only when it has no link, and every st
   for (const k of ['common.completed', 'common.inProgressTitle', 'common.openLesson', 'common.notStartedTitle', 'common.locked']) assert.ok(ar[k] && ar[k] !== en[k], k);
 });
 
-test('item 2: the course page has no fake rating, no placeholder line and no empty Feedbacks in Firebase staging; Continue goes somewhere', () => {
+test('item 2: the course page has no fake rating, no placeholder line and no Feedbacks list or form; Continue goes somewhere', () => {
   const detail = read('frontend/features/courses/course-detail.tsx');
   assert.doesNotMatch(detail, /đánh giá|4\/5|feedback_is_awaiting_integration|<Star\b/, 'no fake rating, no Vietnamese, no placeholder line');
-  assert.match(detail, /\{!staging && \(\s*<div className="mt-12">/, 'the feedback list and form only in the older Clerk build');
+  assert.doesNotMatch(detail, /FeedbackForm|FeedbackItem|\/feedbacks|common\.feedbacks|isFeedbacked/, 'the feedback list, form and API call are removed (security review L-4)');
+  assert.equal(fs.existsSync('frontend/features/courses/feedback'), false, 'the feedback components are gone');
   assert.match(detail, /continueHref && \(/, 'Continue is a link to a real part, or not shown');
   assert.doesNotMatch(detail, /'No description'/, 'no English-only text');
   const pages = read('app/(dashboard)/_components/website-pages.tsx');
