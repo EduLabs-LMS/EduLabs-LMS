@@ -1,4 +1,5 @@
 import 'server-only';
+import { readBoundedText } from '@/server/http/bounded-body';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { validFirebaseOrigin } from '@/server/http/firebase/route';
@@ -18,8 +19,8 @@ export async function lessonOpenedPOST(request: NextRequest) {
   if (!isFirebaseStaging()) return reply({ kind: 'denied' }, 404);
   if (!validFirebaseOrigin(request)) return reply({ kind: 'denied' }, 403);
   if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({ kind: 'invalid' }, 415);
-  const text = await request.text().catch(() => '');
-  if (text.length > 512) return reply({ kind: 'too_large' }, 413);
+  const text = await readBoundedText(request, 512).catch(() => '');
+  if (text === null) return reply({ kind: 'too_large' }, 413);
   let parsed: z.infer<typeof body>;
   try { const r = body.safeParse(JSON.parse(text)); if (!r.success) return reply({ kind: 'invalid' }, 400); parsed = r.data; } catch { return reply({ kind: 'invalid' }, 400); }
   try {

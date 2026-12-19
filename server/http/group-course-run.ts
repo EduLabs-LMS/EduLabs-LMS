@@ -1,4 +1,5 @@
 import 'server-only';
+import { readBoundedText } from '@/server/http/bounded-body';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isFirebaseStaging } from '@/shared/auth-config';
@@ -16,8 +17,8 @@ export async function groupCourseRunPOST(request: NextRequest) {
     const viewer = await getApplicationViewer();
     if (!viewer || viewer.backend !== 'firebase') throw groupFailure('Sign in required', 401);
     if (!request.headers.get('content-type')?.startsWith('application/json')) throw groupFailure('JSON required', 415);
-    const text = await request.text();
-    if (text.length > 1024) throw groupFailure('Request too large', 413);
+    const text = await readBoundedText(request, 1024);
+    if (text === null) throw groupFailure('Request too large', 413);
     const { courseId } = z.object({ courseId: z.string().uuid() }).strict().parse(JSON.parse(text));
     return NextResponse.json(await groupCourseRun(courseId), { headers });
   } catch (e) {
