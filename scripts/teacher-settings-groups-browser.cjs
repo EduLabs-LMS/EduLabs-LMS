@@ -650,7 +650,7 @@ function command(body) {
   await page.waitForFunction(() => /14 of 20 students/.test(document.querySelector('[data-students-total]').innerText));
   await page.locator('[data-student-search]').fill('nobody at all'); await page.locator('[data-add-students] [data-state="empty"]').waitFor(); assert.match(await page.locator('[data-add-students] [data-state="empty"]').innerText(), /No student matches/);
   await page.locator('[data-close-add]').click(); assert.equal(await page.locator('[data-add-students]').count(), 0);
-  const row = page.locator(`[data-student="${uuid(6000)}"]`); assert.equal(await row.locator('[data-student-menu]').getAttribute('aria-label'), 'Remove Synthetic student 1');
+  const row = page.locator(`[data-student="${uuid(6000)}"]`); assert.equal(await row.locator('[data-student-menu]').getAttribute('aria-label'), 'Actions for Synthetic student 1');
   await row.locator('[data-student-menu]').click(); await page.locator('[data-remove-student]').click(); await page.locator('[data-confirm-remove]').waitFor(); assert.match(await page.getByRole('dialog').innerText(), /keep their access to the course/); assert.equal((await posts()).length, 2, 'asks first');
   await page.getByRole('dialog').getByRole('button', { name: 'Keep' }).click(); await page.getByRole('dialog').waitFor({ state: 'detached' }); assert.equal((await posts()).length, 2); await row.locator('[data-student-menu]').click(); await page.locator('[data-remove-student]').click(); await page.locator('[data-confirm-remove]').click();
   await page.waitForFunction(id => !document.querySelector(`[data-student="${id}"]`), uuid(6000));
