@@ -70,6 +70,14 @@ test('"already moved" is a success; a refusal that makes the list stale reads it
   assert.match(dialog, /error\.kind === 'changed'/, 'a 409 without a reason (the student\'s Groups changed) offers Reload');
 });
 
+test('the one 403 a move can get carries its reason, so its own sentence shows (not the general "no access")', () => {
+  const api = read('frontend/features/teacher-groups/api.ts');
+  assert.match(api, /response\.status === 400 \|\| response\.status === 403\) try \{ const body = await response\.json\(\) as \{ reason\?: unknown \}; if \(isGroupRefusal\(body\.reason\)\)/, 'only a known reason is ever taken from the answer');
+  assert.match(dialog, /if \(error\.reason\) return <div role="alert"[^\n]*data-move-error=\{error\.reason\}/, 'the reason is checked before the kind');
+  assert.match(dialog, /scrollIntoView\?\.\(\{ block: 'nearest' \}\)/, 'a refusal is brought into view');
+  assert.match(dialog, /isolate\(who\.name\)/); assert.match(view, /isolate\(moved\.group\)/, 'names inside sentences are isolated');
+});
+
 test('the Students tab offers the move to staff of an active Group only, beside Remove, and tells the teacher where the student went', () => {
   assert.match(view, /\{canChange && <ActionMenu[^\n]*\n\s*\{ key: 'move'[^\n]*data: \{ 'data-move-student': '' \} \},\n\s*\{ key: 'remove'/);
   assert.match(view, /const canChange = group\.status === 'active' && group\.staff/);

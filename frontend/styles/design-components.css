@@ -193,6 +193,9 @@ html[dir="rtl"] .d-select-option[aria-selected="true"] { box-shadow: inset -3px 
 .d-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--d-space-3); }
 .d-dialog-head > .d-btn { flex: none; width: var(--d-target); padding: 0; }
 .d-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--d-space-2); }
+/* A dialog taller than the screen scrolls; its decision buttons stay at the bottom edge of what is visible (the dialog's own padding is undone on the sides and below). */
+.d-dialog-footer--sticky { position: sticky; bottom: calc(var(--d-space-5) * -1); z-index: 1; margin-inline: calc(var(--d-space-5) * -1); padding: var(--d-space-3) var(--d-space-5); background: var(--d-surface); border-top: var(--d-divider-width) solid var(--d-divider); }
+@media (max-width: 767px) { .d-dialog-footer--sticky { bottom: calc(max(var(--d-space-4), env(safe-area-inset-bottom)) * -1); margin-inline: calc(var(--d-space-4) * -1); padding-inline: var(--d-space-4); padding-bottom: max(var(--d-space-3), env(safe-area-inset-bottom)); } }
 @media (min-width: 768px) {
   .d-dialog { inset-inline-start: 50%; top: 50%; width: min(480px, calc(100vw - 32px)); border-radius: var(--d-radius-card); transform: translate(-50%, -50%); }
   [dir="rtl"] .d-dialog { transform: translate(50%, -50%); }

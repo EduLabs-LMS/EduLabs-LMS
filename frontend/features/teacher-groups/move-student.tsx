@@ -18,6 +18,8 @@ const moveRefusalText: Record<GroupRefusal, MessageKey> = { other_group: 'tg.stu
 const staleAfter: GroupRefusal[] = ['full', 'target_unavailable', 'target_not_allowed'];
 
 type Read = { state: 'loading' } | { state: 'error'; error: GroupCallError } | { state: 'ready'; value: GroupMoveTargets };
+/** A name (or Group name) of any script inside a sentence of another: isolated, so a Latin name in an Arabic line (or the reverse) keeps its own order and the punctuation stays where it belongs. */
+export const isolate = (text: string) => '\u2068' + text + '\u2069';
 export type Moved = { userId: string; name: string; group: string; already: boolean };
 
 /**
@@ -62,27 +64,27 @@ export function MoveStudent({ group, student, onClose, onMoved, onStale }: { gro
   };
   return <form data-move-form onSubmit={send} noValidate className="d-stack-form">
     {!who.access
-      ? <div role="alert" data-move-no-access className="d-alert"><p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span><L id="tg.students.move_failed.no_access" values={{ name: who.name }} /></span></p></div>
+      ? <div role="alert" data-move-no-access className="d-alert"><p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span><L id="tg.students.move_failed.no_access" values={{ name: isolate(who.name) }} /></span></p></div>
       : <>
         {exams.length > 0 && <div role="note" data-move-exam-warning className="d-notice d-notice--warning d-stack-xs">
           <div className="d-stack-xs">
-            <p className="d-label"><L id="tg.move.exam_title" values={{ name: who.name }} /></p>
-            <ul className="d-stack-xs">{exams.map(x => <li key={x.id} data-move-exam={x.id} className="d-body"><bdi dir="auto" className="font-bold">{x.title}</bdi>{': '}<L id={x.tryInProgress ? 'tg.move.exam_try' : 'tg.move.exam_open'} values={{ name: who.name }} /></li>)}</ul>
+            <p className="d-label"><L id="tg.move.exam_title" values={{ name: isolate(who.name) }} /></p>
+            <ul className="d-stack-xs">{exams.map(x => <li key={x.id} data-move-exam={x.id} className="d-body"><bdi dir="auto" className="font-bold">{x.title}</bdi>{': '}<L id={x.tryInProgress ? 'tg.move.exam_try' : 'tg.move.exam_open'} values={{ name: isolate(who.name) }} /></li>)}</ul>
           </div>
         </div>}
         {rows.length === 0
-          ? <p data-state="empty" data-move-none className="d-body"><L id="tg.move.none" values={{ name: who.name }} /></p>
+          ? <p data-state="empty" data-move-none className="d-body"><L id="tg.move.none" values={{ name: isolate(who.name) }} /></p>
           : <Targets rows={rows} value={target} onChange={setTarget} />}
         {rows.length > 0 && <>
           <label className="d-field"><span className="d-field-label"><L id="tg.move.reason" /></span>
             <textarea data-move-reason dir="auto" rows={2} maxLength={1000} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} aria-describedby="move-reason-hint" className="d-field-input d-textarea" />
           </label>
           <p id="move-reason-hint" className="d-meta"><L id="tg.move.reason_hint" /></p>
-          <p data-move-effects className="d-meta"><L id="tg.move.effects" values={{ name: who.name }} /></p>
+          <p data-move-effects className="d-meta"><L id="tg.move.effects" values={{ name: isolate(who.name) }} /></p>
         </>}
       </>}
-    {error && <MoveError error={error} name={who.name} onStale={() => { onStale(); onClose(); }} />}
-    <div className="d-dialog-footer">
+    {error && <MoveError error={error} name={isolate(who.name)} onStale={() => { onStale(); onClose(); }} />}
+    <div className="d-dialog-footer d-dialog-footer--sticky">
       <Button type="button" data-close-move disabled={busy} onClick={() => { clear(); onClose(); }}><L id="tg.move.cancel" /></Button>
       {who.access && rows.length > 0 && <Button type="submit" variant="primary" data-confirm-move disabled={busy || !chosen}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="tg.move.submit" /></Button>}
     </div>
@@ -116,7 +118,7 @@ function Target({ row, selected, tab, onChoose, onKeyDown }: { row: GroupMoveTar
     onClick={() => { if (!blocked) onChoose(); }} onKeyDown={onKeyDown} className="d-choice">
     <span aria-hidden="true" className="d-choice-mark" />
     <span className="d-choice-text">
-      <span className="d-choice-label d-wrap"><bdi dir="auto">{row.name}</bdi>
+      <span className="d-choice-label d-wrap"><bdi dir="auto" data-move-name>{row.name}</bdi>
         {row.reason && <StatusPill tone={row.reason === 'full' ? 'warning' : 'neutral'} data-move-reason-pill={row.reason}><L id={row.reason === 'full' ? 'tg.move.full' : 'tg.move.archived'} /></StatusPill>}
         {row.examOpen && <StatusPill tone="info" data-move-exam-pill>{t('tg.move.exam_there')}</StatusPill>}
       </span>
@@ -131,15 +133,18 @@ function Target({ row, selected, tab, onChoose, onKeyDown }: { row: GroupMoveTar
   </button>;
 }
 
-/** Why a move failed: the database's own reason when it gives one, otherwise the plain failure (a lost reply is an unknown outcome and offers Reload). */
+/** Why a move failed: the database's own reason when it gives one, otherwise the plain failure (a lost reply is an unknown outcome and offers Reload). It scrolls into view: in a long dialog it would otherwise sit below the visible part. */
 function MoveError({ error, name, onStale }: { error: GroupCallError; name: string; onStale: () => void }) {
-  if (error.reason) return <div role="alert" data-state="error" data-move-error={error.reason} className="d-alert">
-    <p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span><L id={moveRefusalText[error.reason]} values={{ name }} /></span></p>
-    {error.reason === 'changed' && <Button type="button" onClick={onStale}><L id="tg.reload" /></Button>}
-  </div>;
-  if (error.kind === 'changed') return <div role="alert" data-state="error" data-move-error="changed" className="d-alert">
-    <p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span><L id="tg.students.move_failed.changed" values={{ name }} /></span></p>
-    <Button type="button" onClick={onStale}><L id="tg.reload" /></Button>
-  </div>;
-  return <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.status === null ? onStale : undefined} retryLabel="tg.reload" />;
+  const show = (el: HTMLDivElement | null) => el?.scrollIntoView?.({ block: 'nearest' });
+  return <div ref={show} data-move-problem style={{ scrollMarginBlockEnd: 96 /* the sticky footer's height and a little air */ }}>{(() => {
+    if (error.reason) return <div role="alert" data-state="error" data-move-error={error.reason} className="d-alert">
+      <p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span><L id={moveRefusalText[error.reason]} values={{ name }} /></span></p>
+      {error.reason === 'changed' && <Button type="button" onClick={onStale}><L id="tg.reload" /></Button>}
+    </div>;
+    if (error.kind === 'changed') return <div role="alert" data-state="error" data-move-error="changed" className="d-alert">
+      <p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span><L id="tg.students.move_failed.changed" values={{ name }} /></span></p>
+      <Button type="button" onClick={onStale}><L id="tg.reload" /></Button>
+    </div>;
+    return <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.status === null ? onStale : undefined} retryLabel="tg.reload" />;
+  })()}</div>;
 }

@@ -3,7 +3,7 @@ import { swrDropPrefix } from '@/frontend/lib/swr-cache';
 
 /** `status` is null when no reply arrived: for a change, the outcome is then unknown and must not be retried blindly. */
 export class GroupCallError extends Error {
-  /** `reason`: why the database refused, when it said so (a 400 from adding a student). */
+  /** `reason`: why the database refused, when it said so (a 400 from adding or moving a student, a 403 from moving to a Group that is not this teacher's). */
   constructor(readonly status: number | null, readonly reason?: GroupRefusal) { super(String(status)); }
   get kind(): FailureKind { return failureKind(this.status); }
 }
@@ -18,7 +18,8 @@ export async function postJson<T>(url: string, body: object, signal?: AbortSigna
   }
   if (!response.ok) {
     let reason: GroupRefusal | undefined;
-    if (response.status === 400) try { const body = await response.json() as { reason?: unknown }; if (isGroupRefusal(body.reason)) reason = body.reason; } catch { /* no reason given */ }
+    // A 400 carries the reason of a refused Add or move; so does the one 403 a move can get (the target Group is not one this teacher may use).
+    if (response.status === 400 || response.status === 403) try { const body = await response.json() as { reason?: unknown }; if (isGroupRefusal(body.reason)) reason = body.reason; } catch { /* no reason given */ }
     throw new GroupCallError(response.status, reason);
   }
   try { return await response.json() as T; } catch { throw new GroupCallError(null); }

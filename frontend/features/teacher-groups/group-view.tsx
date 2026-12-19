@@ -30,7 +30,7 @@ import { useCourseTitles } from './course-titles';
 import { EditGroup } from './group-form';
 import { GroupReportPanel } from '@/frontend/features/teacher-reports/group-report';
 import { GroupError, Loading, ModeLabel, ModePill, WeeklyTimes, asError, useCommand } from './parts';
-import { MoveStudent, type Moved } from './move-student';
+import { MoveStudent, isolate, type Moved } from './move-student';
 import { GroupBodySkeleton, PanelSkeleton } from './skeletons';
 
 type Detail = { group: StudyGroup; schedules: WeeklyTime[]; serverNow: string };
@@ -360,7 +360,7 @@ function StudentsPanel({ group, members, revision, onVersion, onStale }: { group
       </div>}
     {empty && canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
     {canChange && <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.students.add" />}><AddStudents group={group} present={students.map(r => r.user_id)} full={full} onAdded={changed} onStale={onStale} onClose={() => setAdding(false)} /></Dialog>}
-    {moved && <p ref={doneRef} tabIndex={-1} role="status" data-move-done={moved.already ? 'already' : 'moved'} className="d-notice"><L id={moved.already ? 'tg.students.moved_already' : 'tg.move.done'} values={{ name: moved.name, group: moved.group }} /></p>}
+    {moved && <p ref={doneRef} tabIndex={-1} role="status" data-move-done={moved.already ? 'already' : 'moved'} className="d-notice"><L id={moved.already ? 'tg.students.moved_already' : 'tg.move.done'} values={{ name: isolate(moved.name), group: isolate(moved.group) }} /></p>}
     {attendance.data.state === 'error' && <GroupError kind={attendance.data.error.kind} onRetry={attendance.retry} />}
     {students.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{students.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} attendance={attendance.data} onRemoved={changed} onMoved={left} onStale={onStale} />)}</ul>}
     {data.hasMore && <Button type="button" data-more-students disabled={data.more === 'loading'} onClick={() => void more()}><Busy on={data.more === 'loading'} /><L id="tg.students.more" /></Button>}
@@ -385,7 +385,7 @@ function StudentRow({ row, group, canChange, attendance, onRemoved, onMoved, onS
     {canChange && <ActionMenu label={t('tg.students.menu_named', { name: row.display_name })} triggerData={{ 'data-student-menu': '', 'data-tour': 'remove-student' }} items={[
       { key: 'move', label: <L id="tg.students.move" />, onSelect: () => setMoving(true), data: { 'data-move-student': '' } },
       { key: 'remove', label: <L id="tg.students.remove" />, destructive: true, onSelect: () => setConfirm(true), data: { 'data-remove-student': '' } }]} />}
-    {canChange && <Dialog open={moving} onOpenChange={setMoving} title={<L id="tg.students.move" />} description={<L id="tg.move.intro" values={{ name: row.display_name }} />}>
+    {canChange && <Dialog open={moving} onOpenChange={setMoving} title={<L id="tg.students.move" />} description={<L id="tg.move.intro" values={{ name: isolate(row.display_name) }} />}>
       <MoveStudent group={group} student={{ userId: row.user_id, name: row.display_name }} onClose={() => setMoving(false)} onMoved={(done, version) => { setMoving(false); onMoved(done, version); }} onStale={onStale} />
     </Dialog>}
     <Dialog open={confirm} onOpenChange={on => { if (!on) clear(); setConfirm(on); }} title={<bdi>{row.display_name}</bdi>} description={<L id="tg.students.remove_confirm" values={{ name: row.display_name }} />}
