@@ -56,10 +56,10 @@ test('student_administration: only the two lines that decided the supported runs
 });
 
 // ------------------------------------------------------------------ the app: loading a server module with fake dependencies
-function load(file, deps) {
+function load(file, deps, clock = { now: 1_000_000 }) {
   const module = { exports: {} };
   const source = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  vm.runInNewContext(source, { module, exports: module.exports, Promise, Array, Object, Error, Boolean, String, Number, JSON,
+  vm.runInNewContext(source, { module, exports: module.exports, Promise, Array, Object, Error, Boolean, String, Number, JSON, Date: { now: () => clock.now },
     require(name) { if (name === 'server-only') return {}; assert.ok(name in deps, 'unexpected import ' + name); return deps[name]; } });
   return module.exports;
 }
@@ -80,22 +80,23 @@ test('viewer lookup: one call when the database has current_viewer, and the prof
   same(await lookupViewer(client({ current_viewer: { data: { id: 'p2', display_name: null, status: 'suspended' }, error: null } })), { id: 'p2', display_name: null, status: 'suspended' }, 'the caller still decides on the status');
 });
 test('viewer lookup: a database without the function gets the two calls it always got; any other failure is a failure', async () => {
-  const { lookupViewer } = load('server/services/viewer-lookup.ts', {});
   for (const code of ['PGRST202', '42883']) {
+    const { lookupViewer } = load('server/services/viewer-lookup.ts', {});
     const c = client({ current_viewer: { data: null, error: { code } }, current_profile_id: { data: 'p1', error: null }, profiles: { data: { id: 'p1', display_name: 'T', status: 'active' }, error: null } });
     same(await lookupViewer(c), { id: 'p1', display_name: 'T', status: 'active' });
     same(c.calls.map(x => x[1]), ['current_viewer', 'current_profile_id', 'profiles']);
   }
-  assert.equal(await lookupViewer(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: null, error: null } })), null, 'the old path: no profile id is nobody');
-  assert.equal(await lookupViewer(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: 'p1', error: null }, profiles: { data: null, error: null } })), null);
+  const fresh = () => load('server/services/viewer-lookup.ts', {}).lookupViewer;
+  assert.equal(await fresh()(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: null, error: null } })), null, 'the old path: no profile id is nobody');
+  assert.equal(await fresh()(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: 'p1', error: null }, profiles: { data: null, error: null } })), null);
   for (const error of [{ code: '42501' }, { code: 'PGRST301' }, { code: '57014' }, { message: 'network' }]) {
     const c = client({ current_viewer: { data: null, error }, current_profile_id: { data: 'p1', error: null } });
-    await assert.rejects(lookupViewer(c), /Unable to resolve LMS identity/, JSON.stringify(error));
+    await assert.rejects(fresh()(c), /Unable to resolve LMS identity/, JSON.stringify(error));
     assert.equal(c.calls.length, 1, 'no fallback for ' + JSON.stringify(error) + ': a refusal is not a missing function');
   }
-  await assert.rejects(lookupViewer(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: null, error: { code: '500' } } })), /Unable to resolve LMS identity/);
-  await assert.rejects(lookupViewer(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: 'p1', error: null }, profiles: { data: null, error: { code: '500' } } })), /Unable to load LMS profile/);
-  await assert.rejects(lookupViewer(client({ current_viewer: { data: { id: 7 }, error: null } })), /Unable to load LMS profile/, 'a malformed answer is an error, never a profile');
+  await assert.rejects(fresh()(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: null, error: { code: '500' } } })), /Unable to resolve LMS identity/);
+  await assert.rejects(fresh()(client({ current_viewer: { data: null, error: MISSING }, current_profile_id: { data: 'p1', error: null }, profiles: { data: null, error: { code: '500' } } })), /Unable to load LMS profile/);
+  await assert.rejects(fresh()(client({ current_viewer: { data: { id: 7 }, error: null } })), /Unable to load LMS profile/, 'a malformed answer is an error, never a profile');
 });
 test('application-auth: the Firebase viewer comes from lookupViewer, memoized per request and token as before, and an inactive profile is nobody', () => {
   const src = read('server/services/application-auth.ts');
@@ -105,10 +106,29 @@ test('application-auth: the Firebase viewer comes from lookupViewer, memoized pe
   assert.doesNotMatch(src, /rpc\('current_profile_id'\)|from\('profiles'\)/, 'the two separate reads are gone from the request path');
 });
 
-async function groupsWith(answers) {
+test('viewer lookup: a missing function is remembered for a minute (no wasted call per request), then asked again, and a refusal is never remembered', async () => {
+  const clock = { now: 5_000_000 };
+  const { lookupViewer } = load('server/services/viewer-lookup.ts', {}, clock);
+  const answers = { current_viewer: { data: null, error: MISSING }, current_profile_id: { data: 'p1', error: null }, profiles: { data: { id: 'p1', display_name: 'T', status: 'active' }, error: null } };
+  const first = client(answers); await lookupViewer(first);
+  same(first.calls.map(x => x[1]), ['current_viewer', 'current_profile_id', 'profiles']);
+  clock.now += 30_000;
+  const second = client(answers); same(await lookupViewer(second), { id: 'p1', display_name: 'T', status: 'active' });
+  same(second.calls.map(x => x[1]), ['current_profile_id', 'profiles'], 'within the minute the app goes straight to the two calls');
+  clock.now += 31_000;
+  const applied = client({ current_viewer: { data: { id: 'p1', display_name: 'T', status: 'active' }, error: null } });
+  same(await lookupViewer(applied), { id: 'p1', display_name: 'T', status: 'active' });
+  same(applied.calls.map(x => x[1]), ['current_viewer'], 'after the minute it asks again and uses the function the migration added');
+  const refused = load('server/services/viewer-lookup.ts', {}, clock).lookupViewer;
+  await assert.rejects(refused(client({ current_viewer: { data: null, error: { code: '42501' } } })), /Unable to resolve LMS identity/);
+  const after = client({ current_viewer: { data: { id: 'p1', display_name: 'T', status: 'active' }, error: null } });
+  await refused(after); same(after.calls.map(x => x[1]), ['current_viewer'], 'a refusal left nothing remembered');
+});
+
+async function groupsWith(answers, clock) {
   const c = client(answers);
-  const mod = load('server/services/groups.ts', { '@/server/integrations/supabase': { getSupabaseServerClient: async () => c }, '@/shared/teacher-groups': { groupRefusal: () => undefined } });
-  return { service: await mod.groupService(), c };
+  const mod = load('server/services/groups.ts', { '@/server/integrations/supabase': { getSupabaseServerClient: async () => c }, '@/shared/teacher-groups': { groupRefusal: () => undefined } }, clock);
+  return { service: await mod.groupService(), c, mod };
 }
 const sessionsOf = g => ({ rows: [{ id: 's-' + g, group_id: g, title: 'Class', attendance_state: 'draft' }], page: 0, hasMore: false, serverNow: 'x' });
 test('groups.recent: one call for up to 10 Groups; the answers keep the order and shape of the single calls', async () => {
@@ -132,6 +152,18 @@ test('groups.recent: a database without the function reads the same pages one ca
   same(c.calls.map(x => x[1]), ['group_recent_sessions'], 'no per-Group retry after a refusal');
   const bad = await groupsWith({ group_recent_sessions: { data: null, error: { code: '23514' } } });
   await assert.rejects(bad.service.recent(ids), e => e.status === 400);
+});
+test('groups.recent: a missing function is remembered for a minute too, then asked again', async () => {
+  const clock = { now: 9_000_000 }, ids = ['g1'];
+  const { service, c, mod } = await groupsWith({ group_recent_sessions: { data: null, error: { code: 'PGRST202' } }, group_view: args => ({ data: sessionsOf(args.p_group), error: null }) }, clock);
+  await service.recent(ids);
+  same(c.calls.map(x => x[1]), ['group_recent_sessions', 'group_view']);
+  clock.now += 10_000; c.calls.length = 0;
+  same((await (await mod.groupService()).recent(ids)).map(o => o.groupId), ids);
+  same(c.calls.map(x => x[1]), ['group_view'], 'within the minute: straight to the per-Group reads');
+  clock.now += 55_000; c.calls.length = 0;
+  await (await mod.groupService()).recent(ids);
+  same(c.calls.map(x => x[1]), ['group_recent_sessions', 'group_view'], 'after the minute it asks again');
 });
 test('Home: "attendance not saved" is one read for the first 10 staffed Groups, none when there are none', () => {
   const src = read('server/services/teacher-home.ts');

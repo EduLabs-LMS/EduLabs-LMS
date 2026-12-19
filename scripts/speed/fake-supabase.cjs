@@ -26,6 +26,8 @@ function fixtures() {
 async function startFakeSupabase({ latencyMs = 0, port = 0 } = {}) {
   let F = fixtures(); const counts = new Map(); let delay = latencyMs;
   const count = name => counts.set(name, (counts.get(name) || 0) + 1);
+  // One Group's first sessions page, exactly as group_view(group,'sessions',page) answers (also what group_recent_sessions returns for each Group).
+  const sessionsPage = (g, page, now) => { const list = F.sessions[g]; return { rows: list.slice(page * 25, page * 25 + 25).map(s => ({ ...s, state: Date.parse(s.ends_at) <= now ? 'completed' : Date.parse(s.starts_at) <= now ? 'ongoing' : 'upcoming' })), page, serverNow: iso(now), nextSession: list.find(s => Date.parse(s.ends_at) > now) ?? null, catchingUp: false, hasMore: list.length > (page + 1) * 25 }; };
   const server = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const url = new URL(req.url, 'http://x'), accept = req.headers.accept || '';
@@ -45,6 +47,10 @@ async function startFakeSupabase({ latencyMs = 0, port = 0 } = {}) {
       const fn = rpc[1];
       if (fn === 'current_profile_id') return send(ids.profile);
       if (fn === 'space_is_demo') return send(false);
+      // The one-call viewer and the one-call sessions read of migration 20261230120000 (the app falls back to the old calls when these answer PGRST202).
+      if (fn === 'current_viewer' && !process.env.SPEED_FAKE_NO_NEW_FUNCTIONS) return send({ id: ids.profile, display_name: 'Synthetic Teacher', status: 'active' });
+      if (fn === 'group_recent_sessions' && !process.env.SPEED_FAKE_NO_NEW_FUNCTIONS) return send((body.p_groups || []).map(g => F.groups.some(x => x.id === g) ? { groupId: g, page: sessionsPage(g, 0, Date.now()) } : null));
+      if ((fn === 'current_viewer' || fn === 'group_recent_sessions')) return send({ code: 'PGRST202', message: 'Could not find the function' }, 404);
       // The every-page scope (fix track 2a): spaces and courses in one call. The harness had no answer for it, so every page measured an error page.
       if (fn === 'my_scope') return send({ organizations: [{ id: ids.org, name: 'Synthetic space', status: 'active' }], courses: F.courses });
       if (fn === 'notification_command') return send({ rows: [], page: 0, unread: 0 });
@@ -57,10 +63,7 @@ async function startFakeSupabase({ latencyMs = 0, port = 0 } = {}) {
         const group = F.groups.find(x => x.id === g);
         if (!group) return send({ code: '42501' }, 403);
         if (section === 'detail') return send({ group, schedules: [{ weekday: 3, time: '17:00', durationMinutes: 90 }], serverNow: iso(now) });
-        if (section === 'sessions') {
-          const list = F.sessions[g];
-          return send({ rows: list.slice(page * 25, page * 25 + 25).map(s => ({ ...s, state: Date.parse(s.ends_at) <= now ? 'completed' : Date.parse(s.starts_at) <= now ? 'ongoing' : 'upcoming' })), page, serverNow: iso(now), nextSession: list.find(s => Date.parse(s.ends_at) > now) ?? null, catchingUp: false, hasMore: list.length > (page + 1) * 25 });
-        }
+        if (section === 'sessions') return send(sessionsPage(g, page, now));
         if (section === 'members' || section === 'eligible') { const list = F.members[g]; return send({ rows: list.slice(page * 25, page * 25 + 25), page, hasMore: list.length > (page + 1) * 25 }); }
         const session = (F.sessions[g] || []).find(s => s.id === section);
         if (session) {
