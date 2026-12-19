@@ -759,3 +759,11 @@ Measure first. The tools are local and use nothing real:
   a new Firebase project is trusted, onboards and revokes; a switched-off project stops at once and comes back when switched on; with the Supabase issuer off a new Supabase account gets a profile
   but no identity and an existing one is nobody; the guard keeps one active Firebase issuer; no API role can read or change the table; no function holds an issuer literal. `scripts/trusted-issuers.test.cjs`
   (7 tests) pins the file's shape. Cost: 8 microseconds more per `current_app_user_id()` call (59 against 51) because the trust check now reads a one-row-per-issuer table.
+
+## V1 security review (`claude/security-v1`, no migration)
+
+- `docs/ai/SECURITY-REVIEW-V1.md` lists what was checked and the findings. The database checks are one-line `pg_catalog` queries on a throwaway clone of the template database (definers without an empty
+  `search_path`, anything executable by `anon` or `PUBLIC`, tables without row level security, direct write grants, `using (true)` policies, `auth.uid()`, storage policies), plus a probe that counts the rows of every table
+  with an `organization_id` that a member of one space can see in another (0 in 14 tables for three people). Re-run them before a release; a new migration can break any of them.
+- `npm audit --omit=dev` must show no critical or high finding except the one in `SECURITY-REVIEW-V1.md` (zod, M-2).
+- `scripts/security-review.test.cjs` (5 tests): the bounded body reader and its two users, no unbounded body read under `server/` or `app/`, Next 15.5.31 or later, no key-shaped string in the sample env files.

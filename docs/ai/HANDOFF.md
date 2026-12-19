@@ -105,6 +105,12 @@ App and database can be deployed in either order. After the speed migration is a
 For the issuer migration, `docs/ai/PRODUCTION-MIGRATIONS.md` P1 says what to set per environment before anybody signs in. Left: the demo label (one read per space, up to 10) and the `upcoming` read
 (it still reads every Group) were not changed; the attendance save path itself (`group_command`) was not slow in the local measurement and was left alone.
 
+## Update 2026-12-19: the V1 security review on `claude/security-v1`
+
+Branched from `claude/speed-pages-v1` (`9225e9e`). Report: `docs/ai/SECURITY-REVIEW-V1.md` (0 critical, 1 high, 5 medium, 5 low). No migration. Fixed: Next 15.5.27 to 15.5.31 and the transitive advisories (lockfile),
+and two request-body reads that were not bounded (`server/http/bounded-body.ts`). Open for the owner: the "For MT" list (enforce the CSP, zod 3 to 4, the Firebase console read-back, set each environment's issuers with
+migration `20261230130000`). Not pushed, not merged. Tests: `scripts/security-review.test.cjs` (TESTING.md, "V1 security review").
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students
