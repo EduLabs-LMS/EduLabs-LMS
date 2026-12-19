@@ -68,3 +68,4 @@ supabase/migrations/20261227120000_my_scope_policies.sql -text
 supabase/migrations/20261228120000_can_view_media_plan.sql -text
 supabase/migrations/20261229120000_visible_helpers_plan.sql -text
 supabase/migrations/20261230120000_teacher_pages_speed.sql -text
+supabase/migrations/20261230130000_trusted_issuers.sql -text
