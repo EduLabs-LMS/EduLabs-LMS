@@ -14,6 +14,8 @@ export const MARKS_PER_SAVE = 100;
 /** Pages of 25 read for one Session's list; a longer list is said to be cut off and cannot be finalized from here. */
 export const ROSTER_PAGES = 40;
 export const ROSTER_PAGE_SIZE = 25;
+/** Pages of a class's list read at the same time once the first page has said how long the list is. */
+export const ROSTER_TOGETHER = 4;
 /** A search box is offered above this many students. */
 export const SEARCH_FROM = 15;
 /** Automatic retries of a save that failed for a reason that can pass (no reply, server trouble); after these the teacher gets a Retry button. */

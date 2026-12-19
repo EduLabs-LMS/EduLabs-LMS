@@ -259,7 +259,7 @@ test('Home view: Take attendance and the unsaved rows, with their tour targets a
  assert.equal(messages.en['th.next.attendance'], 'Take attendance'); assert.ok(!('th.coming.finish' in messages.en), 'a past class with unsaved attendance says Take attendance, not Finish');
  assert.match(view, /data-unsaved-finish aria-label=\{t\('th\.coming\.take_for', \{ group: s\.groupName \}\)\}[^>]*><L id="th\.next\.attendance" \/>/);
  const server = read('server/services/teacher-home.ts');
- assert.match(server, /service\.view<GroupSession>\(groupId, 'sessions'\)/, 'the existing per-Group sessions read, like a Group card');
+ assert.match(server, /service\.recent<GroupSession>\(ids\)/, 'the first page of sessions of each Group, as a Group card reads it (group_view sessions, page 0), in one call; the single call stays the fallback');
  assert.match(server, /UNSAVED_GROUP_LIMIT/);
 });
 test('logo: one BrandLogo; the student shell keeps its plain logo, and in the teacher frame it is one link to the teacher Home on desktop and phone', () => {

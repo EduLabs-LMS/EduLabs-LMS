@@ -18,7 +18,7 @@ import { AttendanceSheetSkeleton } from '@/frontend/features/teacher-attendance/
 import type { GroupPage, GroupRow, GroupSession, StudyGroup } from '@/shared/contracts/groups';
 import { studentsByName } from '@/shared/teacher-groups';
 import {
-  AUTO_RETRIES, MARKS_PER_SAVE, PENDING_NOTE_MS, ROSTER_PAGES, ROSTER_PAGE_SIZE, SEARCH_FROM, changedMarks, countMarks, markRestPresent, marksOf, matchesSearch, reasonValid, retryDelay, retryable, toggled,
+  AUTO_RETRIES, MARKS_PER_SAVE, PENDING_NOTE_MS, ROSTER_PAGES, ROSTER_PAGE_SIZE, ROSTER_TOGETHER, SEARCH_FROM, changedMarks, countMarks, markRestPresent, marksOf, matchesSearch, reasonValid, retryDelay, retryable, toggled,
   type Mark, type Marks,
 } from '@/shared/teacher-attendance';
 import { LeaveQuestion, useLeaveGuard } from './leave-guard';
@@ -45,18 +45,35 @@ function readNote(sessionId: string) {
 /** After a reload during a save: how long to wait before asking the server again. The save may still be finishing. */
 const RECHECKS = [1500, 3500, 7000];
 
-/** One Session's list, every page of it. The database decides who may read it; a failure is an error, never an empty list. */
+/**
+ * One Session's list, every page of it. The database decides who may read it; a failure is an error, never an empty list. The first page says how many people the
+ * class holds (its counts), so the other pages are asked for together instead of one after another: a class of 100 took four calls in a row, now two. If the count
+ * is missing or the class grew meanwhile, the pages that are still missing are read one after another, as before.
+ */
 async function readSheet(groupId: string, sessionId: string, signal?: AbortSignal): Promise<Sheet> {
   const rows: GroupRow[] = [];
   const seen = new Set<string>();
-  let session: GroupSession | undefined, hasMore = false;
-  for (let page = 0; page < ROSTER_PAGES; page++) {
-    const r = await groupCall<GroupPage<GroupRow>>('view', groupId, { section: sessionId, page, search: '' }, null, signal);
-    if (page === 0) session = r.session;
+  let hasMore = false;
+  const take = (r: GroupPage<GroupRow>) => {
     for (const row of r.rows) if (!seen.has(row.user_id)) { seen.add(row.user_id); rows.push(row); }
     hasMore = Boolean(r.hasMore);
-    if (!hasMore) break;
+  };
+  const read = (page: number) => groupCall<GroupPage<GroupRow>>('view', groupId, { section: sessionId, page, search: '' }, null, signal);
+  const head = await read(0);
+  const session: GroupSession | undefined = head.session;
+  take(head);
+  let page = 1;
+  if (hasMore && head.counts) {
+    const total = head.counts.attended + head.counts.absent + head.counts.not_marked;
+    const pages = Math.min(ROSTER_PAGES, Math.ceil(total / ROSTER_PAGE_SIZE));
+    // At most ROSTER_TOGETHER pages at a time, so a very large class never opens dozens of requests at once.
+    while (page < pages) {
+      const count = Math.min(ROSTER_TOGETHER, pages - page), from = page;
+      (await Promise.all(Array.from({ length: count }, (_, i) => read(from + i)))).forEach(take);
+      page += count;
+    }
   }
+  for (; hasMore && page < ROSTER_PAGES; page++) take(await read(page));
   if (!session) throw new GroupCallError(null);
   return { session, rows, complete: !hasMore };
 }

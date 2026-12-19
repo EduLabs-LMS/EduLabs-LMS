@@ -11,6 +11,14 @@ export async function groupService(){
   view:async<T>(groupId:string|null,section='sessions',page=0,search='')=>await checked(client.rpc('group_view',{p_group:groupId,p_section:section,p_page:page,p_search:search})) as unknown as GroupPage<T>,
   command:async(groupId:string|null,action:string,version:number|null,data:Json)=>checked(client.rpc('group_command',{p_group:groupId,p_action:action,p_version:version,p_data:data})),
   overview:async()=>await checked(client.rpc('group_view',{})) as unknown as GroupPage<StudyGroup>,
+  // The first page of sessions of each of up to 10 Groups, in one call (group_recent_sessions runs group_view(group,'sessions',0,'') for each id: the same rows, the same
+  // access rule, a refusal for any Group refuses the call). Until the database has the function the same pages are read one call per Group.
+  recent:async<T>(groupIds:string[]):Promise<{groupId:string;page:GroupPage<T>}[]>=>{
+   const {data,error}=await client.rpc('group_recent_sessions',{p_groups:groupIds});
+   if(!error&&Array.isArray(data))return data as unknown as {groupId:string;page:GroupPage<T>}[];
+   if(error&&error.code!=='PGRST202'&&error.code!=='42883')await checked(Promise.resolve({data:null,error}));
+   return Promise.all(groupIds.map(async groupId=>({groupId,page:await checked(client.rpc('group_view',{p_group:groupId,p_section:'sessions',p_page:0,p_search:''})) as unknown as GroupPage<T>})));
+  },
   moveTargets:async(groupId:string,userId:string)=>await checked(client.rpc('group_move_targets',{p_group:groupId,p_user:userId})) as unknown as GroupMoveTargets,
   // A move refused as changed (409) is read again: when the student is in the target Group now (a double tap, or a second teacher), it is done.
   move:async(groupId:string,version:number|null,data:{userId:string;targetGroupId:string;reason?:string}):Promise<GroupMoveResult>=>{

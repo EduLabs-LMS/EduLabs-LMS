@@ -43,7 +43,8 @@ export async function loadTeacherHome(context: WebsiteContext, now = Date.now())
     const all: string[] = [];
     mapGroups(g).staffIds.forEach((_name, id) => all.push(id));
     const ids = all.slice(0, UNSAVED_GROUP_LIMIT);
-    return Promise.all(ids.map(async groupId => { const page = await service.view<GroupSession>(groupId, 'sessions'); return { groupId, rows: page.rows, more: Boolean(page.hasMore) }; }));
+    if (!ids.length) return [];
+    return (await service.recent<GroupSession>(ids)).map(({ groupId, page }) => ({ groupId, rows: page.rows, more: Boolean(page.hasMore) }));
   }));
   const notifications = settle(async () => (await (await communicationService())('notifications', 'list', { page: 0, filter: 'unread' })) as unknown as NotificationPage);
   // The existing counts the database scopes to what the caller may support.

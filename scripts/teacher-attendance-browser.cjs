@@ -106,7 +106,7 @@ function seed() {
 const att = {};
 const S = { scenario: 'demo', fail: {}, cmd: 'ok', delay: 0, posts: [], data: seed() };
 S.data.sessions[G.phys].find(s => s.id === uuid(1203)).attendance_state = 'draft';
-const reset = () => { S.scenario = 'demo'; S.fail = {}; S.cmd = 'ok'; S.delay = 0; S.posts = []; S.data = seed(); S.data.sessions[G.phys].find(s => s.id === uuid(1203)).attendance_state = 'draft'; for (const k of Object.keys(att)) delete att[k]; };
+const reset = () => { S.rosterDelay = 0; S.rosterReads = []; S.scenario = 'demo'; S.fail = {}; S.cmd = 'ok'; S.delay = 0; S.posts = []; S.data = seed(); S.data.sessions[G.phys].find(s => s.id === uuid(1203)).attendance_state = 'draft'; for (const k of Object.keys(att)) delete att[k]; };
 const take = key => { if ((S.fail[key] || 0) > 0) { S.fail[key]--; return true; } return false; };
 const PAGE = 25;
 class Fail { constructor(status) { this.status = status; } }
@@ -201,8 +201,9 @@ function command(body) {
   if (url.pathname === '/__app.js') { res.setHeader('Content-Type', 'application/javascript'); return res.end(fs.readFileSync(path.join(out, 'app.js'))); }
   if (url.pathname === '/__style.css') { res.setHeader('Content-Type', 'text/css'); return res.end(css); }
   if (url.pathname.startsWith('/_next/static/media/')) { const f = path.join(mediaDir, path.basename(url.pathname)); if (!fs.existsSync(f)) { res.statusCode = 404; return res.end(); } res.setHeader('Content-Type', 'font/woff2'); return res.end(fs.readFileSync(f)); }
-  if (url.pathname === '/__ctl') { const parts = []; req.on('data', c => parts.push(c)); req.on('end', () => { const b = JSON.parse(Buffer.concat(parts) || '{}'); if (b.reset) reset(); if (b.scenario) S.scenario = b.scenario; if (b.cmd) S.cmd = b.cmd; if (b.delay !== undefined) S.delay = b.delay; Object.assign(S.fail, b.fail || {}); send({ posts: S.posts }); }); return; }
+  if (url.pathname === '/__ctl') { const parts = []; req.on('data', c => parts.push(c)); req.on('end', () => { const b = JSON.parse(Buffer.concat(parts) || '{}'); if (b.reset) reset(); if (b.scenario) S.scenario = b.scenario; if (b.cmd) S.cmd = b.cmd; if (b.delay !== undefined) S.delay = b.delay; if (b.rosterDelay !== undefined) { S.rosterDelay = b.rosterDelay; S.rosterReads = []; } Object.assign(S.fail, b.fail || {}); send({ posts: S.posts }); }); return; }
   if (url.pathname === '/__posts') return send(S.posts);
+  if (url.pathname === '/__roster-reads') return send(S.rosterReads || []);
   // Everything else goes through the real middleware first.
   requests.push(req.method + ' ' + url.pathname);
   const decision = gate(url.pathname);
@@ -214,7 +215,10 @@ function command(body) {
     if (body.action !== 'view') S.posts.push(body);
     if (lost) return req.socket.destroy();
     const run = () => { try { send(body.action === 'view' ? view(body) : command(body)); } catch (e) { if (e instanceof Fail) return send({ error: 'x' }, e.status); throw e; } };
-    if (body.action !== 'view' && S.delay) setTimeout(run, S.delay); else run();
+    // A roster read can be slowed (rosterDelay) and is logged with when it started and ended, to show which pages were asked for together.
+    const isRoster = body.action === 'view' && /^[0-9a-f-]{36}$/.test(body.data?.section || '');
+    if (isRoster && S.rosterDelay) { const startedAt = Date.now(); setTimeout(() => { run(); (S.rosterReads ||= []).push({ page: body.data.page || 0, startedAt, endedAt: Date.now() }); }, S.rosterDelay); }
+    else if (body.action !== 'view' && S.delay) setTimeout(run, S.delay); else run();
    }); return;
   }
   // The Groups list's report line (claude/reports) reads GET /api/teacher/reports/groups: the same synthetic fixture as the other harnesses.
@@ -366,6 +370,26 @@ function command(body) {
   await page.locator('[data-mark-all]').click(); await waitPosts(2); await saved(page);
   const p = await attPosts(); assert.deepEqual(p.map(x => x.data.marks.length), [100, 30]); assert.deepEqual(p.map(x => x.data.sessionVersion), [1, 2]);
   await page.locator('[data-finalize]').click(); await page.locator('[data-confirm-finalize-yes]').click(); await page.locator('[data-finished]').waitFor(); assert.equal(await counts(page), 'Finished · 130 present · 0 absent');
+  await context.close();
+ });
+
+ await step('A long list: after the first page the others are asked for together (four at a time), each page once, and the list is the same', async () => {
+  await ctl({ scenario: 'big', rosterDelay: 150 });
+  const started = Date.now();
+  const { page, context } = await open(desktop, at(G.alg, sid.draft)); await page.waitForFunction(() => document.querySelectorAll('[data-student]').length === 130);
+  const took = Date.now() - started;
+  const reads = await (await fetch(origin + '/__roster-reads')).json();
+  assert.deepEqual(reads.map(r => r.page).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5], 'six pages of 25 for 130 students, each read once');
+  const byPage = Object.fromEntries(reads.map(r => [r.page, r]));
+  assert.ok(byPage[1].startedAt >= byPage[0].endedAt - 20, 'the other pages wait for the first one: it says how long the list is');
+  for (const p of [2, 3, 4]) assert.ok(byPage[p].startedAt < byPage[1].endedAt, 'pages 1 to 4 are in flight together (page ' + p + ' started before page 1 ended)');
+  assert.ok(byPage[5].startedAt >= Math.min(...[1, 2, 3, 4].map(p => byPage[p].endedAt)) - 20, 'the sixth page is the second batch');
+  console.log('  130 students, 150 ms a call: the list was on screen after ' + took + ' ms (six calls in a row: at least ' + 150 * 6 + ' ms)');
+  assert.ok(took < 150 * 6 - 100, 'six pages in a row would take at least ' + 150 * 6 + ' ms, it took ' + took);
+  assert.equal(await counts(page), '0 present · 0 absent · 130 not marked');
+  const names = await page.locator('[data-student]').evaluateAll(els => els.map(e => e.getAttribute('data-student')));
+  assert.equal(new Set(names).size, 130, 'no student twice');
+  await ctl({ rosterDelay: 0 });
   await context.close();
  });
 

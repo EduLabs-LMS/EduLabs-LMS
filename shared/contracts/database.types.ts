@@ -2023,6 +2023,7 @@ export type Database = {
         Returns: string
       }
       current_profile_id: { Args: never; Returns: string }
+      current_viewer: { Args: never; Returns: Json }
       course_structure: { Args: { p_course_id: string }; Returns: Json }
       edit_course_structure: {
         Args: {
@@ -2067,6 +2068,7 @@ export type Database = {
         Args: { p_group: string; p_user: string }
         Returns: Json
       }
+      group_recent_sessions: { Args: { p_groups: string[] }; Returns: Json }
       group_view: {
         Args: {
           p_group?: string | null
