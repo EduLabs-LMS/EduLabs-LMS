@@ -45,6 +45,8 @@ async function startFakeSupabase({ latencyMs = 0, port = 0 } = {}) {
       const fn = rpc[1];
       if (fn === 'current_profile_id') return send(ids.profile);
       if (fn === 'space_is_demo') return send(false);
+      // The every-page scope (fix track 2a): spaces and courses in one call. The harness had no answer for it, so every page measured an error page.
+      if (fn === 'my_scope') return send({ organizations: [{ id: ids.org, name: 'Synthetic space', status: 'active' }], courses: F.courses });
       if (fn === 'notification_command') return send({ rows: [], page: 0, unread: 0 });
       if (fn === 'group_view') {
         const g = body.p_group, section = body.p_section || 'summary', page = body.p_page || 0, now = Date.now();
