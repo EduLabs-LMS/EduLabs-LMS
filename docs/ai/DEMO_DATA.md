@@ -254,3 +254,9 @@ model answer pictures in the demo.
 - **Age (A8-12).** `platform_demo_status` adds `filledDaysAgo` (whole days since the Fill, `null` when not filled); the admin screen shows it next to the fill time.
   `platform_demo_refresh` (platform administrators only; `public` wrapper for `authenticated`) runs Clear and Fill in one transaction, so a refusal (not a demo space,
   `PT409`; a real enrolled student, A8-14; the teacher has not accepted) changes nothing. The admin screen has a Refresh button with a confirmation.
+
+## Moving a student: no new seed (screen on `claude/move-student-v1`)
+
+The teacher's move screen stores nothing of its own. A move is `group_command`'s `transfer`, whose rows (the new membership, the closed one, the history rows in both Groups) belong to the demo Groups,
+and Clear removes every membership and history row of the demo Groups. So the demo-data rule (a new seed module for a feature that stores data) has nothing to add: seed 11 (module `student_move`) already
+shows a recorded move, and a move a teacher makes in a demo space is removed by Clear like any other change to those Groups. No migration, no seed bump.

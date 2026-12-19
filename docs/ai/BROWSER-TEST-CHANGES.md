@@ -110,3 +110,9 @@ Seen on the way, not changed: a real window crossing 767px while a row dialog is
 body when the dialog closes, for the same reason as the first point.
 
 Fixture and setup changes (no assertion affected) are described in each commit.
+
+## Changed for the move screen (`claude/move-student-v1`)
+
+One assertion, in `teacher-settings-groups-browser`, step "Students: add from those with access...": the name of a student row's ⋯ menu is now "Actions for Synthetic student 1" (it was "Remove Synthetic student 1")
+because the menu holds Move to another Group as well as Remove. The step still opens the menu, chooses Remove and asserts its question, Keep and Yes, remove as before. In `scripts/teacher-settings-groups.test.cjs`
+the command list gains `transfer` and the line saying `transfer` is never called is removed, because the Students tab now sends it.

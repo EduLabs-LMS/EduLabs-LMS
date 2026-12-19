@@ -718,3 +718,18 @@ pushing. Never run it twice in a row for the same change. Don't include `listing
 - "Both optimized Firebase/Supabase and Clerk fallback builds are required" (see "Application checks" above) no longer applies: Prisma, the account sync and the Clerk pages are gone, so only the Firebase/Supabase build is a build to verify.
 - The full SQL run now includes `listing-performance` again (66 suites and 30 races passed on the last full run).
 
+## The move screen (`claude/move-student-v1`, no migration)
+
+- `node --test scripts/move-student-screen.test.cjs` (part of `npm test`; static): what the dialog reads and sends against the existing contract (the read's section and `userId`, the move's payload with the
+  read's version, a reason only when typed, at most 1000 characters), the four owner rules, a Group that cannot take the student cannot be chosen, "already moved" as success, each refusal's sentence, the 403
+  reason, who is offered the move, and every string in English and Arabic with the same placeholders and in teacher words.
+- `scripts/teacher-move-student-browser.cjs` (Chromium, the real middleware, the real components and stylesheet, a fictional `/api/study-groups` with synthetic data; 10 steps): the two menu items; the dialog
+  with only the Groups the database listed, Full and Archived shown with their reason, Move waiting for a choice, the version of the dialog's read and the trimmed reason in what is sent; Cancel and Escape
+  send nothing and give the focus back; the keyboard (one tab stop, arrows skip a Group that cannot take the student, Space chooses, Enter in the reason sends nothing); the exam warning; nothing to move
+  to, no access any more, a failed read with Try again, a 403 with no retry, a 409; each refusal's sentence, the list read again after "full" and "archived", Reload, a lost reply that is not sent again,
+  "already moved" as success; who is offered the move; phone sheet in English and Arabic (inside the screen, Move and Cancel visible without scrolling, 44 px targets, 12 px text, no sideways scroll,
+  mirrored); dark in both looks; with `LMS_MATRIX=1` every look, theme, language and width with contrast, target and overflow measurements. Same runtime as the other harnesses
+  (`LMS_BROWSER_RUNTIME`, `LMS_ESBUILD_RUNTIME`, `LMS_CHROMIUM_EXECUTABLE`, a Firebase-mode build for the fonts); `LMS_ONLY_STEPS` runs matching steps.
+- Changed elsewhere: `scripts/teacher-settings-groups.test.cjs` (the screens now call `transfer`, so the pinned command list gains it and its "is not called" line goes) and
+  `scripts/teacher-settings-groups-browser.cjs` (the row menu's name is "Actions for {name}"); `scripts/teacher-foundation.test.cjs` pins the two locale files again (layer `moveStudent`).
+- No SQL changed, so no SQL suite is affected; the database side stays `supabase/tests/group-move.sql`.

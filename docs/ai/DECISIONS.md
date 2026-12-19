@@ -958,3 +958,18 @@ devices and browsers, which a browser-only flag could not.
 - **The `lms-submissions` bucket** is deleted by the owner in Storage after the migration is applied; no policy or function names it.
 - **The staff-only `support_ticket` type in a student's notification settings** is a screen filter (one line in `notifications-view.tsx`), left for the partner.
 
+## The move screen (track M screen, 2026-12-19; branch `claude/move-student-v1`, no migration)
+
+- **The four owner rules (2026-12-13) are all in the screen**, none by hiding things in CSS: no notice to the student (the dialog never emits one; it says so in one line), the list is
+  the database's own `move-targets` read (only Groups this teacher manages, never filtered in or out by the screen, not even shown disabled), an open exam window is named and never blocks
+  the move, and a moved-out student leaving Needs attention is the backend's (`report_group`, `report_groups`), so the screen needs nothing.
+- **The move sends the version of the dialog's own read**, not the page's. A page that is a minute old would otherwise be refused (409) for a change that has nothing to do with this student.
+- **"Full" and "Archived" Groups are shown, disabled, with their reason** (the spec's "shown disabled with its reason"): these are Groups the teacher manages, so nothing is revealed; the reason saves a
+  question ("why can't I pick it?"). A Group that fills up while the dialog is open is read again after the refusal and shows "Full".
+- **No new demo data.** The screen stores nothing of its own: a move is `group_command`'s `transfer`, whose rows (the new membership, the history rows) belong to the demo Groups, so Clear already removes
+  them. Demo seed 11 already shows one move. See DEMO_DATA.md, "Moving a student: no new seed".
+- **The shared Dialog's footer can stick** (`d-dialog-footer--sticky`): a dialog with four or five Groups, a note and a reason box is taller than a phone, and Move must not be at the bottom of a scroll.
+- **`postJson` reads a refusal's reason on a 403 too.** The route sends `target_not_allowed` as 403 with a reason (the one refusal of a move that is not a 400); the client took reasons from 400s only, so
+  that sentence would have been the general "you do not have access".
+- **Names inside sentences are isolated** (Unicode FSI/PDI) in this screen, so an Arabic sentence with a Latin name reads in order. Other screens are unchanged; the same applies to them if the owner wants it.
+- **The menu's accessible name changed** from "Remove {name}" to "Actions for {name}" because it now holds two actions.

@@ -90,6 +90,13 @@ with demo seed 8 (migration `20261116120000`, not applied). Open questions for t
 
 Live online classes (`claude/online-class`, 2026-11-14): Part A (Jitsi server files, runbook, audit) and Part B (draft migration `20261119120000_live_class.sql`, not applied; class page, Start/Join, "Joined online", `class_started` notification, demo seed 9) are built. Next: the owner gives `APP_ORIGIN` (runbook step 0), runs the runbook on the VPS, reviews the screens, and decides on applying the migration and setting `LIVE_CLASS_*`.
 
+## Update 2026-12-19: the move screen on `claude/move-student-v1`
+
+Branched from `claude/rls-speed-02` (`cd66a6a`). The teacher's "Move to another Group" dialog is built on the Group page's Students tab (row menu), on the backend of `claude/student-move-01`
+(`move-targets` read and `transfer`, both already applied on dev). No migration, no seed change, nothing applied. Owner rules of 2026-12-13 are all in it (no notice, only managed Groups, exam warning,
+Needs attention is the backend's). Tests: `scripts/move-student-screen.test.cjs` and `scripts/teacher-move-student-browser.cjs` (TESTING.md, "The move screen"). Not merged, no PR. Next: the owner tries it
+on dev (a real move between two real Groups, an Arabic teacher on a phone), then decides on the merge.
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students

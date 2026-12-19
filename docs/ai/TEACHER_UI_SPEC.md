@@ -35,7 +35,7 @@ as a functioning teacher pilot. Student pages retain the approved pre-redesign V
   **Edit Group** (Details tab, instructor of an active Group): same fields, sends the version it read; a change elsewhere says so and offers Reload.
   Removing a weekly time warns that its upcoming Sessions are cancelled; unchanged times are not sent. A changed place moves upcoming weekly Sessions.
   **Students tab**: add from students who already have access to the course (search, 25 a page, several in a row), remove asks first and keeps
-  attendance and course access. Only staff of an active Group see these. Not built: reschedule/restore, and the move screen (its backend is ready: see "Moving a student" below).
+  attendance and course access. Only staff of an active Group see these. Moving a student: built on `claude/move-student-v1` (see "Moving a student" below). Not built: restore of a cancelled Session.
   Giving a student access still comes from enrollment and access links. Teacher words only: Course, Chapter, Lesson, Group, Session, Students.
 - **Students** (`/teacher/students`, `/teacher/students/<student id>?course=<run id>`, branch `claude/students-screen`, awaiting owner approval). Rows, not boxed
   cards: name, course, Group(s) and a status pill (Active, Suspended, Expired, Completed, Cancelled, Invited). Search by name, filter by course and status
@@ -138,11 +138,11 @@ redesign, revive deleted screens, expand permissions or begin Jitsi/email work.
 
 ## Update 2026-11-06: the component system
 
-### Moving a student (Group page, Students tab; backend on `claude/student-move-01`, screen not built)
+### Moving a student (Group page, Students tab; backend on `claude/student-move-01`, screen built on `claude/move-student-v1`, awaiting owner approval)
 
-What the later screen offers, on top of the backend that exists now (draft migration `20261214120000_student_move.sql`):
+What the screen offers, on top of the backend (migration `20261214120000_student_move.sql`, applied on dev). Code: `frontend/features/teacher-groups/move-student.tsx`, opened from `StudentRow` in `group-view.tsx`; no new endpoint, migration or permission:
 
-- **Row action** "Move to another Group" on each student of an active Group, for staff who manage the Group. It opens a dialog.
+- **Row action** "Move to another Group" on each student of an active Group, for staff who manage the Group. It opens a dialog. The row's ⋯ menu now has two items, Move to another Group and (last, destructive) Remove, so its accessible name is "Actions for {name}" (it was "Remove {name}"). Nobody else sees it: a viewer who is not staff, or an archived Group, has no menu.
 - **Target list** (view section `move-targets` with the student's `userId`): the other Groups of the same course run that the teacher
   manages, active ones first, by name. Each shows its name, where it meets (online, or the centre and room), the next Session's day and time
   in Cairo (or "No upcoming Session"), and how full it is ("12 of 20", or "12 students" with no limit). A full or archived Group is shown
@@ -171,6 +171,26 @@ What the later screen offers, on top of the backend that exists now (draft migra
    `report_groups`); the screens need no change.
 3. **Only Groups the teacher manages are listed** as targets. Don't show the others, not even disabled.
 4. **The move dialog warns when an exam window is open,** as described under "Exam warning" above.
+
+**How it is built (`claude/move-student-v1`):**
+
+- The dialog reads the list when it opens (`POST /api/study-groups`, `view`, section `move-targets`, the student's `userId`) and sends the move as `transfer` with
+  the version **that read** gave (not the page's, which another teacher may have changed since). It draws exactly the rows the database listed, in its order; a row that
+  cannot take the student (`canMove: false`) shows its reason as a pill (Full, Archived), is `aria-disabled` and cannot be chosen. One radio group, one tab stop; the arrow
+  keys visit only the Groups that can take the student. Move is off until a Group is chosen. A Group's pill "Exam open now" marks a target whose exam window is open.
+- **Exam warning:** a yellow note above the list names each exam from the read's `exams` and what happens to this student (a try in progress keeps its own deadline; a student
+  who has not started follows the new Group's window). It is never a condition of Move.
+- **A student who lost access:** the dialog says so first (`move_failed.no_access`) and offers no Group. **No other Group managed:** says so, no Move button.
+- **After Move:** the dialog closes, the list is read again (with the version the move returned) and a status line says "{name} moved to {Group}." (or "{name} is already in that
+  Group." when the database says `already`: shown as success). The keyboard focus goes to that line once the row has left the list.
+- **Refusals:** each has its own sentence (`tg.students.move_failed.*`); the dialog stays open with what was typed. After "full", "archived or another run" and "not allowed to
+  use that Group" the list is read again, so that Group now says why it cannot be chosen. A 409 and a lost reply offer Reload and are never retried by themselves. The client now
+  reads a refusal's `reason` on a 403 as well as a 400 (the move's "not allowed" answer is a 403 with a reason; before, it would have shown the general "no access").
+- **Looks:** in a dialog taller than the screen, Move and Cancel stay at the bottom edge (`.d-dialog-footer--sticky`, new in `design-components.css`) and a refusal is scrolled
+  into view above them. A student's or Group's name inside a sentence is wrapped in Unicode isolates, so a Latin name in an Arabic sentence keeps its order.
+- **Strings:** `tg.move.*`, `tg.students.move`, `tg.students.menu_named` and the earlier `tg.students.move_failed.*` / `tg.students.moved_already`, English and Arabic.
+  Tour: the row menu keeps its `data-tour="remove-student"` target (no step uses it yet); the dialog adds no tour step.
+- **Not done on purpose (owner, 2026-12-13):** no notice to the student; the others' Groups are never listed, not even disabled.
 
 Every teacher screen is built on `frontend/components/design` in both looks. Targets are 44 px and the minimum text is 12 px; where this file says 48 px or 16 px, this replaces it. Invite students is its own page at `/teacher/students/invite`, reached from the Students header and an empty Group's Students tab. See "Every teacher screen on the component system" in DECISIONS.md.
 
