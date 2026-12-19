@@ -103,11 +103,11 @@ test('groups: a failed call is never shown as empty, and a lost reply is an unkn
  assert.deepEqual([401, 403, 409, 400, 413, 500, null].map(model.failureKind), ['signin', 'denied', 'changed', 'invalid', 'invalid', 'unavailable', 'unavailable']);
 });
 test('groups: the screens use the Groups endpoint and the course-run route, and only commands that already exist', () => {
- const files = ['api.ts', 'list-view.tsx', 'group-view.tsx', 'group-form.tsx', 'parts.tsx'].map(f => read('frontend/features/teacher-groups/' + f)).join('\n');
+ const files = ['api.ts', 'list-view.tsx', 'group-view.tsx', 'group-form.tsx', 'move-student.tsx', 'parts.tsx'].map(f => read('frontend/features/teacher-groups/' + f)).join('\n');
  assert.deepEqual([...new Set([...files.matchAll(/['"`](\/api\/[^'"`]*)['"`]/g)].map(m => m[1]))], ['/api/study-groups', '/api/study-groups/course-run']);
  const commands = [...new Set([...files.matchAll(/groupCall(?:<[^>]*>)?\('([a-z-]+)'/g)].map(m => m[1]))].sort();
- assert.deepEqual(commands, ['add', 'archive', 'create', 'edit', 'one-off', 'remove', 'session', 'view']);
- for (const out of ['attendance', 'finalize', 'reopen', 'transfer']) assert.ok(!files.includes(`groupCall('${out.replace(/'/g, '')}'`), out + ' is not called');
+ assert.deepEqual(commands, ['add', 'archive', 'create', 'edit', 'one-off', 'remove', 'session', 'transfer', 'view']);
+ for (const out of ['attendance', 'finalize', 'reopen']) assert.ok(!files.includes(`groupCall('${out.replace(/'/g, '')}'`), out + ' is not called');
  assert.match(files, /operation: 'cancel'/); assert.match(files, /operation: 'reschedule', startsAt, endsAt/, 'Reschedule uses the existing session command'); assert.doesNotMatch(files, /operation: 'restore'/);
 });
 test('groups: changes ask first, send the version they read, and Archive is for the instructor only', () => {

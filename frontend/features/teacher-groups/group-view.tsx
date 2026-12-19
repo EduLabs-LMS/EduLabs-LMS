@@ -30,6 +30,7 @@ import { useCourseTitles } from './course-titles';
 import { EditGroup } from './group-form';
 import { GroupReportPanel } from '@/frontend/features/teacher-reports/group-report';
 import { GroupError, Loading, ModeLabel, ModePill, WeeklyTimes, asError, useCommand } from './parts';
+import { MoveStudent, type Moved } from './move-student';
 import { GroupBodySkeleton, PanelSkeleton } from './skeletons';
 
 type Detail = { group: StudyGroup; schedules: WeeklyTime[]; serverNow: string };
@@ -335,12 +336,19 @@ function useAttendanceTotals(groupId: string, enabled: boolean, revision: number
 function StudentsPanel({ group, members, revision, onVersion, onStale }: { group: StudyGroup; members: ReturnType<typeof usePaged<GroupRow>>; revision: number; onVersion: (version: number) => void; onStale: () => void }) {
   const { data, retry, refresh, more } = members;
   const [adding, setAdding] = useState(false);
+  const [moved, setMoved] = useState<Moved | null>(null);
+  const doneRef = useRef<HTMLParagraphElement>(null), focusedFor = useRef<Moved | null>(null);
   const attendance = useAttendanceTotals(group.id, group.staff, revision);
+  // The student's row is gone once the list is read again, and with it the keyboard's place: focus goes to the line that says where they went.
+  const stillHere = !moved || data.state !== 'ready' || currentMembers(data.rows).some(r => r.user_id === moved.userId);
+  useEffect(() => { if (moved && !stillHere && focusedFor.current !== moved) { focusedFor.current = moved; doneRef.current?.focus(); } }, [moved, stillHere]);
   if (data.state === 'loading') return <div role="status" data-state="loading" className="d-card d-card--pad"><PanelSkeleton /><span className="sr-only"><L id="tg.loading_students" /></span></div>;
   if (data.state === 'error') return <GroupError kind={data.error.kind} onRetry={retry} />;
   const students = studentsByName(currentMembers(data.rows));
   const canChange = group.status === 'active' && group.staff;
-  const changed = (version: number) => { onVersion(version); refresh(); };
+  const changed = (version: number) => { setMoved(null); onVersion(version); refresh(); };
+  // A move leaves this Group: its list is read again (with the new version when the reply has one) and the teacher is told where the student went.
+  const left = (done: Moved, version: number | null) => { setMoved(done); if (version === null) onStale(); else { onVersion(version); refresh(); } };
   const full = group.capacity !== null && !data.hasMore && students.length >= group.capacity;
   const empty = !students.length && !data.hasMore;
   return <div data-group-students className="d-card d-card--pad d-stack">
@@ -352,16 +360,18 @@ function StudentsPanel({ group, members, revision, onVersion, onStale }: { group
       </div>}
     {empty && canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
     {canChange && <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.students.add" />}><AddStudents group={group} present={students.map(r => r.user_id)} full={full} onAdded={changed} onStale={onStale} onClose={() => setAdding(false)} /></Dialog>}
+    {moved && <p ref={doneRef} tabIndex={-1} role="status" data-move-done={moved.already ? 'already' : 'moved'} className="d-notice"><L id={moved.already ? 'tg.students.moved_already' : 'tg.move.done'} values={{ name: moved.name, group: moved.group }} /></p>}
     {attendance.data.state === 'error' && <GroupError kind={attendance.data.error.kind} onRetry={attendance.retry} />}
-    {students.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{students.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} attendance={attendance.data} onRemoved={changed} onStale={onStale} />)}</ul>}
+    {students.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{students.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} attendance={attendance.data} onRemoved={changed} onMoved={left} onStale={onStale} />)}</ul>}
     {data.hasMore && <Button type="button" data-more-students disabled={data.more === 'loading'} onClick={() => void more()}><Busy on={data.more === 'loading'} /><L id="tg.students.more" /></Button>}
     {data.more instanceof GroupCallError && <GroupError kind={data.more.kind} onRetry={() => void more()} />}
   </div>;
 }
 
-function StudentRow({ row, group, canChange, attendance, onRemoved, onStale }: { row: GroupRow; group: StudyGroup; canChange: boolean; attendance: ReturnType<typeof useAttendanceTotals>['data']; onRemoved: (version: number) => void; onStale: () => void }) {
+function StudentRow({ row, group, canChange, attendance, onRemoved, onMoved, onStale }: { row: GroupRow; group: StudyGroup; canChange: boolean; attendance: ReturnType<typeof useAttendanceTotals>['data']; onRemoved: (version: number) => void; onMoved: (done: Moved, version: number | null) => void; onStale: () => void }) {
   const { t } = useLanguage();
   const [confirm, setConfirm] = useState(false);
+  const [moving, setMoving] = useState(false);
   const { busy, error, run, clear } = useCommand(() => setConfirm(false));
   const figures = attendance.state === 'ready' ? attendance.value.totals.get(row.user_id) : undefined;
   return <li data-student={row.user_id} className="d-row">
@@ -372,7 +382,12 @@ function StudentRow({ row, group, canChange, attendance, onRemoved, onStale }: {
         ? <span aria-hidden="true"><DesignSkeleton className="h-4 w-24" /></span>
         : attendance.state === 'ready' && <AttendanceBar attended={figures?.attended ?? 0} total={figures?.total ?? 0} data-student-attendance={row.user_id} />}
     </div>
-    {canChange && <ActionMenu label={t('tg.students.remove_named', { name: row.display_name })} triggerData={{ 'data-student-menu': '', 'data-tour': 'remove-student' }} items={[{ key: 'remove', label: <L id="tg.students.remove" />, destructive: true, onSelect: () => setConfirm(true), data: { 'data-remove-student': '' } }]} />}
+    {canChange && <ActionMenu label={t('tg.students.menu_named', { name: row.display_name })} triggerData={{ 'data-student-menu': '', 'data-tour': 'remove-student' }} items={[
+      { key: 'move', label: <L id="tg.students.move" />, onSelect: () => setMoving(true), data: { 'data-move-student': '' } },
+      { key: 'remove', label: <L id="tg.students.remove" />, destructive: true, onSelect: () => setConfirm(true), data: { 'data-remove-student': '' } }]} />}
+    {canChange && <Dialog open={moving} onOpenChange={setMoving} title={<L id="tg.students.move" />} description={<L id="tg.move.intro" values={{ name: row.display_name }} />}>
+      <MoveStudent group={group} student={{ userId: row.user_id, name: row.display_name }} onClose={() => setMoving(false)} onMoved={(done, version) => { setMoving(false); onMoved(done, version); }} onStale={onStale} />
+    </Dialog>}
     <Dialog open={confirm} onOpenChange={on => { if (!on) clear(); setConfirm(on); }} title={<bdi>{row.display_name}</bdi>} description={<L id="tg.students.remove_confirm" values={{ name: row.display_name }} />}
       footer={<>
         <Button type="button" disabled={busy} onClick={() => setConfirm(false)}><L id="tg.students.remove_keep" /></Button>
