@@ -305,160 +305,177 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
     {data.archived && <p data-editor-readonly="archived" className="d-content-line"><Icon name="info" /><L id="tc.content.archived" /></p>}
     {!data.archived && !data.canEdit && <p data-editor-readonly="staff" className="d-content-line"><Icon name="info" /><L id="tc.content.read_only" /></p>}
 
-    <section aria-labelledby="le-d" data-section="lesson" data-tour="lesson-details" className="d-lesson-col d-stack">
-      <h2 id="le-d" className="d-section sr-only"><L id="tc.editor.details" /></h2>
-      {canEdit ? <form data-lesson-form className="d-stack-form d-stretch" noValidate onSubmit={e => void saveLesson(e)}>
-        <Field label={<L id="tc.editor.title" />} data-lesson-title-input dir="auto" value={text.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
-          error={titleError?.at === 'lesson' ? t(titleError.words, { max: LESSON_TITLE_MAX }) : undefined}
-          onChange={e => { setLessonText({ ...text, title: e.target.value }); setTitleError(null); }} />
-        <TextArea id="le-about" label={<L id="tc.editor.description" />} value={text.description} data={{ 'data-lesson-description': '' }} onChange={value => setLessonText({ ...text, description: value })} />
-        <div className="d-actions">
-          <Button type="submit" variant="primary" data-lesson-save data-focus="lesson-save" aria-disabled={!lessonDirty || undefined} disabled={Boolean(busy) || !lessonDirty}>{spinner('lesson')}<L id="tc.content.save" /></Button>
-        </div>
-        {failureAt('lesson')}
-      </form> : <div className="d-details-card"><dl className="d-details-dl">
-        <div className="d-details-row"><dt><L id="tc.editor.title" /></dt><dd className="d-wrap"><bdi dir="auto">{lesson.title}</bdi></dd></div>
-        {lesson.description && <div className="d-details-row"><dt><L id="tc.editor.description" /></dt><dd className="d-pre d-wrap"><bdi dir="auto">{lesson.description}</bdi></dd></div>}
-      </dl></div>}
-
-      <div data-section="cover" className="d-course-rail-card d-stack-sm">
-        <h3 className="d-label"><L id="tc.editor.cover" /></h3>
-        <Cover courseId={courseId} assetId={lesson.coverAssetId} title={lesson.title} />
-        {canEdit && <div className="d-stack-xs">
-          <div className="d-actions">
-            <FilePick accept={COVER_TYPES.join(',')} busy={working('cover')} uploading={uploading === 'cover'} disabled={Boolean(busy)} focus="cover-pick" data={{ 'data-cover-pick': '' }}
-              label={<L id={lesson.coverAssetId ? 'tc.editor.cover_replace' : 'tc.editor.cover_add'} />} onFile={pickCover} />
-            {lesson.coverAssetId && <Button data-cover-remove disabled={Boolean(busy)} onClick={() => void removeCover()}><L id="tc.editor.cover_remove" /></Button>}
-          </div>
-          <p className="d-meta"><L id="tc.editor.cover_hint" values={{ mb: megabytes('image/png') }} /></p>
-        </div>}
-        {failureAt('cover')}
-      </div>
-
-      <div data-section="lesson-status" className="d-course-rail-card d-stack-sm">
-        <h3 className="d-label"><L id="tc.editor.status" /></h3>
-        <p data-lesson-status={lesson.status} className="d-body"><L id={lesson.status === 'published' ? 'tc.editor.status_published' : 'tc.editor.status_draft'} /></p>
-        {canEdit && <div className="d-actions">
-          {lesson.status === 'draft'
-            ? <Button variant="primary" data-lesson-publish data-focus="lesson-status" disabled={Boolean(busy)} onClick={() => void setLessonStatus('publish_lesson')}>{spinner('status')}<L id="tc.content.publish" /></Button>
-            : <Button data-lesson-unpublish data-focus="lesson-status" disabled={Boolean(busy)} onClick={() => openPopup({ type: 'unpublish' })}><L id="tc.content.unpublish" /></Button>}
-        </div>}
-        {failureAt('status')}
-      </div>
-      {lesson.contentItems > 0 && <p data-editor-items className="d-content-line"><Icon name="info" /><span><L id="tc.editor.content_items" values={{ items: countWord(t, 'item', lesson.contentItems) }} /></span></p>}
-    </section>
-
-    <section aria-labelledby="le-p" data-section="parts" data-tour="lesson-parts" className="d-lesson-col d-stack-sm">
-      <div className="d-content-head">
-        <div className="d-stack-xs">
-          <h2 id="le-p" className="d-section"><L id="tc.editor.parts" /></h2>
-          <span data-parts-summary className="d-meta">{parts.length ? countWord(t, 'part', parts.length) : t('tc.editor.no_parts')}</span>
-        </div>
-        {canEdit && !adding && <Button variant="secondary" data-add-part data-tour="add-part" data-focus="add-part" disabled={Boolean(busy)} onClick={() => { setAdding(true); setNewTitle(''); setNewTitleError(false); setShown(null); focusOn('new-part'); }}><Icon name="plus" size={18} /><L id="tc.editor.add_part" /></Button>}
-      </div>
-      {parts.length > 0 && <ol data-parts className="d-parts-list">
-        {parts.map((part, index) => {
-          const expanded = open.has(part.id);
-          const n = index + 1;
-          const draft = partText[part.id] ?? { title: part.title, description: part.description };
-          const dirty = Boolean(partText[part.id] && (draft.title !== part.title || draft.description !== part.description));
-          const playback = lessonPlayback(part.videoUrl);
-          const partIcon = part.videoUrl || part.videoAssetId ? 'video' : part.files.length > 0 ? 'classwork' : 'courses';
-          return <li key={part.id} data-part={part.id} data-part-status={part.status} className="d-part-item">
-            <div className="d-part-row">
-              <Button variant="icon" aria-expanded={expanded} aria-controls={`le-part-${part.id}`} aria-label={t(expanded ? 'tc.editor.close_part' : 'tc.editor.open_part', { n })} data-part-toggle data-focus={`toggle-${part.id}`}
-                onClick={() => setOpen(current => { const next = new Set(current); if (expanded) next.delete(part.id); else next.add(part.id); return next; })}><span className="d-chev-rot" data-open={expanded ? 'true' : undefined}><Icon name="chevron" /></span></Button>
-              <span className="d-group-ic" aria-hidden="true"><Icon name={partIcon} size={18} /></span>
-              <span className="d-row-body">
-                <span data-part-label className="d-content-eyebrow">{t('tc.editor.part_n', { n })}</span>
-                <h3 data-part-title className="d-content-chapter-title"><bdi dir="auto">{part.title}</bdi></h3>
-              </span>
-              <span className="d-content-pills">
-                {part.status === 'draft' ? <StatusPill tone="neutral" data-part-draft=""><L id="tc.content.draft" /></StatusPill> : <StatusPill tone="success" data-part-published=""><L id="th.courses.published" /></StatusPill>}
-              </span>
+    <div className="d-lesson-layout">
+      <div className="d-lesson-main d-stack-lg d-stretch">
+        <section aria-labelledby="le-d" data-section="lesson" data-tour="lesson-details" className="d-lesson-card d-stack">
+          <h2 id="le-d" className="d-section"><L id="tc.editor.details" /></h2>
+          {canEdit ? <form data-lesson-form className="d-stack-form d-stretch" noValidate onSubmit={e => void saveLesson(e)}>
+            <Field label={<L id="tc.editor.title" />} data-lesson-title-input dir="auto" value={text.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
+              error={titleError?.at === 'lesson' ? t(titleError.words, { max: LESSON_TITLE_MAX }) : undefined}
+              onChange={e => { setLessonText({ ...text, title: e.target.value }); setTitleError(null); }} />
+            <TextArea id="le-about" label={<L id="tc.editor.description" />} value={text.description} data={{ 'data-lesson-description': '' }} onChange={value => setLessonText({ ...text, description: value })} />
+            <div className="d-actions">
+              {lessonDirty && <Button type="button" variant="secondary" disabled={Boolean(busy)} onClick={() => { setLessonText(null); setTitleError(null); }}><L id="tc.cancel" /></Button>}
+              <Button type="submit" variant="primary" data-lesson-save data-focus="lesson-save" aria-disabled={!lessonDirty || undefined} disabled={Boolean(busy) || !lessonDirty}>{spinner('lesson')}<L id="tc.content.save" /></Button>
             </div>
-            {!expanded && failureAt(part.id)}
-            <Collapse open={expanded}><div id={`le-part-${part.id}`} data-part-body className="d-content-lessons d-stack">
-              {canEdit ? <form data-part-form className="d-stack-form d-stretch" noValidate onSubmit={e => void savePart(part, e)}>
-                <Field label={<L id="tc.editor.part_title" />} data-part-title-input data-focus={`title-${part.id}`} dir="auto" value={draft.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
-                  error={titleError?.at === part.id ? t(titleError.words, { max: LESSON_TITLE_MAX }) : undefined}
-                  onChange={e => { setPartText(current => ({ ...current, [part.id]: { ...draft, title: e.target.value } })); setTitleError(null); }} />
-                <TextArea id={`le-notes-${part.id}`} label={<L id="tc.editor.notes" />} value={draft.description} data={{ 'data-part-notes': '' }}
-                  onChange={value => setPartText(current => ({ ...current, [part.id]: { ...draft, description: value } }))} />
-                <div className="d-actions">
-                  <Button type="submit" data-part-save data-focus={`save-${part.id}`} aria-disabled={!dirty || undefined} disabled={Boolean(busy) || !dirty}>{working(part.id) && dirty ? spinner(part.id) : null}<L id="tc.editor.save_part" /></Button>
+            {failureAt('lesson')}
+          </form> : <div className="d-details-card"><dl className="d-details-dl">
+            <div className="d-details-row"><dt><L id="tc.editor.title" /></dt><dd className="d-wrap"><bdi dir="auto">{lesson.title}</bdi></dd></div>
+            {lesson.description && <div className="d-details-row"><dt><L id="tc.editor.description" /></dt><dd className="d-pre d-wrap"><bdi dir="auto">{lesson.description}</bdi></dd></div>}
+          </dl></div>}
+        </section>
+
+        <section aria-labelledby="le-p" data-section="parts" data-tour="lesson-parts" className="d-stack d-stretch">
+          <div className="d-content-head">
+            <div className="d-stack-xs">
+              <h2 id="le-p" className="d-section"><L id="tc.editor.parts" /></h2>
+              <span data-parts-summary className="d-meta">{parts.length ? countWord(t, 'part', parts.length) : t('tc.editor.no_parts')}</span>
+            </div>
+            {canEdit && !adding && <Button variant="secondary" data-add-part data-tour="add-part" data-focus="add-part" disabled={Boolean(busy)} onClick={() => { setAdding(true); setNewTitle(''); setNewTitleError(false); setShown(null); focusOn('new-part'); }}><Icon name="plus" size={18} /><L id="tc.editor.add_part" /></Button>}
+          </div>
+          {parts.length > 0 && <ol data-parts className="d-parts-list">
+            {parts.map((part, index) => {
+              const expanded = open.has(part.id);
+              const n = index + 1;
+              const draft = partText[part.id] ?? { title: part.title, description: part.description };
+              const dirty = Boolean(partText[part.id] && (draft.title !== part.title || draft.description !== part.description));
+              const playback = lessonPlayback(part.videoUrl);
+              const hasVideo = Boolean(part.videoUrl || part.videoAssetId);
+              const partIcon = hasVideo ? 'video' : part.files.length > 0 ? 'classwork' : 'courses';
+              const togglePart = () => setOpen(current => { const next = new Set(current); if (expanded) next.delete(part.id); else next.add(part.id); return next; });
+              return <li key={part.id} data-part={part.id} data-part-status={part.status} className="d-part-item">
+                <div className="d-part-row">
+                  <Button variant="icon" className="d-chapter-toggle-btn" aria-expanded={expanded} aria-controls={`le-part-${part.id}`} aria-label={t(expanded ? 'tc.editor.close_part' : 'tc.editor.open_part', { n })} data-part-toggle data-focus={`toggle-${part.id}`}
+                    onClick={togglePart}><span className="d-chev-rot" data-open={expanded ? 'true' : undefined}><Icon name="chevron" /></span></Button>
+                  <button type="button" className="d-part-head-trigger d-focus" onClick={togglePart}>
+                    <span className="d-group-ic" aria-hidden="true"><Icon name={partIcon} size={18} /></span>
+                    <span className="d-row-body">
+                      <span data-part-label className="d-content-eyebrow">{t('tc.editor.part_n', { n })}</span>
+                      <h3 data-part-title className="d-content-chapter-title"><bdi dir="auto">{part.title}</bdi></h3>
+                    </span>
+                  </button>
+                  <span className="d-content-pills">
+                    {hasVideo && <StatusPill tone="info"><Icon name="video" size={14} /><L id="tc.editor.video" /></StatusPill>}
+                    {part.files.length > 0 && <StatusPill tone="neutral"><Icon name="classwork" size={14} />{part.files.length}</StatusPill>}
+                    {part.status === 'draft' ? <StatusPill tone="neutral" data-part-draft=""><L id="tc.content.draft" /></StatusPill> : <StatusPill tone="success" data-part-published=""><L id="th.courses.published" /></StatusPill>}
+                  </span>
                 </div>
-              </form> : <div className="d-stack-xs">
-                {part.description && <p data-part-notes-read className="d-pre d-wrap"><bdi dir="auto">{part.description}</bdi></p>}
-              </div>}
-
-              <div data-part-video className="d-stack-sm">
-                <h4 className="d-label"><L id="tc.editor.video" /></h4>
-                {playback?.kind === 'embed' && <iframe data-video-embed src={playback.url} title={t('tc.editor.video_title', { title: part.title })} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"
-                  allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="aspect-video w-full max-w-xl rounded-md border-0" />}
-                {part.videoUrl && playback?.kind !== 'embed' && <p className="d-meta d-wrap"><bdi dir="ltr">{part.videoUrl}</bdi></p>}
-                {part.videoAssetId && <UploadedVideo courseId={courseId} assetId={part.videoAssetId} title={part.title} />}
-                {!part.videoUrl && !part.videoAssetId && !canEdit && <p className="d-meta"><L id="tc.editor.video_none" /></p>}
-                {canEdit && (part.videoUrl || part.videoAssetId
-                  ? <div className="d-actions"><Button data-video-remove data-focus={`video-remove-${part.id}`} disabled={Boolean(busy)} onClick={() => void removeVideo(part)}><L id="tc.editor.video_remove" /></Button></div>
-                  : <div className="d-stack-sm">
-                    <form data-video-link-form className="d-stack-xs" noValidate onSubmit={e => { e.preventDefault(); void applyLink(part); }}>
-                      <Field label={<L id="tc.editor.video_link" />} type="url" inputMode="url" dir="ltr" autoComplete="off" placeholder="https://" data-video-link data-focus={`video-link-${part.id}`} value={links[part.id] ?? ''}
-                        error={linkProblem?.id === part.id ? t(linkWords[linkProblem.problem]) : undefined}
-                        onChange={e => { setLinks(current => ({ ...current, [part.id]: e.target.value })); setLinkProblem(null); }} />
-                      <div className="d-actions"><Button type="submit" data-video-use disabled={Boolean(busy)}><L id="tc.editor.video_use" /></Button></div>
-                    </form>
-                    <p className="d-meta"><L id="tc.editor.video_or" /></p>
+                {!expanded && failureAt(part.id)}
+                <Collapse open={expanded}><div id={`le-part-${part.id}`} data-part-body className="d-part-body d-stack">
+                  {canEdit ? <form data-part-form className="d-stack-form d-stretch" noValidate onSubmit={e => void savePart(part, e)}>
+                    <Field label={<L id="tc.editor.part_title" />} data-part-title-input data-focus={`title-${part.id}`} dir="auto" value={draft.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
+                      error={titleError?.at === part.id ? t(titleError.words, { max: LESSON_TITLE_MAX }) : undefined}
+                      onChange={e => { setPartText(current => ({ ...current, [part.id]: { ...draft, title: e.target.value } })); setTitleError(null); }} />
+                    <TextArea id={`le-notes-${part.id}`} label={<L id="tc.editor.notes" />} value={draft.description} data={{ 'data-part-notes': '' }}
+                      onChange={value => setPartText(current => ({ ...current, [part.id]: { ...draft, description: value } }))} />
                     <div className="d-actions">
-                      <FilePick accept={VIDEO_TYPE} busy={working(part.id)} uploading={uploading === part.id} disabled={Boolean(busy)} focus={`video-pick-${part.id}`} data={{ 'data-video-pick': '' }}
-                        label={<L id="tc.editor.video_upload" />} onFile={file => pickVideo(part, file)} />
+                      {dirty && <Button type="button" variant="secondary" disabled={Boolean(busy)} onClick={() => { setPartText(({ [part.id]: _drop, ...rest }) => rest); setTitleError(null); }}><L id="tc.cancel" /></Button>}
+                      <Button type="submit" variant="primary" data-part-save data-focus={`save-${part.id}`} aria-disabled={!dirty || undefined} disabled={Boolean(busy) || !dirty}>{working(part.id) && dirty ? spinner(part.id) : null}<L id="tc.editor.save_part" /></Button>
                     </div>
-                    <p className="d-meta"><L id="tc.editor.video_hint" values={{ mb: megabytes(VIDEO_TYPE) }} /></p>
-                  </div>)}
-              </div>
+                  </form> : <div className="d-stack-xs">
+                    {part.description && <p data-part-notes-read className="d-pre d-wrap"><bdi dir="auto">{part.description}</bdi></p>}
+                  </div>}
 
-              <div data-part-files className="d-stack-sm">
-                <h4 className="d-label"><L id="tc.editor.files" /></h4>
-                {part.files.length ? <ul className="d-list d-stack-xs">
-                  {part.files.map(file => <li key={file.id} data-file={file.id} className="d-content-row">
-                    <a href={`/api/learning/${courseId}/resources/${file.id}`} target="_blank" rel="noopener noreferrer" data-file-open className="d-focus d-wrap flex min-h-[44px] min-w-0 flex-1 items-center underline"><bdi dir="auto">{file.name}</bdi></a>
-                    {canEdit && <Button data-file-remove aria-label={t('tc.editor.file_remove', { name: file.name })} disabled={Boolean(busy)} onClick={() => void removeFile(part, file.id)}><Icon name="close" size={16} /></Button>}
-                  </li>)}
-                </ul> : <p className="d-meta"><L id="tc.editor.files_none" /></p>}
-                {canEdit && <div className="d-stack-xs">
-                  <div className="d-actions">
-                    <FilePick accept={FILE_TYPES.join(',')} busy={working(part.id)} uploading={uploading === part.id} disabled={Boolean(busy)} focus={`file-add-${part.id}`} data={{ 'data-file-pick': '' }}
-                      label={<L id="tc.editor.file_add" />} onFile={file => pickFile(part, file)} />
+                  <div data-part-video className="d-part-block d-stack-sm">
+                    <h4 className="d-part-block-head"><Icon name="video" size={16} /><L id="tc.editor.video" /></h4>
+                    {playback?.kind === 'embed' && <iframe data-video-embed src={playback.url} title={t('tc.editor.video_title', { title: part.title })} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"
+                      allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="aspect-video w-full rounded-xl border-0" />}
+                    {part.videoUrl && playback?.kind !== 'embed' && <p className="d-meta d-wrap"><bdi dir="ltr">{part.videoUrl}</bdi></p>}
+                    {part.videoAssetId && <UploadedVideo courseId={courseId} assetId={part.videoAssetId} title={part.title} />}
+                    {!part.videoUrl && !part.videoAssetId && !canEdit && <p className="d-meta"><L id="tc.editor.video_none" /></p>}
+                    {canEdit && (part.videoUrl || part.videoAssetId
+                      ? <div className="d-actions"><Button data-video-remove data-focus={`video-remove-${part.id}`} disabled={Boolean(busy)} onClick={() => void removeVideo(part)}><L id="tc.editor.video_remove" /></Button></div>
+                      : <div className="d-stack-sm">
+                        <form data-video-link-form className="d-stack-xs" noValidate onSubmit={e => { e.preventDefault(); void applyLink(part); }}>
+                          <div className="d-video-link-row">
+                            <Field label={<L id="tc.editor.video_link" />} type="url" inputMode="url" dir="ltr" autoComplete="off" placeholder="https://youtube.com/watch?v=..." data-video-link data-focus={`video-link-${part.id}`} value={links[part.id] ?? ''}
+                              error={linkProblem?.id === part.id ? t(linkWords[linkProblem.problem]) : undefined}
+                              onChange={e => { setLinks(current => ({ ...current, [part.id]: e.target.value })); setLinkProblem(null); }} />
+                            <Button type="submit" variant="secondary" data-video-use disabled={Boolean(busy) || !(links[part.id] ?? '').trim()}><L id="tc.editor.video_use" /></Button>
+                          </div>
+                        </form>
+                        <div className="d-part-divider"><span className="d-meta"><L id="tc.editor.video_or" /></span></div>
+                        <div className="d-part-upload-row">
+                          <FilePick accept={VIDEO_TYPE} busy={working(part.id)} uploading={uploading === part.id} disabled={Boolean(busy)} focus={`video-pick-${part.id}`} data={{ 'data-video-pick': '' }}
+                            label={<L id="tc.editor.video_upload" />} onFile={file => pickVideo(part, file)} />
+                          <p className="d-meta"><L id="tc.editor.video_hint" values={{ mb: megabytes(VIDEO_TYPE) }} /></p>
+                        </div>
+                      </div>)}
                   </div>
-                  <p className="d-meta"><L id="tc.editor.files_hint" values={{ pdf: megabytes('application/pdf'), image: megabytes('image/png') }} /></p>
-                </div>}
-              </div>
 
-              <div data-part-status-row className="d-stack-sm">
-                <p className="d-body"><L id={part.status === 'published' ? 'tc.editor.part_published' : 'tc.editor.part_draft'} /></p>
-                {canEdit && <div className="d-actions">
-                  <Button variant={part.status === 'draft' ? 'primary' : 'secondary'} data-part-publish={part.status === 'draft' ? '' : undefined} data-part-unpublish={part.status === 'published' ? '' : undefined} data-focus={`status-${part.id}`} disabled={Boolean(busy)}
-                    onClick={() => void setPartStatus(part, part.status === 'draft' ? 'published' : 'draft')}><L id={part.status === 'draft' ? 'tc.editor.publish_part' : 'tc.editor.unpublish_part'} /></Button>
-                  <Button variant="tertiary" data-part-up data-focus={`up-${part.id}`} aria-disabled={index === 0 || undefined} disabled={Boolean(busy)} onClick={() => { if (index > 0) void movePart(index, index - 1, 'up'); }}><L id="tc.content.move_up" /></Button>
-                  <Button variant="tertiary" data-part-down data-focus={`down-${part.id}`} aria-disabled={index === parts.length - 1 || undefined} disabled={Boolean(busy)} onClick={() => { if (index < parts.length - 1) void movePart(index, index + 1, 'down'); }}><L id="tc.content.move_down" /></Button>
-                  <Button variant="tertiary" data-part-delete data-focus={`delete-${part.id}`} disabled={Boolean(busy)} onClick={() => openPopup({ type: 'delete', id: part.id })}><L id="tc.editor.delete_part" /></Button>
-                </div>}
-              </div>
-              {failureAt(part.id)}
-            </div></Collapse>
-          </li>;
-        })}
-      </ol>}
-      {canEdit && adding && <form data-add-part-form className="d-content-form d-reveal" noValidate onSubmit={e => void addPart(e)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setAdding(false); focusOn('add-part'); } }}>
-        <Field label={<L id="tc.editor.new_part" />} data-new-part data-focus="new-part" value={newTitle} maxLength={LESSON_TITLE_MAX} dir="auto" autoComplete="off"
-          error={newTitleError ? t('tc.content.empty_name') : undefined} onChange={e => { setNewTitle(e.target.value); setNewTitleError(false); }} />
-        <div className="d-content-form-actions">
-          <Button data-add-cancel onClick={() => { setAdding(false); focusOn('add-part'); }}><L id="tc.cancel" /></Button>
-          <Button type="submit" variant="primary" data-add-submit aria-busy={working('add') || undefined}>{spinner('add')}<L id="tc.content.add" /></Button>
+                  <div data-part-files className="d-part-block d-stack-sm">
+                    <h4 className="d-part-block-head"><Icon name="classwork" size={16} /><L id="tc.editor.files" /></h4>
+                    {part.files.length ? <ul className="d-part-files-list">
+                      {part.files.map(file => <li key={file.id} data-file={file.id} className="d-part-file-row">
+                        <a href={`/api/learning/${courseId}/resources/${file.id}`} target="_blank" rel="noopener noreferrer" data-file-open className="d-focus d-wrap flex min-h-[40px] min-w-0 flex-1 items-center gap-2 font-medium hover:underline"><Icon name="classwork" size={16} /><bdi dir="auto">{file.name}</bdi></a>
+                        {canEdit && <Button variant="icon" className="d-chapter-toggle-btn" data-file-remove aria-label={t('tc.editor.file_remove', { name: file.name })} disabled={Boolean(busy)} onClick={() => void removeFile(part, file.id)}><Icon name="close" size={16} /></Button>}
+                      </li>)}
+                    </ul> : <p className="d-meta"><L id="tc.editor.files_none" /></p>}
+                    {canEdit && <div className="d-part-upload-row">
+                      <FilePick accept={FILE_TYPES.join(',')} busy={working(part.id)} uploading={uploading === part.id} disabled={Boolean(busy)} focus={`file-add-${part.id}`} data={{ 'data-file-pick': '' }}
+                        label={<L id="tc.editor.file_add" />} onFile={file => pickFile(part, file)} />
+                      <p className="d-meta"><L id="tc.editor.files_hint" values={{ pdf: megabytes('application/pdf'), image: megabytes('image/png') }} /></p>
+                    </div>}
+                  </div>
+
+                  <div data-part-status-row className="d-part-footer d-stack-sm">
+                    <p className="d-meta"><L id={part.status === 'published' ? 'tc.editor.part_published' : 'tc.editor.part_draft'} /></p>
+                    {canEdit && <div className="d-part-footer-actions">
+                      <Button variant={part.status === 'draft' ? 'primary' : 'secondary'} data-part-publish={part.status === 'draft' ? '' : undefined} data-part-unpublish={part.status === 'published' ? '' : undefined} data-focus={`status-${part.id}`} disabled={Boolean(busy)}
+                        onClick={() => void setPartStatus(part, part.status === 'draft' ? 'published' : 'draft')}><L id={part.status === 'draft' ? 'tc.editor.publish_part' : 'tc.editor.unpublish_part'} /></Button>
+                      <div className="d-part-footer-secondary">
+                        <Button variant="tertiary" data-part-up data-focus={`up-${part.id}`} aria-disabled={index === 0 || undefined} disabled={Boolean(busy) || index === 0} onClick={() => { if (index > 0) void movePart(index, index - 1, 'up'); }}><L id="tc.content.move_up" /></Button>
+                        <Button variant="tertiary" data-part-down data-focus={`down-${part.id}`} aria-disabled={index === parts.length - 1 || undefined} disabled={Boolean(busy) || index === parts.length - 1} onClick={() => { if (index < parts.length - 1) void movePart(index, index + 1, 'down'); }}><L id="tc.content.move_down" /></Button>
+                        <Button variant="tertiary" className="d-btn--danger-text" data-part-delete data-focus={`delete-${part.id}`} disabled={Boolean(busy)} onClick={() => openPopup({ type: 'delete', id: part.id })}><L id="tc.editor.delete_part" /></Button>
+                      </div>
+                    </div>}
+                  </div>
+                  {failureAt(part.id)}
+                </div></Collapse>
+              </li>;
+            })}
+          </ol>}
+          {canEdit && adding && <form data-add-part-form className="d-lesson-card d-stack-form d-reveal" noValidate onSubmit={e => void addPart(e)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setAdding(false); focusOn('add-part'); } }}>
+            <Field label={<L id="tc.editor.new_part" />} data-new-part data-focus="new-part" value={newTitle} maxLength={LESSON_TITLE_MAX} dir="auto" autoComplete="off"
+              error={newTitleError ? t('tc.content.empty_name') : undefined} onChange={e => { setNewTitle(e.target.value); setNewTitleError(false); }} />
+            <div className="d-content-form-actions">
+              <Button data-add-cancel onClick={() => { setAdding(false); focusOn('add-part'); }}><L id="tc.cancel" /></Button>
+              <Button type="submit" variant="primary" data-add-submit aria-busy={working('add') || undefined}>{spinner('add')}<L id="tc.content.add" /></Button>
+            </div>
+          </form>}
+          {failureAt('add')}
+        </section>
+      </div>
+
+      <aside className="d-lesson-rail d-stack">
+        <div data-section="lesson-status" className="d-course-rail-card d-stack-sm">
+          <h3 className="d-label"><L id="tc.editor.status" /></h3>
+          <p data-lesson-status={lesson.status} className="d-body"><L id={lesson.status === 'published' ? 'tc.editor.status_published' : 'tc.editor.status_draft'} /></p>
+          {canEdit && <div className="d-actions">
+            {lesson.status === 'draft'
+              ? <Button variant="primary" data-lesson-publish data-focus="lesson-status" disabled={Boolean(busy)} onClick={() => void setLessonStatus('publish_lesson')}>{spinner('status')}<L id="tc.content.publish" /></Button>
+              : <Button variant="secondary" data-lesson-unpublish data-focus="lesson-status" disabled={Boolean(busy)} onClick={() => openPopup({ type: 'unpublish' })}><L id="tc.content.unpublish" /></Button>}
+          </div>}
+          {failureAt('status')}
         </div>
-      </form>}
-      {failureAt('add')}
-    </section>
+
+        <div data-section="cover" className="d-course-rail-card d-stack-sm">
+          <h3 className="d-label"><L id="tc.editor.cover" /></h3>
+          <Cover courseId={courseId} assetId={lesson.coverAssetId} title={lesson.title} />
+          {canEdit && <div className="d-stack-xs">
+            <div className="d-actions">
+              <FilePick accept={COVER_TYPES.join(',')} busy={working('cover')} uploading={uploading === 'cover'} disabled={Boolean(busy)} focus="cover-pick" data={{ 'data-cover-pick': '' }}
+                label={<L id={lesson.coverAssetId ? 'tc.editor.cover_replace' : 'tc.editor.cover_add'} />} onFile={pickCover} />
+              {lesson.coverAssetId && <Button variant="tertiary" data-cover-remove disabled={Boolean(busy)} onClick={() => void removeCover()}><L id="tc.editor.cover_remove" /></Button>}
+            </div>
+            <p className="d-meta"><L id="tc.editor.cover_hint" values={{ mb: megabytes('image/png') }} /></p>
+          </div>}
+          {failureAt('cover')}
+        </div>
+
+        {lesson.contentItems > 0 && <p data-editor-items className="d-content-line"><Icon name="info" /><span><L id="tc.editor.content_items" values={{ items: countWord(t, 'item', lesson.contentItems) }} /></span></p>}
+      </aside>
+    </div>
     <p role="status" data-editor-live className="sr-only">{live}</p>
 
     {deleting && <Dialog open onOpenChange={o => { if (!o && !busy) closePopup(); }} onClosed={onPopupClosed} data-part-confirm="" title={t('tc.content.confirm_title', { title: deleting.title })} description={t('tc.editor.confirm_delete_body')}
@@ -492,10 +509,10 @@ function FilePick({ accept, label, onFile, busy, uploading, disabled, focus, dat
 function Cover({ courseId, assetId, title }: { courseId: string; assetId: string | null; title: string }) {
   const { t } = useLanguage();
   const media = useMediaUrl(courseId, assetId);
-  if (!assetId) return <p data-cover-none className="d-meta"><L id="tc.editor.cover_none" /></p>;
+  if (!assetId) return <div className="d-cover-empty"><Icon name="courses" size={24} /><p data-cover-none className="d-meta"><L id="tc.editor.cover_none" /></p></div>;
   // A short-lived signed Storage address: next/image would cache and re-sign nothing useful.
   // eslint-disable-next-line @next/next/no-img-element
-  if (media?.url) return <img data-cover-image src={media.url} alt={t('tc.editor.cover_alt', { title })} className="aspect-video w-full max-w-xs rounded-md object-cover" />;
+  if (media?.url) return <img data-cover-image src={media.url} alt={t('tc.editor.cover_alt', { title })} className="aspect-video w-full rounded-2xl object-cover" />;
   return <p className="d-meta">{media?.failed ? <L id="tc.editor.video_unavailable" /> : <L id="th.state.loading" />}</p>;
 }
 

@@ -2268,6 +2268,8 @@ html[data-design="new"] .d-courses-grid .d-course-card:hover {
   width: 100%;
 }
 .d-chapter-toggle-btn { min-width: 40px; min-height: 40px; padding: 0; border-radius: 999px; color: var(--d-text-2); flex: none; }
+html[data-design="new"] .d-btn--icon.d-chapter-toggle-btn { background: transparent; border: 0; box-shadow: none; }
+html[data-design="new"] .d-btn--icon.d-chapter-toggle-btn:hover { background: var(--d-hover); }
 .d-chapter-toggle-btn:hover { background: var(--d-hover); }
 .d-details-row--wide { grid-template-columns: minmax(0, 1fr) !important; }
 .d-home-col .d-details-row { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
@@ -2300,21 +2302,169 @@ html[data-design="new"] .d-content-lessons > .d-content-form { padding: 14px 18p
   html[data-design="new"] .d-content-lesson-title { min-height: 36px; flex: none; }
 }
 
-/* Lesson editor boxless flat layout + grouped white parts */
+/* Lesson editor: 2-column LMS authoring studio on desktop, single spacious column on phone */
+.d-lesson-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  width: 100%;
+  max-width: 1120px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .d-lesson-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+  .d-lesson-rail { position: sticky; top: 20px; }
+}
+.d-lesson-main { min-width: 0; width: 100%; }
+.d-lesson-rail { min-width: 0; width: 100%; }
+.d-lesson-card {
+  background: var(--d-raised);
+  border-radius: 24px;
+  padding: 22px 24px;
+  width: 100%;
+}
 .d-lesson-col { width: 100%; max-width: 760px; }
 .d-lesson-col .d-details-card { max-width: none; }
-.d-parts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.d-parts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; width: 100%; }
 .d-part-item {
   background: var(--d-raised);
-  border-radius: 4px;
-  padding: 10px 14px;
+  border-radius: 24px;
+  padding: 0;
   display: flex;
   flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  width: 100%;
+}
+.d-part-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 68px;
+  padding: 12px 18px;
+}
+.d-part-head-trigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 180px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.d-part-body {
+  border-top: 1px solid var(--d-divider);
+  padding: 20px 22px 22px;
+  align-items: stretch;
+  width: 100%;
+}
+.d-part-block {
+  background: var(--d-sc-lo);
+  border-radius: 18px;
+  padding: 16px 18px;
+  width: 100%;
+  align-items: stretch;
+}
+.d-part-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--d-ink);
+}
+.d-video-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+.d-video-link-row > .d-field { flex: 1 1 240px; min-width: 0; }
+.d-part-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.d-part-divider::before, .d-part-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--d-divider);
+}
+.d-part-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
 }
-.d-part-item:first-child { border-start-start-radius: 20px; border-start-end-radius: 20px; }
-.d-part-item:last-child { border-end-start-radius: 20px; border-end-end-radius: 20px; }
-.d-part-row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.d-part-files-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.d-part-file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 14px;
+  background: var(--d-raised);
+  border-radius: 14px;
+  min-height: 48px;
+}
+.d-part-footer {
+  border-top: 1px solid var(--d-divider);
+  padding-top: 16px;
+  width: 100%;
+  align-items: stretch;
+}
+.d-part-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+.d-part-footer-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+html[data-design="new"] .d-btn.d-btn--danger-text, .d-btn--danger-text { color: var(--d-danger-text); }
+.d-cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: 16px;
+  border: 1.5px dashed var(--d-divider);
+  background: var(--d-sc-lo);
+  color: var(--d-meta);
+  text-align: center;
+  padding: 16px;
+}
+@media (max-width: 767px) {
+  .d-lesson-card { padding: 18px 16px; }
+  .d-part-row { padding: 12px 14px; flex-wrap: wrap; }
+  .d-part-body { padding: 16px 14px 18px; }
+  .d-part-block { padding: 14px; }
+}
 
 /* ---- Wave 6: Classwork (Homework & Exams), Wizards, Hand-ins, Correcting, Paper marks (1-to-1 with reference/{homework*,exam*}/*.png) ---- */
 .d-classwork-switch { align-self: flex-start; }
