@@ -50,11 +50,11 @@ function useReplayWalkthrough() {
     try {
       await fetch('/api/teacher/walkthrough', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome: null }) });
     } catch { /* keep going so local/offline preview still opens the walkthrough */ }
-    markFirstRunReplay();
     clearFirstRunInTab();
     if (pathname === teacherHomeHref || pathname === '/') {
       helper?.offerFirstRun({ skippable: true });
     } else {
+      markFirstRunReplay();
       router.push(teacherHomeHref);
     }
   }, [helper, pathname, router]);

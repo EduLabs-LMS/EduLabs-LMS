@@ -152,6 +152,7 @@ export function HelperProvider({ children }: { children: React.ReactNode }) {
   const start = useCallback((id: TourId, returnTo: HTMLElement | null) => {
     const steps = present(tours[id]);
     if (!steps.length) { if (viewRef.current?.welcome) { show(null); keepInTab(); } return; }
+    consumeFirstRunReplay();
     const forced = Boolean(viewRef.current?.welcome && viewRef.current.forced);
     const running: Running = { tour: id, steps, index: 0, returnTo, firstRun: id === 'first_run', forced, completed: [] };
     const targetRoute = steps[0]?.route;
@@ -164,7 +165,8 @@ export function HelperProvider({ children }: { children: React.ReactNode }) {
 
   const offerFirstRun = useCallback((options?: OfferOptions) => {
     if (viewRef.current) return;
-    const replay = Boolean(options?.skippable) || consumeFirstRunReplay();
+    const consumed = consumeFirstRunReplay();
+    const replay = Boolean(options?.skippable) || consumed;
     if (!replay && !firstRunAllowedInTab()) return;
     show({ welcome: true, forced: !replay });
   }, [show]);
@@ -178,6 +180,7 @@ export function HelperProvider({ children }: { children: React.ReactNode }) {
     if (outcome === 'skipped' && forced) return;
     pendingNavRef.current = null;
     clearResume();
+    consumeFirstRunReplay();
     closeOpenMenus();
     show(null);
     if (current.welcome) { finishFirstRun('skipped'); focusBack(null); return; }
