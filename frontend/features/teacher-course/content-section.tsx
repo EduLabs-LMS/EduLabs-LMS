@@ -312,7 +312,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
       {renaming ? nameForm(chapter.id, t('tc.content.chapter_name'), t('tc.content.save'), 120, () => closeForm({ id: chapter.id, part: 'menu' }))
         : <div className="d-content-row">
           {canEdit && !phone && <button type="button" className="d-content-grip d-focus" aria-label={t('tc.content.drag_chapter', { n: chapter.number })} data-focus-id={chapter.id} data-focus-part="handle" data-drag-handle="" onPointerDown={e => beginDrag(e, 'chapters', chapter.id)} onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (!sending.current) void moveChapter(index, index + (e.key === 'ArrowUp' ? -1 : 1), 'handle'); } }}><Icon name="grip" /></button>}
-          <Button variant="icon" aria-expanded={open} aria-label={t(open ? 'tc.content.collapse' : 'tc.content.expand', { n: chapter.number })} data-chapter-toggle="" onClick={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(chapter.id); else next.delete(chapter.id); return next; })}><span className="d-chev-rot" data-open={open ? 'true' : undefined}><Icon name="chevron" /></span></Button>
+          <Button variant="tertiary" className="d-chapter-toggle-btn" aria-expanded={open} aria-label={t(open ? 'tc.content.collapse' : 'tc.content.expand', { n: chapter.number })} data-chapter-toggle="" onClick={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(chapter.id); else next.delete(chapter.id); return next; })}><span className="d-chev-rot" data-open={open ? 'true' : undefined}><Icon name="chevron" /></span></Button>
           <span className="d-row-body">
             <span data-chapter-label className="d-content-eyebrow">{name}</span>
             <h3 data-chapter-title className="d-content-chapter-title"><bdi dir="auto">{chapter.title}</bdi></h3>
@@ -334,11 +334,11 @@ export function CourseContent({ courseId }: { courseId: string }) {
     {countWord(t, 'chapter', tree.length)} · {totalLessons ? countWord(t, 'lesson', totalLessons) : t('tc.content.no_lessons')}
   </span>;
 
-  return <div ref={root} className="d-stack-lg">
-    <section aria-labelledby="tc-c" data-section="content" data-tour="course-lessons" className="d-stack">
+  return <div ref={root} className="d-stack-lg d-stretch">
+    <section aria-labelledby="tc-c" data-section="content" data-tour="course-lessons" className="d-stack d-stretch">
       <div className="d-content-head">
         <div className="d-stack-xs">
-          <h2 id="tc-c" className="d-section"><L id="tc.content.title" /></h2>
+          <h2 id="tc-c" className="sr-only"><L id="tc.content.title" /></h2>
           {tree.length > 0 && summary}
         </div>
         {canEdit && form?.type !== 'add_chapter' && <Button variant="secondary" data-add-chapter data-tour="content-add-chapter" data-focus-id={ADD_CHAPTER} data-focus-part="button" onClick={() => openForm({ type: 'add_chapter' })}><Icon name="plus" size={18} /><L id="tc.content.add_chapter" /></Button>}

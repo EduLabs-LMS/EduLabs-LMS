@@ -15,8 +15,7 @@ import { useLoadingRouter } from '@/frontend/components/providers/use-loading-ro
 import type { MessageKey } from '@/frontend/locales/messages';
 import { SectionError, StatusBadge, useRetry } from '@/frontend/features/teacher-home/parts';
 import { CourseContent } from '@/frontend/features/teacher-course/content-section';
-import { CourseResults } from '@/frontend/features/teacher-reports/course-results';
-import { SegmentedControl } from '@/frontend/components/design/controls';
+import { Tabs } from '@/frontend/components/design/tabs';
 import { COURSE_DESCRIPTION_MAX, COURSE_TITLE_MAX, courseFailure, courseTextChanges, courseTextProblem, nextStatus, type CourseFailureKind, type CourseLoad, type CoursePageData, type CourseTextProblem } from '@/shared/teacher-course-page';
 import type { Classification } from '@/shared/contracts/academics';
 
@@ -49,7 +48,7 @@ export function TeacherCourseView({ load }: { load: CourseLoad }) {
 function Course({ course }: { course: CoursePageData }) {
   const [grades, setGrades] = useState<Grades>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [view, setView] = useState<'content' | 'results'>('content');
+  const [tab, setTab] = useState<'content' | 'settings'>('content');
   const { t } = useLanguage();
   useEffect(() => {
     const controller = new AbortController();
@@ -65,14 +64,29 @@ function Course({ course }: { course: CoursePageData }) {
   return <div data-teacher-course data-course={course.id} className="d-page">
     <PageHeader back={{ href: '/teacher/courses', label: <L id="tc.back" />, data: { 'data-course-back': '' } }} title={<span data-course-title><bdi dir="auto">{course.title}</bdi></span>} pill={<StatusBadge status={course.status} />}
       meta={course.showSpace ? <span data-course-space><bdi dir="auto">{course.spaceName}</bdi></span> : undefined} />
-    <SegmentedControl label={t('rp.course.switch')} value={view} onChange={v => { if (v !== view) requestGuardedAction(() => setView(v)); }} data-tour="course-results-switch" data-course-switch options={[{ value: 'content', label: t('rp.course.content'), 'data-view': 'content' }, { value: 'results', label: t('rp.course.results'), 'data-view': 'results' }]} />
-    <div className="d-home-grid">
-      <div className="d-home-col">
-        <div key={view} className="d-view-swap">
-          {view === 'content' ? <CourseContent courseId={course.id} /> : <CourseResults courseId={course.id} />}
-        </div>
+    <Tabs
+      label={t('rp.course.switch')}
+      active={tab}
+      onSelect={next => {
+        if (next === tab) return;
+        requestGuardedAction(() => setTab(next as 'content' | 'settings'));
+      }}
+      data-tour="course-results-switch"
+      data-course-switch
+      items={[
+        { key: 'content', label: t('rp.course.content'), 'data-tab': 'content', 'data-view': 'content' },
+        { key: 'settings', label: <L id="th.nav.settings" />, 'data-tab': 'settings', 'data-view': 'settings' },
+      ]}
+    />
+    {tab === 'content' && (
+      <div role="tabpanel" aria-label={t('rp.course.content')} data-course-panel="content" className="d-course-content-wrap d-view-swap">
+        <CourseContent courseId={course.id} />
       </div>
-      <div className="d-home-col">
+    )}
+    {tab === 'settings' && (
+      <div role="tabpanel" aria-label={t('th.nav.settings')} data-course-panel="settings" className="d-course-settings-wrap d-stack-lg d-stretch d-view-swap">
+        <CourseSettings course={course} />
+        <Status course={course} />
         <section aria-labelledby="tc-d" data-section="details" className="d-stack-sm">
           <h2 id="tc-d" className="d-section"><L id="tc.details" /></h2>
           <div className="d-details-card">
@@ -83,10 +97,8 @@ function Course({ course }: { course: CoursePageData }) {
             </dl>
           </div>
         </section>
-        <Status course={course} />
-        <CourseSettings course={course} />
       </div>
-    </div>
+    )}
   </div>;
 }
 
