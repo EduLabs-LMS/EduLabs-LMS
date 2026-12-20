@@ -174,9 +174,13 @@ html[dir="rtl"] .d-select-option[aria-selected="true"] { box-shadow: inset -3px 
 
 /* ---- PageHeader ---- */
 .d-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--d-space-4); }
+.d-page-header--inline-phone { flex-wrap: wrap; row-gap: var(--d-space-3); }
+.d-page-header--inline-phone .d-page-header-main { flex: 1 1 0; }
 .d-page-header-main { min-width: 0; display: flex; flex-direction: column; gap: var(--d-space-1); }
 .d-page-header-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-space-3); }
 .d-page-header-actions { display: flex; align-items: center; gap: var(--d-space-2); flex: none; }
+.d-page-header-phone-actions { flex: 1 0 100%; display: flex; gap: var(--d-space-2); }
+.d-page-header-phone-actions > * { flex: 1; }
 .d-back { display: inline-flex; align-items: center; gap: var(--d-space-1); min-height: var(--d-target); width: fit-content; color: var(--d-link); font-size: var(--d-label-size); font-weight: 600; }
 
 /* ---- StickyActionBar: above the phone tabs ---- */
