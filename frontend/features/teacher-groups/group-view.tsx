@@ -20,6 +20,7 @@ import { DatePicker, TimePicker } from '@/frontend/components/design/pickers';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
 import { Tabs } from '@/frontend/components/design/tabs';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { sessionTime } from '@/frontend/features/teacher-home/parts';
 import { cairoWallTime, sessionDefinition, sessionState, type GroupPage, type GroupRow, type GroupSession, type StudyGroup } from '@/shared/contracts/groups';
 import { attendanceHref, canTakeAttendance } from '@/shared/teacher-attendance';
@@ -242,7 +243,7 @@ function SessionItem({ s, now, group, strong, canCancel, onChanged }: { s: Group
     </div>
     {actions.length > 0 && <>
       <CancelSession s={s} group={group} open={dialog === 'cancel'} onOpenChange={on => setDialog(on ? 'cancel' : null)} onDone={onChanged} />
-      <Dialog open={dialog === 'reschedule'} onOpenChange={on => setDialog(on ? 'reschedule' : null)} title={<L id="tg.reschedule.title" />} description={<bdi dir="auto">{s.title}</bdi>}>
+      <Dialog open={dialog === 'reschedule'} onOpenChange={on => { if (!on) requestGuardedAction(() => setDialog(null)); else setDialog('reschedule'); }} title={<L id="tg.reschedule.title" />} description={<bdi dir="auto">{s.title}</bdi>}>
         <RescheduleSession s={s} group={group} now={now} onClose={() => setDialog(null)} onDone={onChanged} />
       </Dialog>
     </>}
@@ -330,24 +331,31 @@ function RescheduleSession({ s, group, now, onClose, onDone }: { s: GroupSession
   const [problem, setProblem] = useState<TimeProblem>(null);
   const { busy, error, run } = useCommand(onDone);
   const dirty = date !== from.date || start !== from.time || end !== to.time;
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!dirty || busy) return;
+  async function saveChanges(): Promise<boolean> {
+    if (!dirty || busy) return false;
     let startsAt: string, endsAt: string;
     try { startsAt = cairoWallTime(`${date}T${start}`); endsAt = cairoWallTime(`${date}T${end}`); }
-    catch (x) { setProblem(timeProblem(x)); return; }
-    if (!sessionDefinition.safeParse({ title: s.title, startsAt, endsAt }).success || Date.parse(startsAt) <= now) { setProblem('time'); return; }
+    catch (x) { setProblem(timeProblem(x)); return false; }
+    if (!sessionDefinition.safeParse({ title: s.title, startsAt, endsAt }).success || Date.parse(startsAt) <= now) { setProblem('time'); return false; }
     setProblem(null);
-    void run(() => groupCall('session', group.id, { sessionId: s.id, sessionVersion: s.version, operation: 'reschedule', startsAt, endsAt }));
+    return await run(() => groupCall('session', group.id, { sessionId: s.id, sessionVersion: s.version, operation: 'reschedule', startsAt, endsAt }));
   }
-  return <form data-reschedule-form onSubmit={submit} noValidate className="d-stack-form">
-    <TimeFields date={date} start={start} end={end} onDate={setDate} onStart={setStart} onEnd={setEnd} problem={problem} />
-    {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.status === null || error.kind === 'changed' ? onDone : undefined} retryLabel="tg.reload" />}
-    <div className="d-dialog-footer">
-      <Button type="button" disabled={busy} onClick={onClose}><L id="tg.reschedule.keep" /></Button>
-      <Button type="submit" variant="primary" data-confirm-reschedule disabled={busy || !dirty}><Busy on={busy} /><L id="tg.reschedule.save" /></Button>
-    </div>
-  </form>;
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void saveChanges();
+  }
+  const unsaved = useUnsavedChanges({ dirty, onSave: saveChanges, onDiscard: onClose });
+  return <>
+    <form data-reschedule-form onSubmit={submit} noValidate className="d-stack-form">
+      <TimeFields date={date} start={start} end={end} onDate={setDate} onStart={setStart} onEnd={setEnd} problem={problem} />
+      {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.status === null || error.kind === 'changed' ? onDone : undefined} retryLabel="tg.reload" />}
+      <div className="d-dialog-footer">
+        <Button type="button" disabled={busy} onClick={onClose}><L id="tg.reschedule.keep" /></Button>
+        <Button type="submit" variant="primary" data-confirm-reschedule disabled={busy || !dirty}><Busy on={busy} /><L id="tg.reschedule.save" /></Button>
+      </div>
+    </form>
+    {unsaved.dialog}
+  </>;
 }
 
 /** Group summary + per-student TL;DR figures for the selected time range (Last 4 weeks, a Cairo month, or Whole course). */

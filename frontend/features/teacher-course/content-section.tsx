@@ -11,9 +11,11 @@ import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { actionToast } from '@/frontend/lib/action-toast';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
 import { lessonEditorPath } from '@/shared/lesson-editor';
 import type { MessageKey } from '@/frontend/locales/messages';
@@ -142,29 +144,52 @@ export function CourseContent({ courseId }: { courseId: string }) {
   };
 
   // ---- forms
-  const openForm = (next: Form, value = '') => { setForm(next); setDraft(value); setNameError(false); setShown(null); focusOn({ id: next.type === 'add_chapter' ? ADD_CHAPTER : next.type === 'add_lesson' ? next.chapterId : next.id, part: 'input' }); };
+  const renameTarget = form?.type === 'rename'
+    ? (form.kind === 'chapter' ? tree.find(c => c.id === form.id) : tree.flatMap(c => c.lessons).find(l => l.id === form.id)) ?? null
+    : null;
+  const renameOriginal = renameTarget?.title ?? '';
+  const renameUnchanged = form?.type === 'rename' && draft.trim() === renameOriginal;
+  const formDirty = form?.type === 'rename'
+    ? draft.trim() !== renameOriginal
+    : Boolean(form && draft.trim().length > 0);
+
+  const startForm = (next: Form, value = '') => { setForm(next); setDraft(value); setNameError(false); setShown(null); focusOn({ id: next.type === 'add_chapter' ? ADD_CHAPTER : next.type === 'add_lesson' ? next.chapterId : next.id, part: 'input' }); };
+  const openForm = (next: Form, value = '') => requestGuardedAction(() => startForm(next, value));
   const closeForm = (target: Target) => { setForm(null); setDraft(''); setNameError(false); focusOn(target); };
 
-  async function submitForm(event: FormEvent) {
-    event.preventDefault();
-    if (!form || busy) return;
+  async function saveFormNow(): Promise<boolean> {
+    if (!form || busy) return false;
     const title = draft.trim();
-    if (!title) { setNameError(true); return; }
+    if (!title) { setNameError(true); return false; }
     setNameError(false);
     if (form.type === 'add_chapter') {
       const id = await send({ action: 'create_chapter', title }, { at: ADD_CHAPTER, scope: 'chapter' });
-      if (id) { setForm(null); setDraft(''); focusOn({ id, part: 'menu' }); say(t('tc.content.live.added', { title })); }
+      if (id) { setForm(null); setDraft(''); focusOn({ id, part: 'menu' }); say(t('tc.content.live.added', { title })); return true; }
+      return false;
     } else if (form.type === 'add_lesson') {
       const id = await send({ action: 'create_lesson', parentId: form.chapterId, title }, { at: form.chapterId, scope: 'chapter' });
-      if (id) { setForm(null); setDraft(''); focusOn({ id, part: 'menu' }); say(t('tc.content.live.added', { title })); }
+      if (id) { setForm(null); setDraft(''); focusOn({ id, part: 'menu' }); say(t('tc.content.live.added', { title })); return true; }
+      return false;
     } else {
       const row = form.kind === 'chapter' ? tree.find(c => c.id === form.id) : tree.flatMap(c => c.lessons).find(l => l.id === form.id);
-      if (!row) { setForm(null); return; }
-      if (row.title === title) { closeForm({ id: row.id, part: 'menu' }); return; }
+      if (!row) { setForm(null); return true; }
+      if (row.title === title) { closeForm({ id: row.id, part: 'menu' }); return true; }
       const id = await send({ action: form.kind === 'chapter' ? 'rename_chapter' : 'rename_lesson', id: row.id, updatedAt: row.updatedAt, title }, { at: row.id, scope: form.kind });
-      if (id) { setForm(null); setDraft(''); focusOn({ id: row.id, part: 'menu' }); say(t('tc.content.live.renamed', { title })); }
+      if (id) { setForm(null); setDraft(''); focusOn({ id: row.id, part: 'menu' }); say(t('tc.content.live.renamed', { title })); return true; }
+      return false;
     }
   }
+
+  async function submitForm(event: FormEvent) {
+    event.preventDefault();
+    await saveFormNow();
+  }
+
+  const unsaved = useUnsavedChanges({
+    dirty: formDirty,
+    onSave: saveFormNow,
+    onDiscard: () => { setForm(null); setDraft(''); setNameError(false); },
+  });
 
   // ---- moving
   const moveChapter = useCallback(async (from: number, to: number, part: Target['part']) => {
@@ -273,11 +298,11 @@ export function CourseContent({ courseId }: { courseId: string }) {
   const failureBox = (at: string) => shown && shown.at === at ? <FailureBox shown={shown} reload={() => void reload()} reading={reading} /> : null;
   const rowIds = new Set([ADD_CHAPTER, ...tree.flatMap(c => [c.id, ...c.lessons.map(l => l.id)])]);
 
-  const nameForm = (key: string, label: string, submit: string, maxLength: number, onCancel: () => void) => <form data-content-form={key} className="d-content-form d-reveal" onSubmit={e => void submitForm(e)} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } }}>
+  const nameForm = (key: string, label: string, submit: string, maxLength: number, onCancel: () => void) => <form data-content-form={key} className="d-content-form d-reveal" onSubmit={e => void submitForm(e)} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } else if (e.key === 'Enter' && renameUnchanged) { e.preventDefault(); onCancel(); } }}>
     <Field label={label} value={draft} maxLength={maxLength} dir="auto" autoComplete="off" onChange={e => { setDraft(e.target.value); setNameError(false); }} error={nameError ? t('tc.content.empty_name') : undefined} data-focus-id={key} data-focus-part="input" data-content-input="" />
     <div className="d-content-form-actions">
       <Button data-content-cancel onClick={onCancel}><L id="tc.cancel" /></Button>
-      <Button type="submit" variant="primary" data-content-submit aria-busy={busy || undefined}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}{submit}</Button>
+      <Button type="submit" variant="primary" data-content-submit disabled={busy || renameUnchanged} aria-disabled={(busy || renameUnchanged) || undefined} aria-busy={busy || undefined}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}{submit}</Button>
     </div>
   </form>;
 
@@ -361,6 +386,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
     </section>
     <p role="status" data-content-live className="sr-only">{live}</p>
     {dialog}
+    {unsaved.dialog}
   </div>;
 }
 

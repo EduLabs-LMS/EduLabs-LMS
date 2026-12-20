@@ -34,8 +34,9 @@ function SpaceName({ portalId, name, onRenamed, onUnknown }: { portalId: string;
  const [value, setValue] = useState(name);
  const [busy, setBusy] = useState(false);
  const [error, setError] = useState<MessageKey | null>(null);
+ const dirty = (value ?? '').trim() !== (name ?? '').trim();
  async function save() {
-  if (busy) return;
+  if (busy || !dirty) return;
   const parsed = spaceNameRule.safeParse(value);
   if (!parsed.success) { setError(value.trim() ? 'pa.draft.space_long' : 'pa.draft.space_required'); return; }
   setBusy(true); setError(null);
@@ -53,7 +54,7 @@ function SpaceName({ portalId, name, onRenamed, onUnknown }: { portalId: string;
      <Input value={value} maxLength={200} autoComplete="off" dir="auto" data-space-input onChange={(e) => setValue(e.target.value)} />
     </Field>
     <div className="eds-actions">
-     <Button type="submit" variant="primary" disabled={busy} aria-busy={busy}>{busy ? <Loader2 size={16} className="eds-spin" aria-hidden="true" /> : null}{t('pa.portal.space_save')}</Button>
+     <Button type="submit" variant="primary" disabled={busy || !dirty} aria-busy={busy}>{busy ? <Loader2 size={16} className="eds-spin" aria-hidden="true" /> : null}{t('pa.portal.space_save')}</Button>
      <Button onClick={() => { setEditing(false); setError(null); }} disabled={busy}>{t('pa.action.cancel')}</Button>
     </div>
    </form> : <div className="eds-actions">

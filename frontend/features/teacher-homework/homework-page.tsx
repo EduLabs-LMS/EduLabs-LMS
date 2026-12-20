@@ -13,8 +13,10 @@ import { PageHeader } from '@/frontend/components/design/page-header';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
 import { Tabs } from '@/frontend/components/design/tabs';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
 import { actionToast } from '@/frontend/lib/action-toast';
 import { SectionError } from '@/frontend/features/teacher-home/parts';
@@ -236,35 +238,41 @@ export function DeadlineDialog({ row, now, onClose, onDone }: { row: PortalRow; 
   const [late, setLate] = useState(row.lateAllowed);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  async function save() {
-    if (sending) return;
+  const dirty = date !== start.date || time !== start.time || late !== row.lateAllowed;
+  async function save(): Promise<boolean> {
+    if (sending || !dirty) return false;
     const iso = date ? cairoIso(date, time) : null;
-    if (!iso) { setError(t(date ? 'hw.w.issue.deadline_invalid' : 'hw.w.issue.deadline')); return; }
-    if (!deadlineInFuture(iso, Date.now())) { setError(t('hw.deadline.future')); return; }
+    if (!iso) { setError(t(date ? 'hw.w.issue.deadline_invalid' : 'hw.w.issue.deadline')); return false; }
+    if (!deadlineInFuture(iso, Date.now())) { setError(t('hw.deadline.future')); return false; }
     setSending(true); setError(null);
     try {
       const view = await homeworkCall<{ revision: number }>(`${API}/${row.id}`);
-      if (!view.ok) { setError(failureWords(t, view.failure)); return; }
+      if (!view.ok) { setError(failureWords(t, view.failure)); return false; }
       const done = await homeworkCall<{ id: string }>(`${API}/${row.id}/lifecycle`, { action: 'reschedule', revision: view.body.revision, deadline: iso, lateAllowed: late });
-      if (!done.ok) { setError(failureWords(t, done.failure)); return; }
+      if (!done.ok) { setError(failureWords(t, done.failure)); return false; }
       onDone();
+      return true;
     } finally { setSending(false); }
   }
-  return <Dialog open onOpenChange={open => { if (!open && !sending) onClose(); }} data-deadline-dialog="" title={t('hw.deadline.title')} description={<bdi dir="auto">{row.title}</bdi>}
-    footer={<><Button data-deadline-cancel aria-disabled={sending || undefined} onClick={() => { if (!sending) onClose(); }}><L id="hw.cancel" /></Button>
-      <Button variant="primary" data-deadline-save aria-disabled={sending || undefined} aria-busy={sending || undefined} onClick={() => void save()}>{sending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.deadline.save" /></Button></>}>
-    <div className="d-stack-sm">
-      <div className="d-field-pair">
-        <label className="d-field"><span className="d-field-label"><L id="hw.deadline.date" /></span>
-          <DatePicker value={date} onChange={v => { setDate(v); setError(null); }} data-deadline-date="" /></label>
-        <label className="d-field"><span className="d-field-label"><L id="hw.deadline.time" /></span>
-          <TimePicker value={time} onChange={v => { setTime(v); setError(null); }} data-deadline-time="" /></label>
+  const unsaved = useUnsavedChanges({ dirty, onSave: save, onDiscard: onClose });
+  return <>
+    <Dialog open onOpenChange={open => { if (!open && !sending) requestGuardedAction(onClose); }} data-deadline-dialog="" title={t('hw.deadline.title')} description={<bdi dir="auto">{row.title}</bdi>}
+      footer={<><Button data-deadline-cancel disabled={sending} aria-disabled={sending || undefined} onClick={() => { if (!sending) onClose(); }}><L id="hw.cancel" /></Button>
+        <Button variant="primary" data-deadline-save disabled={sending || !dirty} aria-disabled={(sending || !dirty) || undefined} aria-busy={sending || undefined} onClick={() => void save()}>{sending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.deadline.save" /></Button></>}>
+      <div className="d-stack-sm">
+        <div className="d-field-pair">
+          <label className="d-field"><span className="d-field-label"><L id="hw.deadline.date" /></span>
+            <DatePicker value={date} onChange={v => { setDate(v); setError(null); }} data-deadline-date="" /></label>
+          <label className="d-field"><span className="d-field-label"><L id="hw.deadline.time" /></span>
+            <TimePicker value={time} onChange={v => { setTime(v); setError(null); }} data-deadline-time="" /></label>
+        </div>
+        <Switch checked={late} onChange={setLate} label={<span className="d-stack-xs"><span><L id="hw.w.late" /></span><span className="d-meta"><L id="hw.w.late_hint" /></span></span>} data-deadline-late="" />
+        <p className="d-content-line" data-deadline-note><Icon name="info" /><span><L id="hw.deadline.note" /></span></p>
+        {error && <p role="alert" data-deadline-error className="d-field-error">{error}</p>}
       </div>
-      <Switch checked={late} onChange={setLate} label={<span className="d-stack-xs"><span><L id="hw.w.late" /></span><span className="d-meta"><L id="hw.w.late_hint" /></span></span>} data-deadline-late="" />
-      <p className="d-content-line" data-deadline-note><Icon name="info" /><span><L id="hw.deadline.note" /></span></p>
-      {error && <p role="alert" data-deadline-error className="d-field-error">{error}</p>}
-    </div>
-  </Dialog>;
+    </Dialog>
+    {unsaved.dialog}
+  </>;
 }
 
 /** Delete images of a closed homework: what it frees, and that grades and notes stay. */

@@ -8,9 +8,11 @@ import { Icon } from '@/frontend/components/design/icon';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
 import { Tabs } from '@/frontend/components/design/tabs';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { actionToast } from '@/frontend/lib/action-toast';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { examPictureUrl } from '@/frontend/lib/exam-upload';
 import type { MessageKey } from '@/frontend/locales/messages';
 import { countForm } from '@/frontend/features/teacher-course/content-words';
@@ -114,26 +116,32 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
   const needsReason = Boolean(row?.released) && changed;
   const block = releaseBlock(row, can.release);
 
-  function pick(attemptId: string) { if (busy) return; setNotice(null); setCurrent(attemptId); setListOpen(false); }
+  function pick(attemptId: string) { if (busy || attemptId === current) return; requestGuardedAction(() => { setNotice(null); setCurrent(attemptId); setListOpen(false); }); }
   function goNext() { const following = nextInQueue(listRows, current); if (following?.attemptId) setCurrent(following.attemptId); }
 
-  async function save(next: boolean) {
-    if (!attempt || busy || !can.correct) return;
-    if (!changed || !editableEssays) { if (next) goNext(); return; }
-    if (!row?.resultId || row.revision === null) { setNotice({ failure: { kind: 'changed' } }); return; }
-    if (needsReason && !reasonOk(reason)) { setAskReason(true); return; }
+  async function save(next: boolean): Promise<boolean> {
+    if (!attempt || busy || !can.correct) return false;
+    if (!changed || !editableEssays) { if (next) goNext(); return true; }
+    if (!row?.resultId || row.revision === null) { setNotice({ failure: { kind: 'changed' } }); return false; }
+    if (needsReason && !reasonOk(reason)) { setAskReason(true); return false; }
     setBusy(next ? 'next' : 'save'); setNotice(null);
     try {
       const done = await examCall<{ revision: number; status: 'waiting' | 'corrected'; score: number | null; released: boolean }>(`${EXAMS_API}/${examId}/work`, examGradeBody(draft, attempt.id, row.revision, needsReason ? reason.trim() : ''));
-      if (!done.ok) { setNotice({ failure: done.failure }); return; }
+      if (!done.ok) { setNotice({ failure: done.failure }); return false; }
       known.current.set(attempt.id, { ...row, revision: done.body.revision, status: done.body.status, score: done.body.score });
       say(t(row.released ? 'ex.c.live.changed' : 'ex.c.live.saved', { name: row.name ?? '' }));
       const rows = listRows;
       void readQueue();
-      if (next) { const following = nextInQueue(rows, attempt.id); if (following?.attemptId) { setCurrent(following.attemptId); return; } }
+      if (next) { const following = nextInQueue(rows, attempt.id); if (following?.attemptId) { setCurrent(following.attemptId); return true; } }
       await readTry(attempt.id);
+      return true;
     } finally { setBusy(null); }
   }
+  const unsaved = useUnsavedChanges({
+    dirty: changed && can.correct && editableEssays,
+    onSave: () => save(false),
+    onDiscard: () => { setDraft(base); setReason(''); setAskReason(false); setNotice(null); },
+  });
   async function release() {
     if (!row?.resultId || row.revision === null || busy || block || changed) return;
     setBusy('release'); setNotice(null);
@@ -155,7 +163,7 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
   return <div data-correct-screen data-exam-correct className="d-stack-lg">
     <div className="d-hw-top">
       {phone && showTry
-        ? <Button variant="tertiary" data-correct-list onClick={() => setListOpen(true)}><Icon name="back" size={16} /><L id="hw.c.students" /></Button>
+        ? <Button variant="tertiary" data-correct-list onClick={() => requestGuardedAction(() => setListOpen(true))}><Icon name="back" size={16} /><L id="hw.c.students" /></Button>
         : <Link href="/teacher/exams" className={`${buttonClass('tertiary')} d-back`} data-correct-back><Icon name="back" size={16} /><L id="ex.title" /></Link>}
       {phone && showTry && position > 0 && queue && <span className="d-meta" data-correct-position>{t('hw.c.position', { n: position, total: queue.counts[tab] })}</span>}
     </div>
@@ -179,15 +187,15 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
     <div className={phone ? 'd-stack-lg' : 'd-correct-split'}>
       {showList && queue && <section aria-labelledby="ex-c-list" data-correct-students className="d-correct-rail d-stack-sm">
         <h2 id="ex-c-list" className="sr-only"><L id="hw.c.students" /></h2>
-        <Tabs label={t('hw.c.students')} active={tab} onSelect={key => { setTab(key as QueueTab); setPage(0); }} items={EXAM_QUEUE_TABS.map(key => ({ key, label: t(`ex.c.tab.${key}` as MessageKey, { n: number(queue.counts[key]) }), 'data-tab': key }))} />
+        <Tabs label={t('hw.c.students')} active={tab} onSelect={key => { if (key !== tab) requestGuardedAction(() => { setTab(key as QueueTab); setPage(0); }); }} items={EXAM_QUEUE_TABS.map(key => ({ key, label: t(`ex.c.tab.${key}` as MessageKey, { n: number(queue.counts[key]) }), 'data-tab': key }))} />
         <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
           {queue.tab === tab && listRows.length === 0 && <p data-state="empty" className="d-body"><L id={`ex.c.empty.${tab}` as MessageKey} /></p>}
           {queue.tab === tab && listRows.length > 0 && <ul className="d-list">{listRows.map(r => studentRow(r))}</ul>}
         </div>
         {queue.tab === tab && pageCount(queue.counts[tab], queue.pageSize) > 1 && <div data-pager className="d-pager">
-          {page > 0 && <Button data-page-prev onClick={() => setPage(page - 1)}><L id="hw.prev" /></Button>}
+          {page > 0 && <Button data-page-prev onClick={() => requestGuardedAction(() => setPage(page - 1))}><L id="hw.prev" /></Button>}
           <span className="d-meta">{t('hw.page', { n: page + 1, total: pageCount(queue.counts[tab], queue.pageSize) })}</span>
-          {page + 1 < pageCount(queue.counts[tab], queue.pageSize) && <Button data-page-next onClick={() => setPage(page + 1)}><L id="hw.next" /></Button>}
+          {page + 1 < pageCount(queue.counts[tab], queue.pageSize) && <Button data-page-next onClick={() => requestGuardedAction(() => setPage(page + 1))}><L id="hw.next" /></Button>}
         </div>}
       </section>}
       {!queue && !queueFailure && <Loading />}
@@ -204,6 +212,7 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
       send={() => examCall<{ released: number }>(`${EXAMS_API}/${examId}/release-many`, { items: queue.releasable })} words={f => examFailureWords(t, f)}
       onClose={() => setConfirmMany(false)} onReload={async () => { await readQueue(); }}
       onDone={n => { setConfirmMany(false); say(t(`ex.c.live.released_many.${countForm(n)}` as MessageKey, { n: number(n) })); void readQueue(); if (current) void readTry(current); }} />}
+    {unsaved.dialog}
   </div>;
 
   function studentRow(r: QueueRow) {
@@ -291,7 +300,7 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
         <span className="d-hw-finish">
           {state === 'corrected' && <Button data-release-one aria-disabled={Boolean(block) || busy !== null || undefined} aria-describedby={block ? releaseWhy : undefined} aria-busy={busy === 'release' || undefined}
             onClick={() => void release()}>{busy === 'release' && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="ex.c.release_one" /></Button>}
-          {!phone && editableEssays && <Button data-correct-save aria-disabled={!can.correct || busy !== null || undefined} aria-describedby={can.correct ? undefined : gradeWhy} aria-busy={busy === 'save' || undefined}
+          {!phone && editableEssays && <Button data-correct-save disabled={!can.correct || !changed || busy !== null} aria-disabled={(!can.correct || !changed || busy !== null) || undefined} aria-describedby={can.correct ? undefined : gradeWhy} aria-busy={busy === 'save' || undefined}
             onClick={() => void save(false)}>{busy === 'save' && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.c.save" /></Button>}
           <Button variant="primary" data-correct-next aria-disabled={(editableEssays && !can.correct) || busy !== null || undefined} aria-describedby={editableEssays && !can.correct ? gradeWhy : undefined} aria-busy={busy === 'next' || undefined}
             onClick={() => void save(true)}>{busy === 'next' && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id={editableEssays ? (phone ? 'hw.c.next_short' : 'hw.c.next') : 'ex.c.next_student'} /></Button>

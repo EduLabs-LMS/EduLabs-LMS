@@ -10,10 +10,12 @@ import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
 import { actionToast } from '@/frontend/lib/action-toast';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { examPictureUrl, uploadExamPicture } from '@/frontend/lib/exam-upload';
 import type { MessageKey } from '@/frontend/locales/messages';
 import { groupCall } from '@/frontend/features/teacher-groups/api';
@@ -377,15 +379,19 @@ function WindowDialog({ examId, revision, popup, onClose, onDone }: { examId: st
   const lang = language === 'ar' ? 'ar' : 'en';
   const w = popup.window;
   const [mode, setMode] = useState<'session' | 'time'>(popup.type);
+  const startMode: 'session' | 'time' = w.source === 'custom' ? 'time' : 'session';
+  const startPicked = w.source === 'picked' && w.sessionId ? w.sessionId : '';
   const [sessions, setSessions] = useState<GroupSession[] | null>(null);
   const [readFailed, setReadFailed] = useState(false);
-  const [picked, setPicked] = useState<string>(w.source === 'picked' && w.sessionId ? w.sessionId : '');
+  const [picked, setPicked] = useState<string>(startPicked);
   const a0 = w.source === 'custom' && w.opensAt ? cairoFields(w.opensAt) : null, b0 = w.source === 'custom' && w.closesAt ? cairoFields(w.closesAt) : null;
-  const [date, setDate] = useState(a0?.date ?? '');
-  const [from, setFrom] = useState(a0?.time ?? '09:00');
-  const [to, setTo] = useState(b0?.time ?? '10:00');
+  const startDate = a0?.date ?? '', startFrom = a0?.time ?? '09:00', startTo = b0?.time ?? '10:00';
+  const [date, setDate] = useState(startDate);
+  const [from, setFrom] = useState(startFrom);
+  const [to, setTo] = useState(startTo);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const dirty = mode !== startMode || (mode === 'session' ? picked !== startPicked : (date !== startDate || from !== startFrom || to !== startTo));
   useEffect(() => {
     let on = true;
     groupCall<GroupPage<GroupSession>>('view', w.groupId, { section: 'sessions', page: 0 })
@@ -393,47 +399,53 @@ function WindowDialog({ examId, revision, popup, onClose, onDone }: { examId: st
       .catch(() => { if (on) setReadFailed(true); });
     return () => { on = false; };
   }, [w.groupId]);
-  async function send(body: Record<string, unknown>) {
-    if (sending) return;
+  async function send(body: Record<string, unknown>): Promise<boolean> {
+    if (sending) return false;
     setSending(true); setError(null);
     try {
       const done = await examCall<{ revision: number }>(`${EXAMS_API}/${examId}/window`, { groupId: w.groupId, revision, ...body });
-      if (!done.ok) { setError(done.failure.kind === 'changed' ? t('ex.w.stale') : examFailureWords(t, done.failure)); return; }
+      if (!done.ok) { setError(done.failure.kind === 'changed' ? t('ex.w.stale') : examFailureWords(t, done.failure)); return false; }
       onDone(done.body.revision);
+      return true;
     } finally { setSending(false); }
   }
-  function save() {
-    if (mode === 'session') { if (!picked) { setError(t('ex.w.pick_session_first')); return; } void send({ source: 'picked', sessionId: picked }); return; }
+  async function save(): Promise<boolean> {
+    if (sending || !dirty) return false;
+    if (mode === 'session') { if (!picked) { setError(t('ex.w.pick_session_first')); return false; } return await send({ source: 'picked', sessionId: picked }); }
     const a = date ? cairoIso(date, from) : null, b = date ? cairoIso(date, to) : null;
-    if (!a || !b) { setError(t('ex.w.issue.times_invalid')); return; }
-    if (Date.parse(b) <= Date.parse(a)) { setError(t('ex.w.issue.closes_before')); return; }
-    if (Date.parse(a) <= Date.now()) { setError(t('ex.fail.time_passed')); return; }
-    void send({ source: 'custom', opensAt: a, closesAt: b });
+    if (!a || !b) { setError(t('ex.w.issue.times_invalid')); return false; }
+    if (Date.parse(b) <= Date.parse(a)) { setError(t('ex.w.issue.closes_before')); return false; }
+    if (Date.parse(a) <= Date.now()) { setError(t('ex.fail.time_passed')); return false; }
+    return await send({ source: 'custom', opensAt: a, closesAt: b });
   }
-  return <Dialog open onOpenChange={open => { if (!open && !sending) onClose(); }} data-window-dialog={w.groupId} title={t('ex.w.window_title', { group: w.groupName })}
-    footer={<>{w.source !== 'auto' && <Button variant="tertiary" data-window-auto aria-disabled={sending || undefined} onClick={() => void send({ source: 'auto' })}><L id="ex.w.back_to_session" /></Button>}
-      <Button data-window-cancel aria-disabled={sending || undefined} onClick={() => { if (!sending) onClose(); }}><L id="hw.cancel" /></Button>
-      <Button variant="primary" data-window-save aria-disabled={sending || undefined} aria-busy={sending || undefined} onClick={save}>{sending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="ex.w.window_save" /></Button></>}>
-    <div className="d-stack-sm">
-      <ChoiceGroup label={t('ex.w.window_how')} value={mode} columns={2} onChange={setMode} options={[{ value: 'session', label: t('ex.w.another_session'), 'data-window-mode': 'session' }, { value: 'time', label: t('ex.w.pick_time'), 'data-window-mode': 'time' }]} />
-      {mode === 'session' && (readFailed ? <p role="alert" className="d-field-error"><L id="ex.w.sessions_failed" /></p>
-        : sessions === null ? <DesignSkeleton className="h-11 w-full" />
-        : sessions.length === 0 ? <p className="d-meta" data-no-sessions><L id="ex.w.no_sessions" /></p>
-        : <ChoiceGroup label={t('ex.w.coming_sessions')} value={picked || null} onChange={setPicked} options={sessions.slice(0, 12).map(s => ({ value: s.id, label: `${cairoDay(s.starts_at, lang)} · ${cairoTime(s.starts_at, lang)}–${cairoTime(s.ends_at, lang)}`, 'data-session': s.id }))} />)}
-      {mode === 'time' && <div className="d-stack-xs">
-        <label className="d-field"><span className="d-field-label"><L id="ex.w.window_day" /></span>
-          <DatePicker value={date} onChange={v => { setDate(v); setError(null); }} data-window-date="" /></label>
-        <div className="d-field-pair">
-          <label className="d-field"><span className="d-field-label"><L id="ex.w.opens_time" /></span>
-            <TimePicker value={from} onChange={v => { setFrom(v); setError(null); }} data-window-from="" /></label>
-          <label className="d-field"><span className="d-field-label"><L id="ex.w.closes_time" /></span>
-            <TimePicker value={to} onChange={v => { setTo(v); setError(null); }} data-window-to="" /></label>
-        </div>
-        <p className="d-meta"><L id="hw.w.cairo" /></p>
-      </div>}
-      {error && <p role="alert" data-window-error className="d-field-error">{error}</p>}
-    </div>
-  </Dialog>;
+  const unsaved = useUnsavedChanges({ dirty, onSave: save, onDiscard: onClose });
+  return <>
+    <Dialog open onOpenChange={open => { if (!open && !sending) requestGuardedAction(onClose); }} data-window-dialog={w.groupId} title={t('ex.w.window_title', { group: w.groupName })}
+      footer={<>{w.source !== 'auto' && <Button variant="tertiary" data-window-auto disabled={sending} aria-disabled={sending || undefined} onClick={() => void send({ source: 'auto' })}><L id="ex.w.back_to_session" /></Button>}
+        <Button data-window-cancel disabled={sending} aria-disabled={sending || undefined} onClick={() => { if (!sending) onClose(); }}><L id="hw.cancel" /></Button>
+        <Button variant="primary" data-window-save disabled={sending || !dirty} aria-disabled={(sending || !dirty) || undefined} aria-busy={sending || undefined} onClick={() => void save()}>{sending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="ex.w.window_save" /></Button></>}>
+      <div className="d-stack-sm">
+        <ChoiceGroup label={t('ex.w.window_how')} value={mode} columns={2} onChange={setMode} options={[{ value: 'session', label: t('ex.w.another_session'), 'data-window-mode': 'session' }, { value: 'time', label: t('ex.w.pick_time'), 'data-window-mode': 'time' }]} />
+        {mode === 'session' && (readFailed ? <p role="alert" className="d-field-error"><L id="ex.w.sessions_failed" /></p>
+          : sessions === null ? <DesignSkeleton className="h-11 w-full" />
+          : sessions.length === 0 ? <p className="d-meta" data-no-sessions><L id="ex.w.no_sessions" /></p>
+          : <ChoiceGroup label={t('ex.w.coming_sessions')} value={picked || null} onChange={setPicked} options={sessions.slice(0, 12).map(s => ({ value: s.id, label: `${cairoDay(s.starts_at, lang)} · ${cairoTime(s.starts_at, lang)}–${cairoTime(s.ends_at, lang)}`, 'data-session': s.id }))} />)}
+        {mode === 'time' && <div className="d-stack-xs">
+          <label className="d-field"><span className="d-field-label"><L id="ex.w.window_day" /></span>
+            <DatePicker value={date} onChange={v => { setDate(v); setError(null); }} data-window-date="" /></label>
+          <div className="d-field-pair">
+            <label className="d-field"><span className="d-field-label"><L id="ex.w.opens_time" /></span>
+              <TimePicker value={from} onChange={v => { setFrom(v); setError(null); }} data-window-from="" /></label>
+            <label className="d-field"><span className="d-field-label"><L id="ex.w.closes_time" /></span>
+              <TimePicker value={to} onChange={v => { setTo(v); setError(null); }} data-window-to="" /></label>
+          </div>
+          <p className="d-meta"><L id="hw.w.cairo" /></p>
+        </div>}
+        {error && <p role="alert" data-window-error className="d-field-error">{error}</p>}
+      </div>
+    </Dialog>
+    {unsaved.dialog}
+  </>;
 }
 
 /** The wizard's frame: back to Exams, the save state, the title, and where the teacher is among the steps (a bar on a phone). */
