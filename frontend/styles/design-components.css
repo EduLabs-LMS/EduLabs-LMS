@@ -26,7 +26,7 @@ html[data-lms-appearance][lang] :is(h1, h2, h3).d-title { font-family: var(--d-f
 
 /* ---- Button ---- */
 .d-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--d-space-2); min-height: var(--d-target); padding: 0 var(--d-space-4); border-radius: var(--d-radius-control); border: var(--d-control-border-width) solid transparent; font-family: inherit; font-size: var(--d-button-size); font-weight: var(--d-button-weight); line-height: 1.25; text-align: center; cursor: pointer; transition: transform 120ms ease-out, box-shadow 120ms ease-out, background-color 120ms ease-out; }
-.d-btn[disabled], .d-btn[aria-disabled="true"] { opacity: 0.48; cursor: default; filter: grayscale(0.45); box-shadow: none; }
+.d-btn[disabled], .d-btn[aria-disabled="true"] { opacity: 0.48; cursor: not-allowed; filter: grayscale(0.45); box-shadow: none; }
 .d-btn:not([disabled]):not([aria-disabled="true"]):hover { transform: var(--d-hover-transform); }
 .d-btn:not([disabled]):not([aria-disabled="true"]):active { transform: var(--d-active-transform); box-shadow: var(--d-active-shadow); }
 .d-btn--primary:not([disabled]):not([aria-disabled="true"]):active { transform: var(--d-primary-active-transform); box-shadow: var(--d-primary-active-shadow); }
