@@ -782,6 +782,7 @@ html[lang="ar"] .d-section-label { letter-spacing: 0; }
 .d-student-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--d-space-4); row-gap: 6px; }
 .d-student-body > .d-label { flex: 1 1 160px; min-width: 0; }
 .d-student-tldr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.d-group-students-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 
 /* ---- Courses: rows on a phone, cards from 768 px ---- */
 .d-course-card { display: flex; align-items: center; justify-content: space-between; gap: var(--d-space-3); min-height: 64px; padding: var(--d-space-3) 0; color: var(--d-ink); }

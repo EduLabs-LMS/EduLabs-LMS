@@ -7,6 +7,7 @@ import { L, LocalDate, useLanguage } from '@/frontend/components/language-provid
 import { ActionMenu, type MenuAction } from '@/frontend/components/design/action-menu';
 import { Avatar } from '@/frontend/components/design/avatar';
 import { Button, buttonClass } from '@/frontend/components/design/button';
+import { SegmentedControl } from '@/frontend/components/design/controls';
 import { Countdown } from '@/frontend/components/design/countdown';
 import { DateTile } from '@/frontend/components/design/date-tile';
 import { Dialog } from '@/frontend/components/design/dialog';
@@ -29,16 +30,16 @@ import { GroupCallError, groupCall, isAbort } from './api';
 import { useCourseTitles } from './course-titles';
 import { EditGroup } from './group-form';
 import { readGroupReport } from '@/frontend/features/teacher-reports/api';
-import { GroupReportPanel, studentHref } from '@/frontend/features/teacher-reports/group-report';
-import { usePct } from '@/frontend/features/teacher-reports/parts';
+import { studentHref } from '@/frontend/features/teacher-reports/group-report';
+import { MonthPicker, Stat, usePct } from '@/frontend/features/teacher-reports/parts';
 import { GroupError, Loading, ModeLabel, ModePill, WeeklyTimes, asError, useCommand } from './parts';
 import { GroupBodySkeleton, PanelSkeleton } from './skeletons';
 
 type Detail = { group: StudyGroup; schedules: WeeklyTime[]; serverNow: string };
 /** The Group as read, with how far the server clock was from this browser's clock when it was read (kept with the copy, so a revisit still shows the right "now"). */
 type Viewed = Detail & { skew: number };
-type Tab = 'sessions' | 'students' | 'report' | 'details';
-const tabs: Tab[] = ['sessions', 'students', 'report', 'details'];
+type Tab = 'sessions' | 'students' | 'details';
+const tabs: Tab[] = ['sessions', 'students', 'details'];
 
 const Busy = ({ on }: { on: boolean }) => on ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null;
 
@@ -91,11 +92,10 @@ export function TeacherGroupView({ groupId }: { groupId: string }) {
       primary={active && group.staff ? { key: 'add', onClick: () => setAdding(true), label: <L id="tg.add.button" />, data: { 'data-add-session': '', 'data-tour': 'add-session' } } : undefined} />
     <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.add.button" />}><AddSession group={group} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} /></Dialog>
     <ArchiveGroup group={group} open={archiving} onOpenChange={setArchiving} onDone={() => { setArchiving(false); reload(); }} />
-    <Tabs label={t('tg.tabs.label')} active={tab} onSelect={key => select(key as Tab)} data-tour="group-tabs" items={tabs.map(key => ({ key, 'data-tab': key, ...(key === 'report' ? { 'data-tour': 'group-report-tab' } : {}), label: key === 'students' && count !== null && !more ? <L id="tg.tab.students_count" values={{ count }} /> : <L id={`tg.tab.${key}`} /> }))} />
+    <Tabs label={t('tg.tabs.label')} active={tab} onSelect={key => select(key as Tab)} data-tour="group-tabs" items={tabs.map(key => ({ key, 'data-tab': key, ...(key === 'students' ? { 'data-tour': 'group-report-tab' } : {}), label: key === 'students' && count !== null && !more ? <L id="tg.tab.students_count" values={{ count }} /> : <L id={`tg.tab.${key}`} /> }))} />
     {tabs.map(key => opened.includes(key) && <div key={key} role="tabpanel" aria-label={t(`tg.tab.${key}`)} hidden={tab !== key} data-panel={key} data-tour={key === 'sessions' ? 'group-sessions' : undefined} className="d-stack-lg">
       {key === 'sessions' && <SessionsPanel group={group} now={now} revision={revision} onChanged={reload} />}
       {key === 'students' && <StudentsPanel group={group} members={members} revision={revision} onVersion={version => mutate({ ...detail, group: { ...detail.group, version } })} onStale={reload} />}
-      {key === 'report' && <GroupReportPanel groupId={groupId} offeringId={group.offering_id} />}
       {key === 'details' && <Details group={group} schedules={schedules} editing={editing} onEditing={setEditing} onChanged={reload} />}
     </div>)}
   </div>;
@@ -335,10 +335,10 @@ function RescheduleSession({ s, group, now, onClose, onDone }: { s: GroupSession
   </form>;
 }
 
-/** Per-student TL;DR figures in this Group (attendance, homework, exams) from the staff Group report read. */
-function useGroupStudentTldr(groupId: string, enabled: boolean, revision: number) {
-  const read = useCallback((signal: AbortSignal): Promise<GroupReport | null> => enabled ? readGroupReport(groupId, 'all', signal) : Promise.resolve(null), [groupId, enabled]);
-  const swr = useSwr<GroupReport | null, GroupCallError>(`group:${groupId}:report:all`, read, asError);
+/** Group summary + per-student TL;DR figures for the selected time range (Last 4 weeks, a Cairo month, or Whole course). */
+function useGroupReport(groupId: string, month: string | null, enabled: boolean, revision: number) {
+  const read = useCallback((signal: AbortSignal): Promise<GroupReport | null> => enabled ? readGroupReport(groupId, month, signal) : Promise.resolve(null), [groupId, month, enabled]);
+  const swr = useSwr<GroupReport | null, GroupCallError>(`group:${groupId}:report:${month ?? 'now'}`, read, asError);
   const seen = useRef(revision);
   const { retry } = swr;
   useEffect(() => { if (seen.current !== revision) { seen.current = revision; retry(); } }, [revision, retry]);
@@ -346,7 +346,7 @@ function useGroupStudentTldr(groupId: string, enabled: boolean, revision: number
 }
 
 function StudentTldr({ line }: { line: StudentLine | undefined }) {
-  const { number } = useLanguage();
+  const { t, number } = useLanguage();
   const pct = usePct();
   const hasAny = line && (line.attendance.total > 0 || line.homework.given > 0 || line.exams.count > 0 || line.exams.absent > 0);
   if (!hasAny) return <span className="d-meta" data-student-tldr-empty><L id="tg.students.tldr.none" /></span>;
@@ -362,48 +362,134 @@ function StudentTldr({ line }: { line: StudentLine | undefined }) {
     : line.exams.pct < 50 ? 'danger'
     : line.exams.pct < 70 || line.exams.absent > 0 ? 'warning'
     : line.exams.pct >= 80 ? 'success' : 'neutral';
+  const absentExams = line.reasons.filter((r): r is { code: 'exam_absent'; title: string } => r.code === 'exam_absent');
   return <span className="d-student-tldr" data-student-tldr>
     {line.attendance.total > 0 && <StatusPill tone={attTone} data-tldr="attendance"><L id="tg.students.tldr.attendance" values={{ present: number(line.attendance.present), total: number(line.attendance.total) }} /></StatusPill>}
     {line.homework.given > 0 && <StatusPill tone={hwTone} data-tldr="homework"><L id="tg.students.tldr.homework" values={{ done: number(line.homework.done), given: number(line.homework.given) }} /></StatusPill>}
-    {(line.exams.count > 0 || line.exams.absent > 0) && (line.exams.pct !== null
-      ? <StatusPill tone={examTone} data-tldr="exams"><L id={line.exams.absent > 0 ? 'tg.students.tldr.exams_absent' : 'tg.students.tldr.exams'} values={{ score: pct(line.exams.pct), absent: number(line.exams.absent) }} /></StatusPill>
-      : <StatusPill tone="danger" data-tldr="exams"><L id={line.exams.absent === 1 ? 'tg.students.tldr.exam_missed_one' : 'tg.students.tldr.exam_missed'} values={{ count: number(line.exams.absent) }} /></StatusPill>)}
+    {line.exams.pct !== null && <StatusPill tone={examTone} data-tldr="exams"><L id={line.exams.absent > 0 && absentExams.length === 0 ? 'tg.students.tldr.exams_absent' : 'tg.students.tldr.exams'} values={{ score: pct(line.exams.pct), absent: number(line.exams.absent) }} /></StatusPill>}
+    {line.exams.pct === null && line.exams.absent > 0 && absentExams.length === 0 && <StatusPill tone="danger" data-tldr="exams"><L id={line.exams.absent === 1 ? 'tg.students.tldr.exam_missed_one' : 'tg.students.tldr.exam_missed'} values={{ count: number(line.exams.absent) }} /></StatusPill>}
+    {absentExams.map((r, i) => <StatusPill key={i} tone="danger" data-tldr="exam-absent"><bdi>{t('rp.reason.absent', { title: r.title })}</bdi></StatusPill>)}
   </span>;
 }
 
 function StudentsPanel({ group, members, revision, onVersion, onStale }: { group: StudyGroup; members: ReturnType<typeof usePaged<GroupRow>>; revision: number; onVersion: (version: number) => void; onStale: () => void }) {
-  const { t } = useLanguage();
+  const { t, number } = useLanguage();
+  const pct = usePct();
   const { data, retry, refresh, more } = members;
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
-  const report = useGroupStudentTldr(group.id, group.staff, revision);
-  const tldrByStudent = useMemo(() => {
+  const [month, setMonth] = useState<string | null>(null);
+  const [firstMonth, setFirstMonth] = useState<string | null>(null);
+  const [viewFilter, setViewFilter] = useState<'all' | 'attention'>('all');
+  const report = useGroupReport(group.id, month, group.staff, revision);
+  const reportValue = report.data.state === 'ready' ? report.data.value : null;
+  if (reportValue && reportValue.firstMonth !== firstMonth) setFirstMonth(reportValue.firstMonth);
+
+  const { tldrByStudent, attentionOrder } = useMemo(() => {
     const map = new Map<string, StudentLine>();
-    if (report.data.state === 'ready' && report.data.value) {
-      for (const line of report.data.value.attention) map.set(line.userId, line);
-      for (const line of report.data.value.everyone) map.set(line.userId, line);
+    const order = new Map<string, number>();
+    if (reportValue) {
+      reportValue.attention.forEach((line, idx) => { map.set(line.userId, line); order.set(line.userId, idx); });
+      for (const line of reportValue.everyone) map.set(line.userId, line);
     }
-    return map;
-  }, [report.data]);
+    return { tldrByStudent: map, attentionOrder: order };
+  }, [reportValue]);
+
   if (data.state === 'loading') return <div role="status" data-state="loading" className="d-card d-card--pad"><PanelSkeleton /><span className="sr-only"><L id="tg.loading_students" /></span></div>;
   if (data.state === 'error') return <GroupError kind={data.error.kind} onRetry={retry} />;
+
   const students = studentsByName(currentMembers(data.rows));
-  const filtered = search.trim() ? students.filter(s => s.display_name.toLowerCase().includes(search.trim().toLowerCase())) : students;
+  const query = search.trim().toLowerCase();
+  const matching = query ? students.filter(s => s.display_name.toLowerCase().includes(query)) : students;
+  const attentionRows = matching
+    .filter(s => attentionOrder.has(s.user_id))
+    .sort((a, b) => (attentionOrder.get(a.user_id) ?? 0) - (attentionOrder.get(b.user_id) ?? 0));
+  const everyoneRows = matching.filter(s => !attentionOrder.has(s.user_id));
+  const totalAttention = students.filter(s => attentionOrder.has(s.user_id)).length;
+  const activeFilter = totalAttention === 0 ? 'all' : viewFilter;
   const canChange = group.status === 'active' && group.staff;
   const changed = (version: number) => { onVersion(version); refresh(); };
   const full = group.capacity !== null && !data.hasMore && students.length >= group.capacity;
   const empty = !students.length && !data.hasMore;
-  return <div data-group-students className="d-stack">
-    {empty
-      ? <div data-state="empty" className="d-card d-card--pad d-stack"><p className="d-body"><L id="tg.students.empty" /></p>{group.instructor && group.status === 'active' && <Link href={inviteHref(group.offering_id)} data-invite-from-group data-tour="invite-students" className={buttonClass('primary')}><L id="ts.students.invite" /></Link>}</div>
-      : <div className="d-groups-bar d-stretch">
+  const summary = reportValue?.summary;
+  const sessionsLabel = summary ? (summary.attendance.sessions === 1 ? t('rp.stat.sessions_one') : t('rp.stat.sessions', { count: number(summary.attendance.sessions) })) : '';
+  const examsLabel = summary ? (summary.exams.count === 1 ? t('rp.stat.exams_one') : t('rp.stat.exams_count', { count: number(summary.exams.count) })) : '';
+
+  const renderRow = (r: GroupRow) => (
+    <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} reportState={report.data.state} tldr={tldrByStudent.get(r.user_id)} onRemoved={changed} onStale={onStale} />
+  );
+
+  return <div data-group-students data-group-report className="d-stack-lg">
+    {!empty && <div className="d-group-students-top">
+      {group.staff && <MonthPicker value={month} firstMonth={firstMonth} onChange={setMonth} />}
+      {canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
+    </div>}
+
+    {!empty && group.staff && report.data.state === 'loading' && (
+      <div role="status" data-state="loading" className="d-rp-stats">
+        <DesignSkeleton className="h-24" /><DesignSkeleton className="h-24" /><DesignSkeleton className="h-24" />
+        <span className="sr-only"><L id="rp.loading" /></span>
+      </div>
+    )}
+    {!empty && group.staff && report.data.state === 'error' && <GroupError kind={report.data.error.kind} onRetry={report.retry} />}
+    {!empty && summary && (
+      <div className="d-rp-stats" data-report-numbers>
+        <Stat label={t('rp.stat.attendance')} value={pct(summary.attendance.pct)} sub={sessionsLabel} data-stat="attendance" />
+        <Stat label={t('rp.stat.homework')} value={pct(summary.homework.pct)} sub={t('rp.stat.given', { count: number(summary.homework.given) })} data-stat="homework" />
+        <Stat label={t('rp.stat.exams')} value={pct(summary.exams.pct)} sub={examsLabel} data-stat="exams" />
+      </div>
+    )}
+
+    {empty ? (
+      <div data-state="empty" className="d-card d-card--pad d-stack">
+        <p className="d-body"><L id="tg.students.empty" /></p>
+        <div className="d-row-trailing">
+          {group.instructor && group.status === 'active' && <Link href={inviteHref(group.offering_id)} data-invite-from-group data-tour="invite-students" className={buttonClass('primary')}><L id="ts.students.invite" /></Link>}
+          {canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
+        </div>
+      </div>
+    ) : (
+      <div className="d-groups-bar d-stretch">
         <div className="d-groups-search"><SearchField label={t('tg.students.search')} value={search} maxLength={160} placeholder={t('tg.students.search')} onChange={e => setSearch(e.target.value)} /></div>
-        {canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
-      </div>}
-    {empty && canChange && <Button type="button" data-add-student data-tour="add-student" onClick={() => setAdding(true)}><L id="tg.students.add" /></Button>}
+        {totalAttention > 0 && (
+          <SegmentedControl
+            label={t('tg.students.filter_label')}
+            value={activeFilter}
+            onChange={v => setViewFilter(v)}
+            options={[
+              { value: 'all', label: <L id="tg.students.filter.all" values={{ count: number(students.length) }} /> },
+              { value: 'attention', label: <L id="tg.students.filter.attention" values={{ count: number(totalAttention) }} /> },
+            ]}
+          />
+        )}
+      </div>
+    )}
+
     {canChange && <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.students.add" />}><AddStudents group={group} present={students.map(r => r.user_id)} full={full} onAdded={changed} onStale={onStale} onClose={() => setAdding(false)} /></Dialog>}
-    {report.data.state === 'error' && <GroupError kind={report.data.error.kind} onRetry={report.retry} />}
-    {filtered.length > 0 && <ul data-tour="student-rows" className="d-list d-stretch">{filtered.map(r => <StudentRow key={r.id ?? r.user_id} row={r} group={group} canChange={canChange} reportState={report.data.state} tldr={tldrByStudent.get(r.user_id)} onRemoved={changed} onStale={onStale} />)}</ul>}
+
+    {!empty && matching.length === 0 && <p data-state="empty" className="d-body"><L id="tg.students.none_match" /></p>}
+
+    {!empty && matching.length > 0 && (
+      <div data-tour="student-rows" className="d-stack-lg">
+        {attentionRows.length > 0 && (
+          <section className="d-rp-section" data-attention-list>
+            <h3 className="d-rp-h"><L id="rp.attention.title" values={{ count: number(attentionRows.length) }} /></h3>
+            <ul className="d-list d-stretch">{attentionRows.map(renderRow)}</ul>
+          </section>
+        )}
+        {activeFilter === 'all' && everyoneRows.length > 0 && (
+          <section className="d-rp-section" data-everyone-list>
+            {attentionRows.length > 0 && <h3 className="d-rp-h"><L id="rp.everyone.title" values={{ count: number(everyoneRows.length) }} /></h3>}
+            <ul className="d-list d-stretch">{everyoneRows.map(renderRow)}</ul>
+          </section>
+        )}
+        {activeFilter === 'attention' && attentionRows.length === 0 && <p data-state="empty" className="d-body"><L id="tg.students.none_match" /></p>}
+      </div>
+    )}
+
+    {reportValue && (reportValue.attention.length < reportValue.attentionTotal || reportValue.everyone.length < reportValue.everyoneTotal) && (
+      <p className="d-meta"><L id="rp.shown_first" values={{ count: number(reportValue.attention.length + reportValue.everyone.length) }} /></p>
+    )}
     {data.hasMore && <Button type="button" data-more-students disabled={data.more === 'loading'} onClick={() => void more()}><Busy on={data.more === 'loading'} /><L id="tg.students.more" /></Button>}
     {data.more instanceof GroupCallError && <GroupError kind={data.more.kind} onRetry={() => void more()} />}
   </div>;
@@ -414,7 +500,7 @@ function StudentRow({ row, group, canChange, reportState, tldr, onRemoved, onSta
   const [confirm, setConfirm] = useState(false);
   const { busy, error, run, clear } = useCommand(() => setConfirm(false));
   return <li data-student={row.user_id} className="d-row">
-    <Link href={studentHref(row.user_id, group.offering_id)} data-student-link={row.user_id} className="d-row-link d-focus">
+    <Link href={studentHref(row.user_id, group.offering_id)} data-student-link={row.user_id} data-report-student={row.user_id} className="d-row-link d-focus">
       <Avatar id={row.user_id} name={row.display_name} />
       <span className="d-student-body">
         <span className="d-label d-wrap"><bdi>{row.display_name}</bdi></span>
