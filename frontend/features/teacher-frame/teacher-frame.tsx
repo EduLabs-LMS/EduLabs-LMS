@@ -13,6 +13,7 @@ import { TeacherNav } from '@/frontend/features/teacher-home/teacher-nav';
 import { clearFirstRunInTab, HelperProvider, markFirstRunReplay, useHelper } from '@/frontend/features/teacher-helper/helper';
 import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { notePageRender, usePageEntry } from '@/frontend/lib/page-entry';
+import { noteTeacherLocation } from '@/frontend/lib/student-return';
 import { attendancePathPattern } from '@/shared/teacher-attendance';
 import { teacherHomeHref, teacherNav, teacherSettingsActive } from '@/shared/teacher-home';
 import { useFramePrefs } from './frame-prefs';
@@ -558,6 +559,9 @@ export function TeacherFrame({ children }: { children: React.ReactNode }) {
   const prefs = useFramePrefs();
   notePageRender(pathname);
   usePageEntry(main, pathname);
+  useEffect(() => {
+    noteTeacherLocation(pathname, typeof window !== 'undefined' ? window.location.search : '');
+  }, [pathname]);
   return <UnreadProvider><HelperProvider>
     <div data-lms-shell data-teacher-shell data-tabs={noTabs ? 'hidden' : undefined}
       data-glass={prefs.glass ? 'on' : undefined}

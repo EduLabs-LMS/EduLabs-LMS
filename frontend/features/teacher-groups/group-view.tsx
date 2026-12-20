@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSwr } from '@/frontend/lib/use-swr';
 import { requestGuardedAction } from '@/frontend/lib/guarded-action';
+import { rememberStudentReturn } from '@/frontend/lib/student-return';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { ActionMenu, type MenuAction } from '@/frontend/components/design/action-menu';
@@ -61,8 +62,13 @@ export function TeacherGroupView({ groupId }: { groupId: string }) {
   const select = useCallback((next: Tab) => { setTab(next); setOpened(o => o.includes(next) ? o : [...o, next]); }, []);
   const reload = useCallback(() => { retry(); setRevision(v => v + 1); }, [retry]);
   const startEditing = useCallback(() => { select('details'); setEditing(true); }, [select]);
-  // The Groups list links here to add weekly times. Whether this person may edit is checked where the form is drawn.
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('edit') === '1') startEditing(); }, [startEditing]);
+  // The Groups list links here with ?edit=1 to add weekly times, and Student detail returns here with ?tab=students.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('edit') === '1') { startEditing(); return; }
+    const requested = params.get('tab');
+    if (requested === 'students' || requested === 'details') select(requested);
+  }, [select, startEditing]);
 
   if (viewed.state === 'error') return <Frame><GroupError kind={viewed.error.kind} onRetry={retry} /></Frame>;
   if (viewed.state === 'loading') return <Frame><GroupBodySkeleton /></Frame>;
@@ -509,7 +515,13 @@ function StudentRow({ row, group, canChange, reportState, tldr, onRemoved, onSta
   const [confirm, setConfirm] = useState(false);
   const { busy, error, run, clear } = useCommand(() => setConfirm(false));
   return <li data-student={row.user_id} className="d-row">
-    <Link href={studentHref(row.user_id, group.offering_id)} data-student-link={row.user_id} data-report-student={row.user_id} className="d-row-link d-focus">
+    <Link
+      href={studentHref(row.user_id, group.offering_id)}
+      data-student-link={row.user_id}
+      data-report-student={row.user_id}
+      onClick={() => rememberStudentReturn({ href: `/teacher/groups/${group.id}?tab=students`, label: group.name })}
+      className="d-row-link d-focus"
+    >
       <Avatar id={row.user_id} name={row.display_name} />
       <span className="d-student-body">
         <span className="d-label d-wrap"><bdi>{row.display_name}</bdi></span>

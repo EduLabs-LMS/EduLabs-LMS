@@ -1383,6 +1383,7 @@ export const en = {
   "ts.requests.load_failed": "Some join requests could not be loaded.",
   "ts.requests.more": "More requests are waiting. Answer these to see them.",
   "ts.student.back": "All students",
+  "ts.student.back_previous": "Back",
   "ts.student.loading": "Loading this student",
   "ts.student.not_found": "We could not find this student in this course.",
   "ts.student.course": "Course",

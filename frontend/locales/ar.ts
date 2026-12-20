@@ -1383,6 +1383,7 @@ export const ar: Record<keyof typeof en, string> = {
   "ts.requests.load_failed": "تعذر تحميل بعض طلبات الانضمام.",
   "ts.requests.more": "هناك طلبات أخرى تنتظر. أجب عن هذه لتراها.",
   "ts.student.back": "كل الطلاب",
+  "ts.student.back_previous": "رجوع",
   "ts.student.loading": "جارٍ تحميل بيانات الطالب",
   "ts.student.not_found": "لم نجد هذا الطالب في هذه الدورة.",
   "ts.student.course": "الدورة",

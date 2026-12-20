@@ -17,6 +17,7 @@ import { adminCall, adminRead, asCallError, groupCall, limited, newRequestId } f
 import { useGroupMembers, useGroups, useLoaded, useOfferings, type Loaded } from './data';
 import { StatusPill, StudentName, useDate } from './parts';
 import { StudentMarks } from '@/frontend/features/teacher-reports/student-marks';
+import { readStudentReturn, type StudentReturn } from '@/frontend/lib/student-return';
 
 class NotFound extends Error {}
 
@@ -31,7 +32,21 @@ async function findRow(offeringId: string, studentId: string): Promise<RosterRow
   throw new NotFound();
 }
 
+function useStudentBack() {
+  const [back, setBack] = useState<StudentReturn | null>(null);
+  useEffect(() => { setBack(readStudentReturn()); }, []);
+  const href = back?.href ?? '/teacher/students';
+  const path = href.split('?')[0];
+  const label = back?.label
+    ? <bdi dir="auto">{back.label}</bdi>
+    : path === '/teacher/students'
+      ? <L id="ts.student.back" />
+      : <L id="ts.student.back_previous" />;
+  return { href, label };
+}
+
 export function StudentDetailView({ studentId, offeringId }: { studentId: string; offeringId: string | null }) {
+  const back = useStudentBack();
   const offerings = useOfferings();
   const offering = offerings.data.state === 'ready' && offeringId ? offerings.data.value.find(o => o.id === offeringId) ?? null : null;
   const row = useLoaded<RosterRow | null>(async () => {
@@ -42,20 +57,20 @@ export function StudentDetailView({ studentId, offeringId }: { studentId: string
   const failed = offerings.data.state === 'error' ? offerings.data : row.data.state === 'error' ? row.data : null;
   const found = ready && offering && row.data.state === 'ready' && row.data.value ? row.data.value : null;
   return <div data-student-page className="d-page">
-    {!found && <Link href="/teacher/students" data-back className="d-back d-focus"><Icon name="back" size={16} /><L id="ts.student.back" /></Link>}
+    {!found && <Link href={back.href} data-back className="d-back d-focus"><Icon name="back" size={16} />{back.label}</Link>}
     {!ready && !failed && <StudentBodySkeleton />}
     {failed && failed.state === 'error' && <GroupError kind={failed.error.kind} onRetry={() => { if (offerings.data.state === 'error') offerings.retry(); if (row.data.state === 'error') row.retry(); }} />}
     {ready && !found && <div data-state="empty" className="d-card d-card--pad"><p className="d-body"><L id="ts.student.not_found" /></p></div>}
-    {found && offering && <StudentBody key={found.id} studentId={studentId} offering={offering} initial={found} />}
+    {found && offering && <StudentBody key={found.id} studentId={studentId} offering={offering} initial={found} back={back} />}
   </div>;
 }
 
-function StudentBody({ studentId, offering, initial }: { studentId: string; offering: AdminOffering; initial: RosterRow }) {
+function StudentBody({ studentId, offering, initial, back }: { studentId: string; offering: AdminOffering; initial: RosterRow; back: { href: string; label: React.ReactNode } }) {
   const [row, setRow] = useState(initial);
   const date = useDate();
   const status = displayStatus(row, Date.now());
   return <>
-    <PageHeader back={{ href: '/teacher/students', label: <L id="ts.student.back" />, data: { 'data-back': '' } }} title={<span className="d-student-title-inline"><Avatar id={studentId} name={row.display_name} /><StudentName name={row.display_name} /></span>} pill={<StatusPill status={status} />}
+    <PageHeader back={{ href: back.href, label: back.label, data: { 'data-back': '' } }} title={<span className="d-student-title-inline"><Avatar id={studentId} name={row.display_name} /><StudentName name={row.display_name} /></span>} pill={<StatusPill status={status} />}
       meta={<><span data-student-course><bdi dir="auto">{courseName(offering)}</bdi></span>{row.expires_at && status === 'active' && <> · <L id="ts.student.access_until" values={{ date: date(row.expires_at) }} /></>}</>} />
     <StudentMarks
       studentId={studentId}
