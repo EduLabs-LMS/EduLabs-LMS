@@ -190,12 +190,14 @@ export function TeacherInvitationView() {
     <p className="d-auth-sub">{t('ti.valid.text')}</p>
    </header>
    <div className="d-invite-user">
-    <Avatar id={user.uid} name={fullName} tone={1} />
-    <div className="d-row-body">
-     <span className="d-label"><bdi dir="auto">{fullName}</bdi></span>
-     <span className="d-meta"><bdi dir="ltr">{user.email ?? p.maskedEmail ?? ''}</bdi></span>
+    <div className="d-invite-user-head">
+     <Avatar id={user.uid} name={fullName} tone={1} />
+     <div className="d-row-body">
+      <span className="d-label"><bdi dir="auto">{fullName}</bdi></span>
+      <span className="d-meta"><bdi dir="ltr">{user.email ?? p.maskedEmail ?? ''}</bdi></span>
+     </div>
     </div>
-    <button type="button" className="d-auth-textlink" onClick={() => void logout().catch(() => window.location.assign('/sign-in'))}>{t('ti.wrong.switch')}</button>
+    <button type="button" className="d-auth-textlink d-invite-switch" onClick={() => void logout().catch(() => window.location.assign('/sign-in'))}>{t('ti.wrong.switch')}</button>
    </div>
    <div className="d-invite-facts">
     <div className="d-invite-fact"><span className="d-meta">{t('th.nav.staff')}</span><span className="d-label">EduLabs</span></div>

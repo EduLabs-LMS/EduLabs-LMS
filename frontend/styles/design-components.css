@@ -868,7 +868,7 @@ html.dark .edulabs-mark-light-shadow { display: none; }
 
 /* ---- Sign-in, sign-up, password reset, and teacher invitation: single centered 440 px rounded card (matches reference/sign-in*, password*, teacher-invite*) ---- */
 .d-auth-wrap { position: relative; min-height: 100vh; min-height: 100dvh; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 56px 16px 32px; background: var(--d-canvas); color: var(--d-ink); }
-.d-auth-lang { position: fixed; top: 18px; inset-inline-end: 20px; z-index: 20; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--d-link); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.d-auth-lang { position: absolute; top: 14px; inset-inline-end: 16px; z-index: 20; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--d-link); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .d-auth-lang:hover { background: var(--d-hover); }
 .d-auth { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 20px; padding: 36px 32px; border-radius: 28px; background: var(--d-surface); border: 1px solid var(--d-line); color: var(--d-ink); }
 @media (max-width: 479px) { .d-auth { padding: 28px 20px; border-radius: 24px; } }
@@ -898,9 +898,11 @@ html.dark .edulabs-mark-light-shadow { display: none; }
 .d-auth-verify { display: flex; flex-direction: column; gap: var(--d-space-3); padding: var(--d-space-4); background: var(--d-tint); color: var(--d-ink); border-radius: var(--d-radius-field); }
 .d-auth-verify p { margin: 0; font-size: var(--d-body-size); line-height: var(--d-body-lh); }
 .d-auth-message { margin: 0; overflow-wrap: anywhere; }
-.d-invite-user { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--d-sc-hi); }
+.d-invite-user { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: var(--d-sc-hi); }
+.d-invite-user-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.d-invite-switch { width: 100%; padding-top: 10px; border-top: 1px solid var(--d-divider); text-align: start; }
 .d-invite-facts { display: flex; flex-direction: column; border-radius: 16px; background: var(--d-raised); padding: 4px 16px; }
-.d-invite-fact { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--d-divider); }
+.d-invite-fact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--d-divider); }
 .d-invite-fact:last-child { border-bottom: 0; }
 .d-auth .d-btn--primary { background: var(--d-accent); color: var(--d-on-accent); }
 html[dir="rtl"] .d-auth-arrow { transform: scaleX(-1); }
