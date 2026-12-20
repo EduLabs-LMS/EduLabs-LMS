@@ -57,16 +57,15 @@ function StudentBody({ studentId, offering, initial }: { studentId: string; offe
   return <>
     <PageHeader back={{ href: '/teacher/students', label: <L id="ts.student.back" />, data: { 'data-back': '' } }} title={<span className="d-student-title-inline"><Avatar id={studentId} name={row.display_name} /><StudentName name={row.display_name} /></span>} pill={<StatusPill status={status} />}
       meta={<><span data-student-course><bdi dir="auto">{courseName(offering)}</bdi></span>{row.expires_at && status === 'active' && <> · <L id="ts.student.access_until" values={{ date: date(row.expires_at) }} /></>}</>} />
-    <div className="d-home-grid">
-      <div className="d-home-col">
-        <StudentAttendanceBlock studentId={studentId} offering={offering} name={row.display_name} />
-        <StudentMarks studentId={studentId} offeringId={offering.id} />
-      </div>
-      <div className="d-home-col">
+    <StudentMarks
+      studentId={studentId}
+      offeringId={offering.id}
+      attendanceHistory={<StudentAttendanceBlock studentId={studentId} offering={offering} name={row.display_name} />}
+      sidebar={<>
         <StudentGroupsCard studentId={studentId} offering={offering} />
         {offering.manage && (status === 'active' || status === 'suspended' || status === 'expired') && <AccessChange row={row} offering={offering} status={status} onChanged={next => setRow(r => ({ ...r, ...next }))} />}
-      </div>
-    </div>
+      </>}
+    />
   </>;
 }
 
@@ -158,22 +157,16 @@ function Attendance({ studentId, groups }: { studentId: string; groups: { id: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId, groupsKey, revision]);
   const counts = useMemo(() => state.state === 'ready' ? attendanceCounts(state.value.entries) : null, [state]);
-  const total = counts ? counts.attended + counts.absent : 0;
-  const pct = counts && total > 0 ? Math.round((counts.attended / total) * 100) : null;
-  return <section aria-labelledby="ts-student-attendance" data-student-attendance data-tour="student-attendance" className="d-stack-sm">
-    <h2 id="ts-student-attendance" className="d-section"><L id="ts.student.attendance" /></h2>
+  return <section aria-labelledby="ts-student-attendance" data-student-attendance data-tour="student-attendance" className="d-stack-sm d-stretch">
+    <div className="d-student-att-head">
+      <h3 id="ts-student-attendance" className="d-rp-h"><L id="rp.student.history" /></h3>
+      {counts && <p data-attendance-counts className="d-meta"><L id="ts.student.attendance_summary" values={counts} /></p>}
+    </div>
     {state.state === 'loading' && <Loading label="tg.loading" className="h-16" />}
     {state.state === 'error' && <GroupError kind={state.error.kind} onRetry={() => setRevision(v => v + 1)} />}
     {state.state === 'ready' && (state.value.entries.length === 0
       ? <p data-state="empty" className="d-body"><L id="ts.student.no_attendance" /></p>
       : <>
-        {counts && <div className="d-att-summary">
-          {pct !== null && <span className="d-att-big">{pct}%</span>}
-          <p data-attendance-counts className="d-label"><L id="ts.student.attendance_summary" values={counts} /></p>
-        </div>}
-        <div className="d-att-strip" aria-hidden="true">
-          {state.value.entries.slice(0, 20).map(e => <span key={e.sessionId} className={e.status === 'attended' ? 'd-att-bar d-att-bar--ok' : 'd-att-bar d-att-bar--no'} />)}
-        </div>
         <ul className="d-list">{state.value.entries.map(e => <li key={e.sessionId} data-attendance-row className="d-row">
           <span className="d-row-body"><span className="d-label"><LocalDate value={e.startsAt} options={{ day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }} /></span><span className="d-meta d-wrap"><bdi dir="auto">{e.groupName}</bdi></span></span>
           <Pill tone={e.status === 'attended' ? 'success' : 'danger'} data-attendance-status={e.status}><L id={e.status === 'attended' ? 'ts.student.present' : 'ts.student.absent'} /></Pill>

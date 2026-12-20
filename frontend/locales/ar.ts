@@ -2806,6 +2806,8 @@ export const ar: Record<keyof typeof en, string> = {
   "rp.student.sessions": "الحصص",
   "rp.student.homework": "الواجبات",
   "rp.student.exams": "الاختبارات",
+  "rp.student.tabs_label": "سجلات الطالب",
+  "rp.student.history": "سجل الحصص",
   "rp.student.att_sub": "{present} من {total}",
   "rp.student.hw_avg": "المتوسط {pct}٪",
   "rp.student.exams_sub_one": "اختبار واحد",

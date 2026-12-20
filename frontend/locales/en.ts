@@ -2806,6 +2806,8 @@ export const en = {
   "rp.student.sessions": "Sessions",
   "rp.student.homework": "Homework",
   "rp.student.exams": "Exams",
+  "rp.student.tabs_label": "Student records",
+  "rp.student.history": "Session history",
   "rp.student.att_sub": "{present} of {total}",
   "rp.student.hw_avg": "avg {pct}%",
   "rp.student.exams_sub_one": "1 exam",
