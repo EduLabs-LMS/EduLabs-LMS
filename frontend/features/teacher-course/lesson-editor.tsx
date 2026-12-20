@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import Link from 'next/link';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { Button, buttonClass } from '@/frontend/components/design/button';
+import { Collapse } from '@/frontend/components/design/collapse';
 import { Dialog } from '@/frontend/components/design/dialog';
 import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
@@ -366,7 +367,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
           return <li key={part.id} data-part={part.id} data-part-status={part.status} className="d-part-item">
             <div className="d-part-row">
               <Button variant="icon" aria-expanded={expanded} aria-controls={`le-part-${part.id}`} aria-label={t(expanded ? 'tc.editor.close_part' : 'tc.editor.open_part', { n })} data-part-toggle data-focus={`toggle-${part.id}`}
-                onClick={() => setOpen(current => { const next = new Set(current); if (expanded) next.delete(part.id); else next.add(part.id); return next; })}><Icon name={expanded ? 'chevron-down' : 'chevron'} /></Button>
+                onClick={() => setOpen(current => { const next = new Set(current); if (expanded) next.delete(part.id); else next.add(part.id); return next; })}><span className="d-chev-rot" data-open={expanded ? 'true' : undefined}><Icon name="chevron" /></span></Button>
               <span className="d-group-ic" aria-hidden="true"><Icon name={partIcon} size={18} /></span>
               <span className="d-row-body">
                 <span data-part-label className="d-content-eyebrow">{t('tc.editor.part_n', { n })}</span>
@@ -377,7 +378,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
               </span>
             </div>
             {!expanded && failureAt(part.id)}
-            {expanded && <div id={`le-part-${part.id}`} data-part-body className="d-content-lessons d-stack">
+            <Collapse open={expanded}><div id={`le-part-${part.id}`} data-part-body className="d-content-lessons d-stack">
               {canEdit ? <form data-part-form className="d-stack-form d-stretch" noValidate onSubmit={e => void savePart(part, e)}>
                 <Field label={<L id="tc.editor.part_title" />} data-part-title-input data-focus={`title-${part.id}`} dir="auto" value={draft.title} maxLength={LESSON_TITLE_MAX + 20} autoComplete="off"
                   error={titleError?.at === part.id ? t(titleError.words, { max: LESSON_TITLE_MAX }) : undefined}
@@ -444,11 +445,11 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
                 </div>}
               </div>
               {failureAt(part.id)}
-            </div>}
+            </div></Collapse>
           </li>;
         })}
       </ol>}
-      {canEdit && adding && <form data-add-part-form className="d-content-form" noValidate onSubmit={e => void addPart(e)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setAdding(false); focusOn('add-part'); } }}>
+      {canEdit && adding && <form data-add-part-form className="d-content-form d-reveal" noValidate onSubmit={e => void addPart(e)} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setAdding(false); focusOn('add-part'); } }}>
         <Field label={<L id="tc.editor.new_part" />} data-new-part data-focus="new-part" value={newTitle} maxLength={LESSON_TITLE_MAX} dir="auto" autoComplete="off"
           error={newTitleError ? t('tc.content.empty_name') : undefined} onChange={e => { setNewTitle(e.target.value); setNewTitleError(false); }} />
         <div className="d-content-form-actions">

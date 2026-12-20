@@ -123,6 +123,7 @@ The student pages keep their approved design. Change them only when MT asks.
 | `Icon` | The icon set (`IconName` lists the names) |
 | `DesignSkeleton` | Loading placeholders |
 | `TeacherSurface`, `useTeacherSurface` | Marks a page as a teacher surface so the New look applies |
+| `Collapse` | Smooth grid-row expand/collapse that unmounts closed content cleanly |
 | `useUnsavedChanges` | Guards unsaved edits when switching tabs or leaving the page, asking Save or Discard |
 | `usePhone` | True on a phone-width screen |
 

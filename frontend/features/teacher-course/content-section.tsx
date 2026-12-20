@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { ActionMenu, type MenuAction } from '@/frontend/components/design/action-menu';
 import { Button, buttonClass } from '@/frontend/components/design/button';
+import { Collapse } from '@/frontend/components/design/collapse';
 import { ChoiceGroup } from '@/frontend/components/design/controls';
 import { Dialog } from '@/frontend/components/design/dialog';
 import { Field } from '@/frontend/components/design/field';
@@ -272,7 +273,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
   const failureBox = (at: string) => shown && shown.at === at ? <FailureBox shown={shown} reload={() => void reload()} reading={reading} /> : null;
   const rowIds = new Set([ADD_CHAPTER, ...tree.flatMap(c => [c.id, ...c.lessons.map(l => l.id)])]);
 
-  const nameForm = (key: string, label: string, submit: string, maxLength: number, onCancel: () => void) => <form data-content-form={key} className="d-content-form" onSubmit={e => void submitForm(e)} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } }}>
+  const nameForm = (key: string, label: string, submit: string, maxLength: number, onCancel: () => void) => <form data-content-form={key} className="d-content-form d-reveal" onSubmit={e => void submitForm(e)} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } }}>
     <Field label={label} value={draft} maxLength={maxLength} dir="auto" autoComplete="off" onChange={e => { setDraft(e.target.value); setNameError(false); }} error={nameError ? t('tc.content.empty_name') : undefined} data-focus-id={key} data-focus-part="input" data-content-input="" />
     <div className="d-content-form-actions">
       <Button data-content-cancel onClick={onCancel}><L id="tc.cancel" /></Button>
@@ -311,7 +312,7 @@ export function CourseContent({ courseId }: { courseId: string }) {
       {renaming ? nameForm(chapter.id, t('tc.content.chapter_name'), t('tc.content.save'), 120, () => closeForm({ id: chapter.id, part: 'menu' }))
         : <div className="d-content-row">
           {canEdit && !phone && <button type="button" className="d-content-grip d-focus" aria-label={t('tc.content.drag_chapter', { n: chapter.number })} data-focus-id={chapter.id} data-focus-part="handle" data-drag-handle="" onPointerDown={e => beginDrag(e, 'chapters', chapter.id)} onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (!sending.current) void moveChapter(index, index + (e.key === 'ArrowUp' ? -1 : 1), 'handle'); } }}><Icon name="grip" /></button>}
-          <Button variant="icon" aria-expanded={open} aria-label={t(open ? 'tc.content.collapse' : 'tc.content.expand', { n: chapter.number })} data-chapter-toggle="" onClick={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(chapter.id); else next.delete(chapter.id); return next; })}><Icon name={open ? 'chevron-down' : 'chevron'} /></Button>
+          <Button variant="icon" aria-expanded={open} aria-label={t(open ? 'tc.content.collapse' : 'tc.content.expand', { n: chapter.number })} data-chapter-toggle="" onClick={() => setCollapsed(current => { const next = new Set(current); if (open) next.add(chapter.id); else next.delete(chapter.id); return next; })}><span className="d-chev-rot" data-open={open ? 'true' : undefined}><Icon name="chevron" /></span></Button>
           <span className="d-row-body">
             <span data-chapter-label className="d-content-eyebrow">{name}</span>
             <h3 data-chapter-title className="d-content-chapter-title"><bdi dir="auto">{chapter.title}</bdi></h3>
@@ -320,12 +321,12 @@ export function CourseContent({ courseId }: { courseId: string }) {
           {canEdit && menu(chapter.id, 'chapter', t('tc.content.actions_chapter', { n: chapter.number }), chapterActions(chapter, index))}
         </div>}
       {failureBox(chapter.id)}
-      {open && (chapter.lessons.length > 0 || canEdit) && <div className="d-content-lessons">
+      {(chapter.lessons.length > 0 || canEdit) && <Collapse open={open}><div className="d-content-lessons">
         {chapter.lessons.length > 0 && <ol className="d-content-list">{chapter.lessons.map((lesson, i) => lessonRow(chapter, lesson, i))}</ol>}
         {canEdit && (adding
           ? nameForm(chapter.id, t('tc.content.new_lesson', { n: chapter.number }), t('tc.content.add'), 200, () => closeForm({ id: `add-lesson-${chapter.id}`, part: 'button' }))
           : <div className="d-content-add-row"><Button variant="tertiary" data-add-lesson={chapter.id} data-focus-id={`add-lesson-${chapter.id}`} data-focus-part="button" onClick={() => openForm({ type: 'add_lesson', chapterId: chapter.id })}><Icon name="plus" size={16} />{t(chapter.lessons.length ? 'tc.content.add_lesson' : 'tc.content.add_first')}</Button></div>)}
-      </div>}
+      </div></Collapse>}
     </li>;
   };
 

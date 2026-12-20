@@ -3,6 +3,7 @@ export { AttendanceBar } from './attendance-bar';
 export { Avatar } from './avatar';
 export { Button, buttonClass, type ButtonVariant } from './button';
 export { Card, CardHead, IconBadge, ListRow } from './card';
+export { Collapse } from './collapse';
 export { Countdown, useServerMinute } from './countdown';
 export { DateTile } from './date-tile';
 export { Dialog } from './dialog';

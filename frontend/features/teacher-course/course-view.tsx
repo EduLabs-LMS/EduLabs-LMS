@@ -68,7 +68,9 @@ function Course({ course }: { course: CoursePageData }) {
     <SegmentedControl label={t('rp.course.switch')} value={view} onChange={v => { if (v !== view) requestGuardedAction(() => setView(v)); }} data-tour="course-results-switch" data-course-switch options={[{ value: 'content', label: t('rp.course.content'), 'data-view': 'content' }, { value: 'results', label: t('rp.course.results'), 'data-view': 'results' }]} />
     <div className="d-home-grid">
       <div className="d-home-col">
-        {view === 'content' ? <CourseContent courseId={course.id} /> : <CourseResults courseId={course.id} />}
+        <div key={view} className="d-view-swap">
+          {view === 'content' ? <CourseContent courseId={course.id} /> : <CourseResults courseId={course.id} />}
+        </div>
       </div>
       <div className="d-home-col">
         <section aria-labelledby="tc-d" data-section="details" className="d-stack-sm">
@@ -249,7 +251,7 @@ function Status({ course }: { course: CoursePageData }) {
         onClick={() => ask(what)}><L id={changeWords[what].button} /></Button>)}
     </div>}
     {!offered.length && <p data-cannot-edit className="d-meta"><L id={archived ? 'tc.cannot_restore' : 'tc.cannot_status'} /></p>}
-    {asking && <div role="group" aria-label={t(changeWords[asking].button)} data-confirm={asking} className="d-confirm">
+    {asking && <div role="group" aria-label={t(changeWords[asking].button)} data-confirm={asking} className="d-confirm d-reveal">
       <p className="d-label"><L id={changeWords[asking].confirm} values={{ title: course.title }} /></p>
       <div className="d-actions">
         <Button type="button" variant={asking === 'archived' ? 'destructive' : 'primary'} data-confirm-yes disabled={busy || reloading} onClick={() => void change(asking)}>{(busy || reloading) && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id={changeWords[asking].button} /></Button>
