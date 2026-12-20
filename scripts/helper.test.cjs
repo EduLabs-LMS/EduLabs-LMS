@@ -112,11 +112,15 @@ test('registry: every tour has 2 to 5 steps (the first run included), and every 
   assert.ok(ids.length >= 15, 'about 15 teacher pages have a tour');
   for (const id of ids) {
     const steps = registry.tours[id];
-    assert.ok(steps.length >= 2 && steps.length <= 5, id + ' has ' + steps.length + ' steps');
+    const max = id === 'first_run' ? 7 : 5;
+    assert.ok(steps.length >= 2 && steps.length <= max, id + ' has ' + steps.length + ' steps');
     assert.equal(new Set(steps.map(s => s.target)).size, steps.length, id + ' points at a target once');
     for (const s of steps) assert.ok(targetsInSource.has(s.target), `${id}: no data-tour="${s.target}" in frontend/ or app/`);
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(registry.tours.first_run.map(s => s.target))), ['menu', 'next-session', 'home-coming'], 'the menu and the main parts of Home (no stat cards or "?" button per GUIDE.md)');
+  assert.deepEqual(JSON.parse(JSON.stringify(registry.tours.first_run.map(s => s.target))), ['nav-home-phone', 'nav-home-desktop', 'nav-groups', 'nav-students', 'nav-classwork', 'nav-courses', 'nav-account-desktop'], 'quick per-tab tour plus mobile swipe/tap profile and desktop profile/notifications dock');
+  for (const s of registry.tours.first_run) assert.ok(typeof s.route === 'string' && s.route.startsWith('/'), 'every first_run step opens its tab route: ' + s.target);
+  assert.equal(registry.tours.first_run.find(s => s.target === 'nav-home-phone')?.interactive, 'phone-menu', 'mobile profile step makes the user swipe up or hold');
+  assert.equal(registry.tours.first_run.find(s => s.target === 'nav-account-desktop')?.interactive, 'desktop-menu', 'desktop profile step makes the user open the profile card');
   assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /data-teacher-tabs data-tour="menu"/, 'the phone menu is a target');
   assert.match(read('frontend/features/teacher-home/teacher-nav.tsx'), /data-teacher-nav data-tour="menu"/, 'the desktop menu is a target');
 });
@@ -221,6 +225,10 @@ test('first run: offered on Home when the database has no outcome, read with Hom
   assert.match(helper, /sessionStorage\.setItem\(FIRST_RUN_TAB_KEY, '1'\)/);
   assert.match(helper, /onStart=\{\(\) => start\('first_run', null\)\}/);
   assert.match(helper, /<Button variant="tertiary" size="lg" data-helper-later onClick=\{\(\) => onEnd\('skipped'\)\}>/);
+  assert.match(helper, /if \(outcome === 'skipped' && forced\) return;/, 'initial onboarding cannot be skipped');
+  assert.match(helper, /\{!forced && <Button variant="tertiary" size="lg" data-helper-later/, 'forced welcome hides Not now');
+  assert.match(helper, /\{!forced && <Button variant="tertiary" size="lg" data-helper-skip/, 'forced steps hide Skip');
+  assert.match(read('frontend/features/teacher-helper/walkthrough-again.tsx'), /markFirstRunReplay\(\);/, 'replay from Settings is skippable');
 });
 
 test('the write: one exact route, origin and sign-in checked, the caller from the token, only first_run, the outcome done, skipped or null', () => {

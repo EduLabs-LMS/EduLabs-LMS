@@ -10,7 +10,7 @@ import { L, useLanguage } from '@/frontend/components/language-provider';
 import { useApplicationAuth, useWebsiteNavigation } from '@/frontend/components/providers/application-auth-provider';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
 import { TeacherNav } from '@/frontend/features/teacher-home/teacher-nav';
-import { clearFirstRunInTab, HelperProvider, useHelper } from '@/frontend/features/teacher-helper/helper';
+import { clearFirstRunInTab, HelperProvider, markFirstRunReplay, useHelper } from '@/frontend/features/teacher-helper/helper';
 import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { notePageRender, usePageEntry } from '@/frontend/lib/page-entry';
 import { attendancePathPattern } from '@/shared/teacher-attendance';
@@ -24,6 +24,7 @@ const HELP = '/support';
 const NOTIFICATIONS = '/notifications';
 const HOLD_MS = 380;
 const MOVE_CANCEL_PX = 10;
+const SWIPE_UP_PX = 22;
 
 /** Signing out while an attendance save is running asks first, like every other way out of that page. */
 function useSignOut() {
@@ -49,9 +50,10 @@ function useReplayWalkthrough() {
     try {
       await fetch('/api/teacher/walkthrough', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome: null }) });
     } catch { /* keep going so local/offline preview still opens the walkthrough */ }
+    markFirstRunReplay();
     clearFirstRunInTab();
     if (pathname === teacherHomeHref || pathname === '/') {
-      helper?.offerFirstRun();
+      helper?.offerFirstRun({ skippable: true });
     } else {
       router.push(teacherHomeHref);
     }
@@ -81,8 +83,13 @@ function DesktopProfileDock({ pathname }: { pathname: string }) {
     if (restoreFocus) requestAnimationFrame(() => triggerRef.current?.focus());
   }, []);
 
-  // Close when navigating to another page.
+  // Close when navigating to another page or when the walkthrough moves on.
   useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener('edulabs:helper-close-menus', close);
+    return () => window.removeEventListener('edulabs:helper-close-menus', close);
+  }, []);
 
   // Escape closes and returns focus to the profile trigger.
   useEffect(() => {
@@ -104,6 +111,7 @@ function DesktopProfileDock({ pathname }: { pathname: string }) {
 
     <div className="d-pdock-slot">
       <div className={['d-pdock', open ? 'd-pdock--open' : '', settingsActive ? 'd-pdock--active' : ''].filter(Boolean).join(' ')}
+        data-tour="nav-account-desktop"
         data-open={open ? 'true' : 'false'}>
         <div className="d-pdock-drawer" aria-hidden={!open}>
           <div className="d-pdock-drawer-clip">
@@ -220,6 +228,7 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
   const firstItemRef = useRef<HTMLButtonElement>(null);
   const holdTimer = useRef<number | null>(null);
   const startPoint = useRef<{ x: number; y: number } | null>(null);
+  const gestureCleanup = useRef<(() => void) | null>(null);
   const suppressClick = useRef(false);
 
   const byKey = Object.fromEntries(teacherNav.map(item => [item.key, item])) as Record<(typeof teacherNav)[number]['key'], (typeof teacherNav)[number]>;
@@ -231,6 +240,8 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
       window.clearTimeout(holdTimer.current);
       holdTimer.current = null;
     }
+    gestureCleanup.current?.();
+    gestureCleanup.current = null;
     startPoint.current = null;
   }, []);
 
@@ -239,8 +250,13 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
     if (restoreFocus) requestAnimationFrame(() => homeRef.current?.focus());
   }, []);
 
-  // Close when navigating to another page.
+  // Close when navigating to another page or when the walkthrough moves on.
   useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    const close = () => setMenuOpen(false);
+    window.addEventListener('edulabs:helper-close-menus', close);
+    return () => window.removeEventListener('edulabs:helper-close-menus', close);
+  }, []);
 
   // Escape closes the account menu and returns focus to Home.
   useEffect(() => {
@@ -256,21 +272,38 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
 
   const onHomePointerDown = (e: PointerEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    clearHold();
     suppressClick.current = false;
     startPoint.current = { x: e.clientX, y: e.clientY };
-    clearHold();
+    const onMove = (ev: globalThis.PointerEvent) => {
+      if (!startPoint.current) return;
+      const dx = ev.clientX - startPoint.current.x;
+      const dy = ev.clientY - startPoint.current.y;
+      if (dy <= -SWIPE_UP_PX && Math.abs(dy) > Math.abs(dx)) {
+        clearHold();
+        suppressClick.current = true;
+        setMenuOpen(true);
+        return;
+      }
+      if (holdTimer.current !== null && Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
+        window.clearTimeout(holdTimer.current);
+        holdTimer.current = null;
+      }
+    };
+    const onEnd = () => clearHold();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+    gestureCleanup.current = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+    };
     holdTimer.current = window.setTimeout(() => {
-      holdTimer.current = null;
+      clearHold();
       suppressClick.current = true;
       setMenuOpen(true);
     }, HOLD_MS);
-  };
-
-  const onHomePointerMove = (e: PointerEvent<HTMLAnchorElement>) => {
-    if (!startPoint.current || holdTimer.current === null) return;
-    if (Math.hypot(e.clientX - startPoint.current.x, e.clientY - startPoint.current.y) > MOVE_CANCEL_PX) {
-      clearHold();
-    }
   };
 
   const onHomeKeyDown = (e: KeyboardEvent<HTMLAnchorElement>) => {
@@ -293,15 +326,15 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
         {phoneTabOrder.map(key => {
           const item = byKey[key];
           if (key === 'home') {
-            return <Link key="home" ref={homeRef} href={item.href}
+            return <Link key="home" ref={homeRef} href={item.href} draggable={false}
               aria-current={homeActive ? 'page' : undefined}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-label={homeLabel}
               data-bottom-tab="home"
+              data-tour="nav-home-phone"
               className={['d-bottom-tab d-bottom-tab--me', menuOpen ? 'd-held' : ''].filter(Boolean).join(' ')}
               onPointerDown={onHomePointerDown}
-              onPointerMove={onHomePointerMove}
               onPointerUp={clearHold}
               onPointerCancel={clearHold}
               onContextMenu={e => { e.preventDefault(); clearHold(); setMenuOpen(true); }}
@@ -309,7 +342,9 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
                 if (suppressClick.current) {
                   e.preventDefault();
                   suppressClick.current = false;
+                  return;
                 }
+                if (pathname === item.href) e.preventDefault();
               }}
               onKeyDown={onHomeKeyDown}>
               <span className="d-bpi">
@@ -323,6 +358,7 @@ function BottomTabs({ pathname, iconsOnly }: { pathname: string; iconsOnly: bool
           return <Link key={key} href={item.href}
             aria-current={item.match(pathname) ? 'page' : undefined}
             data-bottom-tab={key}
+            data-tour={key === 'groups' ? 'nav-groups' : key === 'students' ? 'nav-students' : key === 'classwork' ? 'nav-classwork' : 'nav-courses'}
             className="d-bottom-tab">
             <span className="d-bpi">
               <span className="d-bottom-tab-icon"><Icon name={tabIcon[key]} size={24} /></span>

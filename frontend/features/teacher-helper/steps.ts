@@ -6,18 +6,33 @@
  */
 export type TourId = 'first_run' | 'home' | 'groups' | 'group_new' | 'group' | 'attendance' | 'courses' | 'course' | 'lesson_editor' | 'students' | 'student'
   | 'invite' | 'homework' | 'exams' | 'settings_account' | 'settings_language' | 'settings_notifications';
-export type TourStep = { target: string; titleKey: `helper.step.${string}.title`; bodyKey: `helper.step.${string}.body` };
+export type TourInteraction = 'phone-menu' | 'desktop-menu';
+export type TourStep = {
+  target: string;
+  titleKey: `helper.step.${string}.title`;
+  bodyKey: `helper.step.${string}.body`;
+  route?: string;
+  interactive?: TourInteraction;
+};
 
 /** A target's words are keyed by the target, unless the same target means something else on another page (`target:words`). */
-const step = (name: string): TourStep => {
+const step = (name: string, extra?: Pick<TourStep, 'route' | 'interactive'>): TourStep => {
   const [target, words = target] = name.split(':');
-  return { target, titleKey: `helper.step.${words}.title`, bodyKey: `helper.step.${words}.body` };
+  return { target, titleKey: `helper.step.${words}.title`, bodyKey: `helper.step.${words}.body`, ...extra };
 };
-const steps = (...names: string[]) => names.map(step);
+const steps = (...names: string[]) => names.map(name => step(name));
 
 export const tours: Record<TourId, readonly TourStep[]> = {
-  // Runs once, by itself, on Home: the menu and the main parts of Home. Reached again from Settings or the phone account menu (no "?" button).
-  first_run: steps('menu', 'next-session', 'home-coming'),
+  // Runs once, by itself, on Home: opens each tab before showing it off, plus a hands-on profile-menu step tailored to phone and desktop.
+  first_run: [
+    step('nav-home-phone', { route: '/home', interactive: 'phone-menu' }),
+    step('nav-home-desktop', { route: '/home' }),
+    step('nav-groups', { route: '/teacher/groups' }),
+    step('nav-students', { route: '/teacher/students' }),
+    step('nav-classwork', { route: '/teacher/homework' }),
+    step('nav-courses', { route: '/teacher/courses' }),
+    step('nav-account-desktop', { route: '/home', interactive: 'desktop-menu' }),
+  ],
   home: steps('next-session', 'take-attendance', 'unsaved-attendance', 'home-coming'),
   groups: steps('create-group', 'group-filters', 'group-list'),
   group_new: steps('group-name', 'group-place', 'weekly-times', 'group-course', 'save-group'),

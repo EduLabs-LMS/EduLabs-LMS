@@ -22,7 +22,7 @@ export function TeacherNav() {
     return () => window.clearTimeout(timer);
   }, [router, pathname]);
   return <Localized as="nav" labels={{ 'aria-label': 'th.nav.label' }} data-teacher-nav data-tour="menu" className="d-nav-list">
-    {teacherNav.map(item => <Link key={item.key} href={item.href} aria-current={item.match(pathname) ? 'page' : undefined} data-nav={item.key} className="d-nav">
+    {teacherNav.map(item => <Link key={item.key} href={item.href} aria-current={item.match(pathname) ? 'page' : undefined} data-nav={item.key} data-tour={item.key === 'home' ? 'nav-home-desktop' : item.key === 'groups' ? 'nav-groups' : item.key === 'students' ? 'nav-students' : item.key === 'classwork' ? 'nav-classwork' : 'nav-courses'} className="d-nav">
       <Icon name={item.key} size={24} />
       <span><L id={`th.nav.${item.key}`} /></span>
     </Link>)}

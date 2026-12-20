@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/frontend/components/design/button';
 import { L } from '@/frontend/components/language-provider';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
-import { clearFirstRunInTab } from './helper';
+import { clearFirstRunInTab, markFirstRunReplay } from './helper';
 
 /**
  * Settings > My account: "Show the walkthrough again". Clears the caller's first-run outcome (walkthrough_set with null), then opens Home,
@@ -20,6 +20,7 @@ export function WalkthroughAgain() {
     try {
       const response = await fetch('/api/teacher/walkthrough', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome: null }) });
       if (!response.ok) throw Object.assign(new Error('walkthrough'), { status: response.status });
+      markFirstRunReplay();
       clearFirstRunInTab();
       router.push('/home');
     } catch (failure) {
