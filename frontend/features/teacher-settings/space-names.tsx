@@ -8,6 +8,7 @@ import type { MessageKey } from '@/frontend/locales/messages';
 import { spaceName as spaceNameRule } from '@/shared/contracts/platform-provisioning';
 import { Button } from '@/frontend/components/design/button';
 import { Field } from '@/frontend/components/design/field';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 
 export type SpaceRow = { id: string; name: string; owner: boolean };
 type Failure = Extract<MessageKey, `ts.space.${'invalid' | 'denied' | 'failed' | 'unknown' | 'signin'}`>;
@@ -49,30 +50,40 @@ function Editor({ space, current, onCancel, onSaved }: { space: SpaceRow; curren
   const [error, setError] = useState<Failure | null>(null);
   const done = useRef(false);
   const field = useId();
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (busy || done.current) return;
+  const dirty = value.trim() !== current.trim();
+  async function saveSpace(): Promise<boolean> {
+    if (busy || done.current || !dirty) return false;
     const parsed = spaceNameRule.safeParse(value);
-    if (!parsed.success) { setError('ts.space.invalid'); return; }
+    if (!parsed.success) { setError('ts.space.invalid'); return false; }
     setBusy(true); setError(null);
     try {
       const response = await fetch('/api/teacher/space', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organizationId: space.id, name: parsed.data }) });
       if (!response.ok) throw Object.assign(new Error('rename'), { status: response.status });
       done.current = true;
       onSaved(parsed.data);
+      return true;
     } catch (failure) {
       const status = (failure as { status?: number }).status;
       const unknown = status === undefined;
       setError(unknown ? 'ts.space.unknown' : status === 401 ? 'ts.space.signin' : status === 403 ? 'ts.space.denied' : status === 400 ? 'ts.space.invalid' : 'ts.space.failed');
       setBusy(false);
+      return false;
     }
   }
-  return <form onSubmit={submit} noValidate data-space-form className="d-stack-form">
-    <Field id={field} label={<L id="ts.space.field" />} data-space-input value={value} onChange={e => setValue(e.target.value)} maxLength={200} dir="auto" autoComplete="off" autoFocus error={error === 'ts.space.invalid' ? t(error) : undefined} />
-    {error && error !== 'ts.space.invalid' && <p role="alert" className="d-field-error">{t(error)}</p>}
-    <div className="d-actions">
-      <Button type="submit" variant="primary" data-space-save disabled={busy}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="ts.space.save" /></Button>
-      <Button type="button" data-space-cancel disabled={busy} onClick={onCancel}><L id="ts.space.cancel" /></Button>
-    </div>
-  </form>;
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    void saveSpace();
+  }
+  const unsaved = useUnsavedChanges({ dirty, onSave: saveSpace, onDiscard: onCancel });
+  return <>
+    <form onSubmit={submit} noValidate data-space-form className="d-stack-form">
+      <Field id={field} label={<L id="ts.space.field" />} data-space-input value={value} onChange={e => setValue(e.target.value)} maxLength={200} dir="auto" autoComplete="off" autoFocus error={error === 'ts.space.invalid' ? t(error) : undefined} />
+      {error && error !== 'ts.space.invalid' && <p role="alert" className="d-field-error">{t(error)}</p>}
+      <div className="d-actions">
+        <Button type="submit" variant="primary" data-space-save disabled={busy || !dirty}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="ts.space.save" /></Button>
+        <Button type="button" data-space-cancel disabled={busy} onClick={onCancel}><L id="ts.space.cancel" /></Button>
+      </div>
+    </form>
+    {unsaved.dialog}
+  </>;
 }

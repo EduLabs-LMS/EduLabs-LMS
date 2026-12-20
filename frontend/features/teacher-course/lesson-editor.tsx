@@ -8,6 +8,7 @@ import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { PageHeader } from '@/frontend/components/design/page-header';
 import { StatusPill } from '@/frontend/components/design/status-pill';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { actionToast } from '@/frontend/lib/action-toast';
 import { uploadLessonFile } from '@/frontend/lib/lesson-upload';
@@ -153,15 +154,19 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
   });
 
   // ---- the lesson
-  async function saveLesson(event: FormEvent) {
-    event.preventDefault();
-    if (!lesson || !lessonText) return;
+  async function saveLessonNow(): Promise<boolean> {
+    if (!lesson || !lessonText) return false;
     const title = lessonText.title.trim();
-    if (!title) { setTitleError({ at: 'lesson', words: 'tc.content.empty_name' }); return; }
-    if (title.length > LESSON_TITLE_MAX) { setTitleError({ at: 'lesson', words: 'tc.settings.too_long' }); return; }
+    if (!title) { setTitleError({ at: 'lesson', words: 'tc.content.empty_name' }); return false; }
+    if (title.length > LESSON_TITLE_MAX) { setTitleError({ at: 'lesson', words: 'tc.settings.too_long' }); return false; }
     setTitleError(null);
     const id = await send(lessonTextEdit(lesson, title, lessonText.description), 'lesson');
-    if (id) { setLessonText(null); say(t('tc.editor.saved')); focusOn('lesson-save'); }
+    if (id) { setLessonText(null); say(t('tc.editor.saved')); focusOn('lesson-save'); return true; }
+    return false;
+  }
+  async function saveLesson(event: FormEvent) {
+    event.preventDefault();
+    await saveLessonNow();
   }
   async function setLessonStatus(action: 'publish_lesson' | 'unpublish_lesson') {
     if (!lesson) return;
@@ -191,16 +196,20 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
       focusOn(`title-${id}`);
     }
   }
-  async function savePart(part: EditorPart, event: FormEvent) {
-    event.preventDefault();
+  async function savePartNow(part: EditorPart): Promise<boolean> {
     const text = partText[part.id];
-    if (!text) return;
+    if (!text) return false;
     const title = text.title.trim();
-    if (!title) { setTitleError({ at: part.id, words: 'tc.content.empty_name' }); return; }
-    if (title.length > LESSON_TITLE_MAX) { setTitleError({ at: part.id, words: 'tc.settings.too_long' }); return; }
+    if (!title) { setTitleError({ at: part.id, words: 'tc.content.empty_name' }); return false; }
+    if (title.length > LESSON_TITLE_MAX) { setTitleError({ at: part.id, words: 'tc.settings.too_long' }); return false; }
     setTitleError(null);
     const id = await send(partEdit(part, { title, description: text.description }), part.id);
-    if (id) { setPartText(({ [part.id]: _done, ...rest }) => rest); say(t('tc.editor.saved')); focusOn(`save-${part.id}`); }
+    if (id) { setPartText(({ [part.id]: _done, ...rest }) => rest); say(t('tc.editor.saved')); focusOn(`save-${part.id}`); return true; }
+    return false;
+  }
+  async function savePart(part: EditorPart, event: FormEvent) {
+    event.preventDefault();
+    await savePartNow(part);
   }
   async function applyLink(part: EditorPart) {
     const value = (links[part.id] ?? '').trim();
@@ -259,6 +268,22 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
   const closePopup = () => setPopup(null);
   const onPopupClosed = () => { popupOpen.current = false; setFocusTick(n => n + 1); };
 
+  const lessonDirty = Boolean(canEdit && lesson && lessonText && (lessonText.title !== lesson.title || lessonText.description !== lesson.description));
+  const dirtyParts = canEdit ? parts.filter(p => {
+    const d = partText[p.id];
+    return Boolean(d && (d.title !== p.title || d.description !== p.description));
+  }) : [];
+  const anyDirty = lessonDirty || dirtyParts.length > 0;
+  const unsaved = useUnsavedChanges({
+    dirty: anyDirty,
+    onSave: async () => {
+      if (lessonDirty && !(await saveLessonNow())) return false;
+      for (const p of dirtyParts) if (!(await savePartNow(p))) return false;
+      return true;
+    },
+    onDiscard: () => { setLessonText(null); setPartText({}); setTitleError(null); },
+  });
+
   // ---- rendering
   const back = { href: coursePagePath(courseId), label: <L id="tc.editor.back" />, data: { 'data-editor-back': '' } };
   if (!data || !lesson) return <div data-lesson-editor data-state="error" className="d-page">
@@ -270,7 +295,6 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
   const working = (at: string) => busy === at;
   const spinner = (at: string) => working(at) ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : null;
   const text = lessonText ?? { title: lesson.title, description: lesson.description };
-  const lessonDirty = Boolean(lessonText && (lessonText.title !== lesson.title || lessonText.description !== lesson.description));
   const deleting = popup?.type === 'delete' ? parts.find(p => p.id === popup.id) : undefined;
 
   return <div ref={root} data-lesson-editor data-lesson={lesson.id} className="d-page">
@@ -288,7 +312,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
           onChange={e => { setLessonText({ ...text, title: e.target.value }); setTitleError(null); }} />
         <TextArea id="le-about" label={<L id="tc.editor.description" />} value={text.description} data={{ 'data-lesson-description': '' }} onChange={value => setLessonText({ ...text, description: value })} />
         <div className="d-actions">
-          <Button type="submit" variant="primary" data-lesson-save data-focus="lesson-save" aria-disabled={!lessonDirty || undefined} disabled={Boolean(busy)}>{spinner('lesson')}<L id="tc.content.save" /></Button>
+          <Button type="submit" variant="primary" data-lesson-save data-focus="lesson-save" aria-disabled={!lessonDirty || undefined} disabled={Boolean(busy) || !lessonDirty}>{spinner('lesson')}<L id="tc.content.save" /></Button>
         </div>
         {failureAt('lesson')}
       </form> : <div className="d-details-card"><dl className="d-details-dl">
@@ -361,7 +385,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
                 <TextArea id={`le-notes-${part.id}`} label={<L id="tc.editor.notes" />} value={draft.description} data={{ 'data-part-notes': '' }}
                   onChange={value => setPartText(current => ({ ...current, [part.id]: { ...draft, description: value } }))} />
                 <div className="d-actions">
-                  <Button type="submit" data-part-save data-focus={`save-${part.id}`} aria-disabled={!dirty || undefined} disabled={Boolean(busy)}>{working(part.id) && dirty ? spinner(part.id) : null}<L id="tc.editor.save_part" /></Button>
+                  <Button type="submit" data-part-save data-focus={`save-${part.id}`} aria-disabled={!dirty || undefined} disabled={Boolean(busy) || !dirty}>{working(part.id) && dirty ? spinner(part.id) : null}<L id="tc.editor.save_part" /></Button>
                 </div>
               </form> : <div className="d-stack-xs">
                 {part.description && <p data-part-notes-read className="d-pre d-wrap"><bdi dir="auto">{part.description}</bdi></p>}
@@ -440,6 +464,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
       footer={<><Button data-confirm-no disabled={Boolean(busy)} onClick={closePopup}><L id="tc.cancel" /></Button><Button variant="destructive" data-confirm-yes disabled={Boolean(busy)} onClick={() => void confirmDelete()}>{spinner(deleting.id)}<L id="tc.content.delete" /></Button></>} />}
     {popup?.type === 'unpublish' && <Dialog open onOpenChange={o => { if (!o && !busy) closePopup(); }} onClosed={onPopupClosed} data-lesson-unpublish-confirm="" title={t('tc.content.unpublish_title', { title: lesson.title })} description={t('tc.content.unpublish_body')}
       footer={<><Button data-unpublish-no disabled={Boolean(busy)} onClick={closePopup}><L id="tc.cancel" /></Button><Button variant="primary" data-unpublish-yes disabled={Boolean(busy)} onClick={() => void confirmUnpublish()}>{spinner('status')}<L id="tc.content.unpublish" /></Button></>} />}
+    {unsaved.dialog}
   </div>;
 }
 

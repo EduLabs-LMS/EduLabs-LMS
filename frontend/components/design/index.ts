@@ -16,4 +16,5 @@ export { TeacherSurface, useTeacherSurface } from './surface';
 export { ChoiceGroup, SegmentedControl, Select, Switch, type ChoiceOption, type SelectOption } from './controls';
 export { DatePicker, MonthPicker, TimePicker } from './pickers';
 export { Tabs, type TabItem } from './tabs';
+export { useUnsavedChanges, type UnsavedChangesOptions } from './unsaved-guard';
 export { usePhone } from './use-phone';

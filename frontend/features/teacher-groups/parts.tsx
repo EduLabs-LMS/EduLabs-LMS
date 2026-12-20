@@ -26,10 +26,10 @@ export const asError = (e: unknown) => e instanceof GroupCallError ? e : new Gro
 export function useCommand(onDone: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<GroupCallError | null>(null);
-  const run = async (job: () => Promise<unknown>) => {
-    if (busy) return;
+  const run = async (job: () => Promise<unknown>): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true); setError(null);
-    try { await job(); onDone(); } catch (e) { setError(asError(e)); } finally { setBusy(false); }
+    try { await job(); onDone(); return true; } catch (e) { setError(asError(e)); return false; } finally { setBusy(false); }
   };
   return { busy, error, run, clear: () => setError(null) };
 }

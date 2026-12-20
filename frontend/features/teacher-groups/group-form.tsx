@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { Icon } from '@/frontend/components/design/icon';
 import { PageHeader } from '@/frontend/components/design/page-header';
 import { TimePicker } from '@/frontend/components/design/pickers';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { Select } from '@/frontend/components/design/controls';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
@@ -118,28 +119,56 @@ export function CreateGroupView({ courses }: { courses: { ok: true; value: Cours
   </div>;
 }
 
+function sameTimes(a: GroupForm['times'], b: GroupForm['times']) {
+  if (a.length !== b.length) return false;
+  return a.every((row, i) => row.weekday === b[i].weekday && row.time === b[i].time && row.durationMinutes === b[i].durationMinutes);
+}
+
+function isGroupFormDirty(current: GroupForm, initial: GroupForm) {
+  if (current.name.trim() !== initial.name.trim()) return true;
+  if (current.mode !== initial.mode) return true;
+  if (current.mode === 'center' && current.location.trim() !== initial.location.trim()) return true;
+  if (current.mode === 'online' && current.joinUrl.trim() !== initial.joinUrl.trim()) return true;
+  return !sameTimes(current.times, initial.times);
+}
+
 /** Edit a Group on its Details tab (boxless flat form matching reference/group-edit/*.png). */
 export function EditGroup({ group, schedules, onClose, onDone }: { group: StudyGroup; schedules: WeeklyTime[]; onClose: () => void; onDone: () => void }) {
-  const [form, setForm] = useState(() => formFromGroup(group, schedules));
+  const initial = useMemo(() => formFromGroup(group, schedules), [group, schedules]);
+  const [form, setForm] = useState(initial);
   const [problems, setProblems] = useState<GroupFormProblem[]>([]);
   const { busy, error, run } = useCommand(onDone);
+  const dirty = isGroupFormDirty(form, initial);
   const rows = form.times.filter(t => t.time);
   const place = placeChanged(group, { mode: form.mode, location: form.mode === 'center' ? form.location.trim() : '', joinUrl: form.mode === 'online' ? form.joinUrl.trim() : '' });
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+
+  async function saveChanges(): Promise<boolean> {
+    if (!dirty || busy) return false;
     const { problems: found, value } = checkGroupForm(form, schedules.length > 0);
     setProblems(found);
-    if (value) void run(() => groupCall('edit', group.id, editPayload(group, schedules, value), group.version));
+    if (!value) return false;
+    return await run(() => groupCall('edit', group.id, editPayload(group, schedules, value), group.version));
   }
-  return <form data-edit-group-form onSubmit={submit} noValidate className="d-form-flat">
-    <h2 className="d-section"><L id="tg.edit.button" /></h2>
-    <GroupFormFields form={form} set={setForm} problems={problems} />
-    {timesRemoved(schedules, rows) && <p data-times-warning className="d-body"><L id="tg.edit.times_warning" /></p>}
-    {place && <p data-place-note className="d-body"><L id="tg.edit.place_note" /></p>}
-    {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} invalidText="tg.edit.invalid" onRetry={error.status === null || error.kind === 'changed' ? onDone : undefined} retryLabel="tg.reload" />}
-    <div className="d-form-actions">
-      <Button type="button" variant="secondary" data-cancel-edit disabled={busy} onClick={onClose}><L id="tg.edit.cancel" /></Button>
-      <Button type="submit" variant="primary" data-save-edit disabled={busy}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="tg.edit.save" /></Button>
-    </div>
-  </form>;
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void saveChanges();
+  }
+
+  const unsaved = useUnsavedChanges({ dirty, onSave: saveChanges, onDiscard: onClose });
+
+  return <>
+    <form data-edit-group-form onSubmit={submit} noValidate className="d-form-flat">
+      <h2 className="d-section"><L id="tg.edit.button" /></h2>
+      <GroupFormFields form={form} set={setForm} problems={problems} />
+      {timesRemoved(schedules, rows) && <p data-times-warning className="d-body"><L id="tg.edit.times_warning" /></p>}
+      {place && <p data-place-note className="d-body"><L id="tg.edit.place_note" /></p>}
+      {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} invalidText="tg.edit.invalid" onRetry={error.status === null || error.kind === 'changed' ? onDone : undefined} retryLabel="tg.reload" />}
+      <div className="d-form-actions">
+        <Button type="button" variant="secondary" data-cancel-edit disabled={busy} onClick={onClose}><L id="tg.edit.cancel" /></Button>
+        <Button type="submit" variant="primary" data-save-edit disabled={busy || !dirty}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="tg.edit.save" /></Button>
+      </div>
+    </form>
+    {unsaved.dialog}
+  </>;
 }

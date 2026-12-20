@@ -7,6 +7,8 @@ import { Button, buttonClass } from '@/frontend/components/design/button';
 import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { PageHeader } from '@/frontend/components/design/page-header';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
@@ -63,7 +65,7 @@ function Course({ course }: { course: CoursePageData }) {
   return <div data-teacher-course data-course={course.id} className="d-page">
     <PageHeader back={{ href: '/teacher/courses', label: <L id="tc.back" />, data: { 'data-course-back': '' } }} title={<span data-course-title><bdi dir="auto">{course.title}</bdi></span>} pill={<StatusBadge status={course.status} />}
       meta={course.showSpace ? <span data-course-space><bdi dir="auto">{course.spaceName}</bdi></span> : undefined} />
-    <SegmentedControl label={t('rp.course.switch')} value={view} onChange={setView} data-tour="course-results-switch" data-course-switch options={[{ value: 'content', label: t('rp.course.content'), 'data-view': 'content' }, { value: 'results', label: t('rp.course.results'), 'data-view': 'results' }]} />
+    <SegmentedControl label={t('rp.course.switch')} value={view} onChange={v => { if (v !== view) requestGuardedAction(() => setView(v)); }} data-tour="course-results-switch" data-course-switch options={[{ value: 'content', label: t('rp.course.content'), 'data-view': 'content' }, { value: 'results', label: t('rp.course.results'), 'data-view': 'results' }]} />
     <div className="d-home-grid">
       <div className="d-home-col">
         {view === 'content' ? <CourseContent courseId={course.id} /> : <CourseResults courseId={course.id} />}
@@ -128,32 +130,47 @@ function CourseSettings({ course }: { course: CoursePageData }) {
   const [reloading, setReloading] = useState(false);
   const [error, setError] = useState<CourseFailureKind | null>(null);
   useEffect(() => { typed.delete(course.id); }, [course.id]);
-  if (!course.canEdit) return null;
-  if (course.status === 'archived') return <section aria-labelledby="tc-set" data-section="settings" data-tour="course-settings" className="d-stack-sm">
-    <h2 id="tc-set" className="d-section"><L id="tc.settings" /></h2>
-    <div className="d-course-rail-card"><p data-settings-archived className="d-body"><L id="tc.settings.archived" /></p></div>
-  </section>;
-  const changes = courseTextChanges(course, title, description);
+  const changes = course.canEdit && course.status !== 'archived' ? courseTextChanges(course, title, description) : {};
   const dirty = Object.keys(changes).length > 0;
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    if (busy || reloading || !dirty) return;
+  async function saveChanges(): Promise<boolean> {
+    if (busy || reloading || !dirty) return false;
     const found = courseTextProblem(title, description);
-    setProblem(found); if (found) return;
+    setProblem(found); if (found) return false;
     setBusy(true); setError(null);
     try {
       await patchCourse(course, changes);
       setReloading(true);
       actionToast(t('tc.settings.saved'));
       router.refresh(); // the page reads the new version; the key restarts this form from it
-    } catch (failure) { setError(failureOf(failure)); setBusy(false); }
+      return true;
+    } catch (failure) { setError(failureOf(failure)); setBusy(false); return false; }
   }
+
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    void saveChanges();
+  }
+
+  const discardChanges = () => {
+    setTitle(course.title);
+    setDescription(course.description ?? '');
+    setProblem(null);
+    setError(null);
+  };
+
+  const unsaved = useUnsavedChanges({ dirty, onSave: saveChanges, onDiscard: discardChanges });
   const reload = () => { typed.set(course.id, { title, description }); setReloading(true); router.refresh(); };
+
+  if (!course.canEdit) return null;
+  if (course.status === 'archived') return <section aria-labelledby="tc-set" data-section="settings" data-tour="course-settings" className="d-stack-sm">
+    <h2 id="tc-set" className="d-section"><L id="tc.settings" /></h2>
+    <div className="d-course-rail-card"><p data-settings-archived className="d-body"><L id="tc.settings.archived" /></p></div>
+  </section>;
 
   return <section aria-labelledby="tc-set" data-section="settings" data-tour="course-settings" className="d-stack-sm">
     <h2 id="tc-set" className="d-section"><L id="tc.settings" /></h2>
-    <form data-course-settings className="d-course-rail-card d-stack-form d-stretch" noValidate onSubmit={e => void save(e)}>
+    <form data-course-settings className="d-course-rail-card d-stack-form d-stretch" noValidate onSubmit={save}>
       <Field label={<L id="tc.settings.name" />} data-course-name dir="auto" value={title} maxLength={COURSE_TITLE_MAX + 20} autoComplete="off"
         error={problem === 'empty_name' || problem === 'name_long' ? <L id={problemText[problem]} values={{ max: COURSE_TITLE_MAX }} /> : undefined}
         onChange={e => { setTitle(e.target.value); setProblem(null); setError(null); }} />
@@ -165,10 +182,11 @@ function CourseSettings({ course }: { course: CoursePageData }) {
         {problem === 'about_long' && <p id="tc-about-error" role="alert" className="d-field-error"><L id="tc.settings.too_long" values={{ max: COURSE_DESCRIPTION_MAX }} /></p>}
       </div>
       <div className="d-actions">
-        <Button type="submit" variant="primary" data-course-save aria-disabled={!dirty || undefined} disabled={busy || reloading}>{(busy || reloading) && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="tc.settings.save" /></Button>
+        <Button type="submit" variant="primary" data-course-save aria-disabled={!dirty || undefined} disabled={!dirty || busy || reloading}>{(busy || reloading) && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="tc.settings.save" /></Button>
       </div>
       {error && <Failure error={error} reload={reload} reloading={reloading} />}
     </form>
+    {unsaved.dialog}
   </section>;
 }
 

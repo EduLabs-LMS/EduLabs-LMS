@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSwr } from '@/frontend/lib/use-swr';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { ActionMenu, type MenuAction } from '@/frontend/components/design/action-menu';
@@ -92,7 +93,13 @@ export function TeacherGroupView({ groupId }: { groupId: string }) {
       primary={!editing && active && group.staff ? { key: 'add', onClick: () => setAdding(true), label: <L id="tg.add.button" />, data: { 'data-add-session': '', 'data-tour': 'add-session' } } : undefined} />
     <Dialog open={adding} onOpenChange={setAdding} title={<L id="tg.add.button" />}><AddSession group={group} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} /></Dialog>
     <ArchiveGroup group={group} open={archiving} onOpenChange={setArchiving} onDone={() => { setArchiving(false); reload(); }} />
-    <Tabs label={t('tg.tabs.label')} active={tab} onSelect={key => select(key as Tab)} data-tour="group-tabs" items={tabs.map(key => ({ key, 'data-tab': key, ...(key === 'students' ? { 'data-tour': 'group-report-tab' } : {}), label: key === 'students' && count !== null && !more ? <L id="tg.tab.students_count" values={{ count }} /> : <L id={`tg.tab.${key}`} /> }))} />
+    <Tabs label={t('tg.tabs.label')} active={tab} onSelect={key => {
+      if (key === tab) return;
+      requestGuardedAction(() => {
+        if (key !== 'details') setEditing(false);
+        select(key as Tab);
+      });
+    }} data-tour="group-tabs" items={tabs.map(key => ({ key, 'data-tab': key, ...(key === 'students' ? { 'data-tour': 'group-report-tab' } : {}), label: key === 'students' && count !== null && !more ? <L id="tg.tab.students_count" values={{ count }} /> : <L id={`tg.tab.${key}`} /> }))} />
     {tabs.map(key => opened.includes(key) && <div key={key} role="tabpanel" aria-label={t(`tg.tab.${key}`)} hidden={tab !== key} data-panel={key} data-tour={key === 'sessions' ? 'group-sessions' : undefined} className="d-stack-lg">
       {key === 'sessions' && <SessionsPanel group={group} now={now} revision={revision} onChanged={reload} />}
       {key === 'students' && <StudentsPanel group={group} members={members} revision={revision} onVersion={version => mutate({ ...detail, group: { ...detail.group, version } })} onStale={reload} />}
@@ -316,8 +323,10 @@ function RescheduleSession({ s, group, now, onClose, onDone }: { s: GroupSession
   const [date, setDate] = useState(from.date), [start, setStart] = useState(from.time), [end, setEnd] = useState(to.time);
   const [problem, setProblem] = useState<TimeProblem>(null);
   const { busy, error, run } = useCommand(onDone);
+  const dirty = date !== from.date || start !== from.time || end !== to.time;
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!dirty || busy) return;
     let startsAt: string, endsAt: string;
     try { startsAt = cairoWallTime(`${date}T${start}`); endsAt = cairoWallTime(`${date}T${end}`); }
     catch (x) { setProblem(timeProblem(x)); return; }
@@ -330,7 +339,7 @@ function RescheduleSession({ s, group, now, onClose, onDone }: { s: GroupSession
     {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.status === null || error.kind === 'changed' ? onDone : undefined} retryLabel="tg.reload" />}
     <div className="d-dialog-footer">
       <Button type="button" disabled={busy} onClick={onClose}><L id="tg.reschedule.keep" /></Button>
-      <Button type="submit" variant="primary" data-confirm-reschedule disabled={busy}><Busy on={busy} /><L id="tg.reschedule.save" /></Button>
+      <Button type="submit" variant="primary" data-confirm-reschedule disabled={busy || !dirty}><Busy on={busy} /><L id="tg.reschedule.save" /></Button>
     </div>
   </form>;
 }
