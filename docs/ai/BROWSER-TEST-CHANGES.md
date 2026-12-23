@@ -116,3 +116,13 @@ Fixture and setup changes (no assertion affected) are described in each commit.
 One assertion, in `teacher-settings-groups-browser`, step "Students: add from those with access...": the name of a student row's ⋯ menu is now "Actions for Synthetic student 1" (it was "Remove Synthetic student 1")
 because the menu holds Move to another Group as well as Remove. The step still opens the menu, chooses Remove and asserts its question, Keep and Yes, remove as before. In `scripts/teacher-settings-groups.test.cjs`
 the command list gains `transfer` and the line saying `transfer` is never called is removed, because the Students tab now sends it.
+
+## Run of 2026-12-23 (`claude/harness-fixes-v1`, after the CSP was enforced)
+
+Fixed, no assertion changed: `teacher-lesson-editor-browser` failed about half its runs, with or without the CSP change. It set a file on the hidden input while the screen was still busy with a save, and the input ignores it. It now waits for the pick button to be enabled (10 of 10 runs pass).
+
+Left for the owner of the design checks: `exams-ui-browser` stops at "44px targets", New look, the paper exam's edit screen: an "All" button is 43x44. With that one check switched off locally (not committed), its 10 steps pass.
+
+Environment, not staleness, on the owner's Linux machine: `account-browser-components` and `group-browser-components` need `playwright` and `esbuild` in one `LMS_BROWSER_RUNTIME` folder; `milestone1-browser` needs `EDULABS_BROWSER_TOOLS` pointing at such a folder. All three pass with that.
+
+Not run: the design and language harnesses (`appearance`, `design-foundation`, `language`, `ui-batch-2`, `ui-quick-fixes`, `classic-visual-compare`) and `jitsi-web-build-browser`.

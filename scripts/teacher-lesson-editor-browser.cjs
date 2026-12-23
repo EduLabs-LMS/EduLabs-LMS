@@ -297,6 +297,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await focusIs(page, 'title-' + id); return id;
   };
   const upload = async (page, id, kind, name, bytes, mime) => {
+    // As a person would: only once the pick button can be pressed. The server records a save before the screen has taken its answer, and a file
+    // given to the hidden input in that moment is ignored.
+    await partEl(page, id).locator(`[data-${kind}-pick]:not([disabled])`).waitFor();
     const before = (await state()).posts.length;
     await partEl(page, id).locator(`[data-${kind}-pick-input]`).setInputFiles({ name, mimeType: mime, buffer: bytes });
     await until(s => s.posts.length > before || s.invalid.length || s.assets.some(a => a.status === 'archived'), 'the upload to be sent').catch(() => undefined);
@@ -474,6 +477,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await until(s => s.parts[0].description === 'Typed while someone else changed it.', 'the second save');
     // The upload's server check fails: said at the part, the upload is cleaned up, the buttons work again.
     await ctl({ finishFail: true });
+    await partEl(page, WARM).locator('[data-file-pick]:not([disabled])').waitFor(); // the save above may still be on its way back to the screen
     await partEl(page, WARM).locator('[data-file-pick-input]').setInputFiles({ name: 'broken.pdf', mimeType: 'application/pdf', buffer: PDF });
     const failed = partEl(page, WARM).locator('[data-failure="local"]'); await failed.waitFor();
     assert.equal(await failed.innerText(), 'The upload did not finish, so nothing was added. Try again.');
