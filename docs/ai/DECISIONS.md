@@ -1005,3 +1005,14 @@ Calls made while the owner was away, **to be confirmed by the owner**:
 - The command, route and database rule already existed (`supabase/tests/groups-attendance.sql` covers restore). Restoring a future online Session sends the usual "session details" notice.
 - The Arabic words were added so the two languages keep the same keys; a partner should read them.
 
+
+## Speed pass 3: academic and website reads, Course Results (2026-12-23; branch `claude/rls-speed-03`, draft `20261231130000`, not applied)
+
+- The five policies named for this job (`lesson_progress_select`, `segment_progress_read`, `course_staff_select`, `organization_memberships_select`,
+  `media_assets_select`) were already rewritten by `20261227120000_my_scope_policies.sql`; they are left as they are.
+- Rewritten now: the academic programs, subjects, stages and course-stage policies, and `website_staff_read` on the five website tables. Old helpers unchanged.
+- "Whole course" Course Results was slow because `report_exams` called `private.exam_released` for every result without `released_at` (since A8-07):
+  about 21 s of 23 s on a 2,000-student, three-year course, past the hosted 8 s limit. It now asks once per exam. No range cap, and the homework part is unchanged.
+- Not changed: `support_tickets_read`, `support_messages_read`, `notifications_read` (not asked for; their reads are paged) and the storage policies.
+- Local timings (disposable PostgreSQL 17, one machine; not hosted), before -> after: Course Results "Whole course" 7.5 s -> 0.6 s (2,000 students,
+  one year) and 23 s -> 2.1 s (three years); 200 stages 260-460 ms -> 2 ms; 200 course-stage rows 0.4-1.1 s -> 3 ms; 100 subjects 70-150 ms -> 1 ms.
