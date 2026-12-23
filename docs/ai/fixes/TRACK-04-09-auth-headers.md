@@ -95,6 +95,8 @@ In `next.config.js`, not Caddy: staging builds from the Dockerfile behind a Clou
   `Content-Security-Policy`: the page's own `X-Frame-Options: DENY` and strict CSP are the only ones, and the app's report-only CSP is a
   different header, so both apply. Shown in `scripts/auth-headers.test.cjs` and on the build below.
 
+**Superseded 2026-12-23:** the CSP is now enforced and sent by `middleware.ts` (DECISIONS.md, "CSP enforced"). The source list above still holds.
+
 ### A9-07 and A9-02: sample settings and the build guard
 
 - `.env.example`: placeholders (`YOUR_FIREBASE_...`) instead of a real project's Firebase settings; defaults `NEXT_PUBLIC_AUTH_BACKEND=
