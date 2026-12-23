@@ -35,6 +35,14 @@ export function studentsCount(rows: readonly GroupRow[], hasMore: boolean | unde
   return { count: currentMembers(rows).length, more: Boolean(hasMore), capacity };
 }
 
+/**
+ * A cancelled Session is offered Restore only while it is still to start, as Cancel is: the database would also take a past one, which would
+ * then ask for attendance. It refuses any change once attendance is finalized.
+ */
+export function canRestoreSession(s: Pick<GroupSession, 'starts_at' | 'cancelled' | 'attendance_state'>, now: number) {
+  return s.cancelled && s.attendance_state === 'draft' && Date.parse(s.starts_at) > now;
+}
+
 /** "Past" means it ended; a cancelled session is placed by when it was to start. A session in progress stays with the upcoming ones. */
 export function partitionSessions(rows: readonly GroupSession[], now: number): { upcoming: GroupSession[]; earlier: GroupSession[] } {
   const later = (s: GroupSession) => (s.cancelled ? Date.parse(s.starts_at) > now : Date.parse(s.ends_at) > now);
