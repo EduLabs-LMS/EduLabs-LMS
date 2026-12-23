@@ -987,3 +987,14 @@ Technical calls made while the owner was away:
 - **Not covered:** paths the middleware matcher skips (`_next` assets and files with an extension) get no CSP; `X-Frame-Options` and `nosniff` still apply to them.
 - **A new outside origin** (a video host, an analytics script, an image host) must be added in `middleware.ts` or the browser blocks it.
 
+## Production runbook (2026-12-23; branch `claude/prod-rehearsal-v1`, docs and script only)
+
+Calls made while the owner was away, **to be confirmed by the owner**:
+
+- **"Sign-up off" is applied to Supabase only. Firebase sign-up stays on:** students register through the app with `createUserWithEmailAndPassword`,
+  so turning it off would stop registration.
+- **The Firebase web API key gets API restrictions but no HTTP-referrer restriction:** the server calls Identity Toolkit with it and sends no
+  referrer (avatar, homework and exam uploads).
+- **App Check is not enforced:** the code does not initialise it. This corrects the advice in SECURITY-REVIEW-V1.md, "For MT" 3.
+- `scripts/verify-migrations.cjs` is a release check beside the registry test, not part of `npm test`.
+

@@ -1,5 +1,7 @@
 # Production migration plan
 
+**To run a release, follow `PRODUCTION-RUNBOOK.md`** (2026-12-23). This file is its background. Where they differ, the runbook is newer.
+
 How to bring a **new, empty** production Supabase project to the schema that dev has now. This is a plan. Nothing in it has been run,
 and it gives no permission: each step marked **owner** needs the owner's yes at that moment.
 
@@ -357,7 +359,7 @@ Names only. Build values are public and are fixed into the image, so **productio
 
 | Where | Names | Note |
 | --- | --- | --- |
-| Web, at build | `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `LIVE_CLASS_PROVIDER` and `LIVE_CLASS_URL` may be given here too, so the report-only page policy names the Jitsi host. |
+| Web, at build | `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `LIVE_CLASS_PROVIDER` and `LIVE_CLASS_URL` are not needed at build time: the page policy reads them when the app runs. |
 | Web, fixed in the image | `NEXT_PUBLIC_AUTH_BACKEND=firebase-staging`, `LMS_DATA_BACKEND=supabase-staging` | These are mode names, not addresses. The code accepts no others, so production uses them too. Renaming them is a code change. |
 | Web, at run time | `APP_ORIGIN`, `GOOGLE_APPLICATION_CREDENTIALS`, `INVITATION_LINK_KEY`, `BREVO_API_KEY`, `AUTH_EMAIL_FROM` | A new `INVITATION_LINK_KEY` for production, kept safe: if it changes, open invitation links stop working. |
 | Web, at run time | `PASSWORD_RESET_CLIENT_IP_HEADER=cf-connecting-ip` | Only right behind Cloudflare. Without it everybody shares one limit, and the deploy check fails. |
