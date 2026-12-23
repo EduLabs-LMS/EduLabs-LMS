@@ -22,7 +22,7 @@ import { cairoWallTime, sessionDefinition, sessionState, type GroupPage, type Gr
 import { attendanceHref, canTakeAttendance } from '@/shared/teacher-attendance';
 import { classHref, isLiveClass, liveClassOpenAt } from '@/shared/live-class';
 import { useLiveClassOn } from '@/frontend/features/live-class/use-live-class';
-import { NEEDS_SHOWN, attendanceSummary, cairoFields, currentMembers, groupSessions, inviteHref, studentsByName, type GroupRefusal, type WeeklyTime } from '@/shared/teacher-groups';
+import { NEEDS_SHOWN, attendanceSummary, cairoFields, canRestoreSession, currentMembers, groupSessions, inviteHref, studentsByName, type GroupRefusal, type WeeklyTime } from '@/shared/teacher-groups';
 import type { MessageKey } from '@/frontend/locales/messages';
 import { GroupCallError, groupCall, isAbort } from './api';
 import { readAttendanceTotals, type Totals } from './attendance-totals';
@@ -206,10 +206,12 @@ function SessionItem({ s, now, group, strong, canCancel, onChanged }: { s: Group
   const opens = canTakeAttendance(s, now), { t } = useLanguage();
   // The EduLabs class (an online Session with no link), from 15 minutes before to 30 minutes after: Start class (it joins when already started).
   const live = useLiveClassOn() && isLiveClass(s) && liveClassOpenAt(s, now);
-  const [dialog, setDialog] = useState<'cancel' | 'reschedule' | null>(null);
+  const [dialog, setDialog] = useState<'cancel' | 'reschedule' | 'restore' | null>(null);
   const actions: MenuAction[] = canCancel && state === 'upcoming' ? [
     { key: 'reschedule', label: <L id="tg.reschedule.button" />, onSelect: () => setDialog('reschedule'), data: { 'data-reschedule-session': '' } },
     { key: 'cancel', label: <L id="tg.cancel.button" />, destructive: true, onSelect: () => setDialog('cancel'), data: { 'data-cancel-session': '' } },
+  ] : canCancel && canRestoreSession(s, now) ? [
+    { key: 'restore', label: <L id="tg.restore.button" />, onSelect: () => setDialog('restore'), data: { 'data-restore-session': '' } },
   ] : [];
   return <li data-session={s.id} data-state={state} className="d-row d-session">
     <DateTile value={s.starts_at} />
@@ -227,6 +229,7 @@ function SessionItem({ s, now, group, strong, canCancel, onChanged }: { s: Group
     </div>
     {actions.length > 0 && <>
       <CancelSession s={s} group={group} open={dialog === 'cancel'} onOpenChange={on => setDialog(on ? 'cancel' : null)} onDone={onChanged} />
+      <RestoreSession s={s} group={group} open={dialog === 'restore'} onOpenChange={on => setDialog(on ? 'restore' : null)} onDone={onChanged} />
       <Dialog open={dialog === 'reschedule'} onOpenChange={on => setDialog(on ? 'reschedule' : null)} title={<L id="tg.reschedule.title" />} description={<bdi dir="auto">{s.title}</bdi>}>
         <RescheduleSession s={s} group={group} now={now} onClose={() => setDialog(null)} onDone={onChanged} />
       </Dialog>
@@ -240,6 +243,18 @@ function CancelSession({ s, group, open, onOpenChange, onDone }: { s: GroupSessi
     footer={<>
       <Button type="button" disabled={busy} data-keep-session onClick={() => onOpenChange(false)}><L id="tg.cancel.keep" /></Button>
       <Button type="button" variant="destructive" data-confirm-cancel disabled={busy} onClick={() => void run(() => groupCall('session', group.id, { sessionId: s.id, sessionVersion: s.version, operation: 'cancel' }))}><Busy on={busy} /><L id="tg.cancel.yes" /></Button>
+    </>}>
+    {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.status === null || error.kind === 'changed' ? onDone : undefined} retryLabel="tg.reload" />}
+  </Dialog>;
+}
+
+/** Puts a cancelled Session back, through the same `session` command as Cancel. */
+function RestoreSession({ s, group, open, onOpenChange, onDone }: { s: GroupSession; group: StudyGroup; open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+  const { busy, error, run, clear } = useCommand(onDone);
+  return <Dialog open={open} onOpenChange={on => { if (!on) clear(); onOpenChange(on); }} title={<bdi dir="auto">{s.title}</bdi>} description={<L id="tg.restore.confirm" />}
+    footer={<>
+      <Button type="button" disabled={busy} data-keep-cancelled onClick={() => onOpenChange(false)}><L id="tg.restore.keep" /></Button>
+      <Button type="button" variant="primary" data-confirm-restore disabled={busy} onClick={() => void run(() => groupCall('session', group.id, { sessionId: s.id, sessionVersion: s.version, operation: 'restore' }))}><Busy on={busy} /><L id="tg.restore.yes" /></Button>
     </>}>
     {error && <GroupError kind={error.kind} unknownOutcome={error.status === null} onRetry={error.status === null || error.kind === 'changed' ? onDone : undefined} retryLabel="tg.reload" />}
   </Dialog>;

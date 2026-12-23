@@ -35,7 +35,7 @@ as a functioning teacher pilot. Student pages retain the approved pre-redesign V
   **Edit Group** (Details tab, instructor of an active Group): same fields, sends the version it read; a change elsewhere says so and offers Reload.
   Removing a weekly time warns that its upcoming Sessions are cancelled; unchanged times are not sent. A changed place moves upcoming weekly Sessions.
   **Students tab**: add from students who already have access to the course (search, 25 a page, several in a row), remove asks first and keeps
-  attendance and course access. Only staff of an active Group see these. Moving a student: built on `claude/move-student-v1` (see "Moving a student" below). Not built: restore of a cancelled Session.
+  attendance and course access. Only staff of an active Group see these. Moving a student: built on `claude/move-student-v1` (see "Moving a student" below). Restore of a cancelled Session: built on `claude/restore-session-01` (the row menu of a cancelled Session that has not started offers **Restore Session**, asks first).
   Giving a student access still comes from enrollment and access links. Teacher words only: Course, Chapter, Lesson, Group, Session, Students.
 - **Students** (`/teacher/students`, `/teacher/students/<student id>?course=<run id>`, branch `claude/students-screen`, awaiting owner approval). Rows, not boxed
   cards: name, course, Group(s) and a status pill (Active, Suspended, Expired, Completed, Cancelled, Invited). Search by name, filter by course and status

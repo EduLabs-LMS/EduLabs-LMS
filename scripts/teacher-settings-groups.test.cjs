@@ -102,19 +102,28 @@ test('groups: attendance summary and the "not saved" flag follow the saved state
 test('groups: a failed call is never shown as empty, and a lost reply is an unknown outcome', () => {
  assert.deepEqual([401, 403, 409, 400, 413, 500, null].map(model.failureKind), ['signin', 'denied', 'changed', 'invalid', 'invalid', 'unavailable', 'unavailable']);
 });
+const NOW_ISO = '2026-11-01T10:00:00Z';
+test('groups: Restore is offered only for a cancelled Session that is still to start and has no finalized attendance', () => {
+ const at = (hours, more = {}) => ({ starts_at: new Date(Date.parse(NOW_ISO) + hours * 3600e3).toISOString(), cancelled: true, attendance_state: 'draft', ...more }), now = Date.parse(NOW_ISO);
+ assert.equal(model.canRestoreSession(at(1), now), true);
+ assert.equal(model.canRestoreSession(at(1, { cancelled: false }), now), false, 'not cancelled');
+ assert.equal(model.canRestoreSession(at(0), now), false, 'starting now');
+ assert.equal(model.canRestoreSession(at(-1), now), false, 'already past its start');
+ for (const attendance_state of ['finalized', 'reopened']) assert.equal(model.canRestoreSession(at(1, { attendance_state }), now), false, attendance_state);
+});
 test('groups: the screens use the Groups endpoint and the course-run route, and only commands that already exist', () => {
  const files = ['api.ts', 'list-view.tsx', 'group-view.tsx', 'group-form.tsx', 'move-student.tsx', 'parts.tsx'].map(f => read('frontend/features/teacher-groups/' + f)).join('\n');
  assert.deepEqual([...new Set([...files.matchAll(/['"`](\/api\/[^'"`]*)['"`]/g)].map(m => m[1]))], ['/api/study-groups', '/api/study-groups/course-run']);
  const commands = [...new Set([...files.matchAll(/groupCall(?:<[^>]*>)?\('([a-z-]+)'/g)].map(m => m[1]))].sort();
  assert.deepEqual(commands, ['add', 'archive', 'create', 'edit', 'one-off', 'remove', 'session', 'transfer', 'view']);
  for (const out of ['attendance', 'finalize', 'reopen']) assert.ok(!files.includes(`groupCall('${out.replace(/'/g, '')}'`), out + ' is not called');
- assert.match(files, /operation: 'cancel'/); assert.match(files, /operation: 'reschedule', startsAt, endsAt/, 'Reschedule uses the existing session command'); assert.doesNotMatch(files, /operation: 'restore'/);
+ assert.match(files, /operation: 'cancel'/); assert.match(files, /operation: 'reschedule', startsAt, endsAt/, 'Reschedule uses the existing session command'); assert.match(files, /operation: 'restore'/, 'Restore uses the existing session command');
 });
 test('groups: changes ask first, send the version they read, and Archive is for the instructor only', () => {
  const view = read('frontend/features/teacher-groups/group-view.tsx');
  assert.match(view, /groupCall\('archive', group\.id, \{\}, group\.version\)/); assert.match(view, /groupCall\('one-off', group\.id, parsed\.data, group\.version\)/); assert.match(view, /sessionVersion: s\.version/);
  assert.match(view, /active && group\.instructor \? \[/, 'Edit and Archive are for the instructor of an active Group'); assert.match(view, /<ArchiveGroup/); assert.match(view, /active && group\.staff/); assert.match(view, /canCancel && state === 'upcoming'/);
- assert.match(view, /setDialog\('cancel'\)/, 'cancel asks first'); assert.match(view, /setArchiving\(true\)/, 'archive asks first'); assert.match(view, /setConfirm\(true\)/, 'removing a student asks first'); assert.match(view, /cairoWallTime/);
+ assert.match(view, /setDialog\('cancel'\)/, 'cancel asks first'); assert.match(view, /setDialog\('restore'\)/, 'restore asks first'); assert.match(view, /canCancel && canRestoreSession\(s, now\)/, 'Restore is for staff of an active Group only'); assert.match(view, /setArchiving\(true\)/, 'archive asks first'); assert.match(view, /setConfirm\(true\)/, 'removing a student asks first'); assert.match(view, /cairoWallTime/);
 });
 test('groups: pages are staff-only, validate the id, and the list route sits next to the menu entry', () => {
  const list = read('app/(dashboard)/(routes)/teacher/groups/page.tsx'), one = read('app/(dashboard)/(routes)/teacher/groups/[groupId]/page.tsx');

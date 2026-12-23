@@ -998,3 +998,10 @@ Calls made while the owner was away, **to be confirmed by the owner**:
 - **App Check is not enforced:** the code does not initialise it. This corrects the advice in SECURITY-REVIEW-V1.md, "For MT" 3.
 - `scripts/verify-migrations.cjs` is a release check beside the registry test, not part of `npm test`.
 
+## Restoring a cancelled Session (2026-12-23; branch `claude/restore-session-01`, no migration)
+
+- **Restore is offered only for a cancelled Session that has not started** (and whose attendance is not finalized), to the staff of an active Group: the same people and time limit as Cancel.
+  The database would also restore a past one, which would then ask for attendance; that was not asked for.
+- The command, route and database rule already existed (`supabase/tests/groups-attendance.sql` covers restore). Restoring a future online Session sends the usual "session details" notice.
+- The Arabic words were added so the two languages keep the same keys; a partner should read them.
+

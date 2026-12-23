@@ -260,3 +260,9 @@ model answer pictures in the demo.
 The teacher's move screen stores nothing of its own. A move is `group_command`'s `transfer`, whose rows (the new membership, the closed one, the history rows in both Groups) belong to the demo Groups,
 and Clear removes every membership and history row of the demo Groups. So the demo-data rule (a new seed module for a feature that stores data) has nothing to add: seed 11 (module `student_move`) already
 shows a recorded move, and a move a teacher makes in a demo space is removed by Clear like any other change to those Groups. No migration, no seed bump.
+
+## Restoring a cancelled Session: no new seed (`claude/restore-session-01`)
+
+The screen stores nothing of its own: Restore is `group_command`'s `session` / `restore`, which changes an existing Session row. The demo Groups already hold one cancelled upcoming
+Session (seed 1), so there is something to restore, and Clear removes it with its Group as before.
+

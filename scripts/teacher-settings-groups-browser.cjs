@@ -165,7 +165,7 @@ function command(body) {
  if (action === 'remove') { if (version !== g.version) throw new Fail(409); const m = S.data.members[groupId].find(r => r.user_id === data.userId && r.ends_at == null); if (!m) throw new Fail(409); m.ends_at = iso(Date.now()); g.version++; return { id: g.id, version: g.version }; }
  if (action === 'archive') { if (version !== g.version) throw new Fail(409); g.status = 'archived'; g.version++; for (const s of S.data.sessions[groupId]) if (Date.parse(s.starts_at) > Date.now()) s.cancelled = true; return { ok: true }; }
  if (action === 'one-off') { if (version !== g.version) throw new Fail(409); S.data.sessions[groupId].push({ id: uuid(9000 + S.data.sessions[groupId].length), group_id: groupId, title: data.title, starts_at: data.startsAt, ends_at: data.endsAt, mode: g.mode, location: '', join_url: '', instructions: '', cancelled: false, version: 1, attendance_state: 'draft' }); g.version++; return { ok: true }; }
- if (action === 'session') { const s = S.data.sessions[groupId].find(x => x.id === data.sessionId); if (!s || s.version !== data.sessionVersion || !['cancel', 'reschedule'].includes(data.operation)) throw new Fail(409); if (data.operation === 'cancel') s.cancelled = true; else { s.starts_at = data.startsAt; s.ends_at = data.endsAt; } s.version++; return { ok: true }; }
+ if (action === 'session') { const s = S.data.sessions[groupId].find(x => x.id === data.sessionId); if (!s || s.version !== data.sessionVersion || !['cancel', 'reschedule', 'restore'].includes(data.operation)) throw new Fail(409); if (data.operation !== 'reschedule') s.cancelled = data.operation === 'cancel'; else { s.starts_at = data.startsAt; s.ends_at = data.endsAt; } s.version++; return { ok: true }; }
  throw new Fail(404);
 }
 
@@ -430,6 +430,17 @@ function command(body) {
   await page.waitForFunction(() => document.querySelectorAll('[data-session][data-state="cancelled"]').length === 2);
   const sent = (await ctl({})).posts.filter(p => p.data.operation === 'cancel').pop(); assert.equal(sent.action, 'session'); assert.equal(sent.groupId, G.alg); assert.equal(sent.data.sessionVersion, 1); assert.equal(sent.version, null);
   await shot(page, 'group-cancelled-en-1440');
+  // Restore: offered on a cancelled Session only, asks first, reports a conflict and a lost reply, and sends the version it read.
+  const off = page.locator('[data-session][data-state="cancelled"]').first(), offId = await off.getAttribute('data-session'), restoredRow = page.locator(`[data-session="${offId}"]`);
+  await off.locator('[data-session-menu]').click(); assert.equal(await page.locator('[data-cancel-session], [data-reschedule-session]').count(), 0, 'a cancelled Session offers Restore only'); await page.keyboard.press('Escape');
+  const beforeRestore = (await ctl({})).posts.length;
+  await choose(off, '[data-restore-session]'); assert.match(await dialog.innerText(), /Restore this Session\?/); await dialog.getByRole('button', { name: 'Keep cancelled' }).click(); await dialog.waitFor({ state: 'detached' }); assert.equal((await ctl({})).posts.length, beforeRestore, 'nothing sent until confirmed');
+  await ctl({ cmd: 'changed' }); await choose(off, '[data-restore-session]'); await dialog.locator('[data-confirm-restore]').click(); await dialog.locator('[role="alert"]').waitFor(); assert.match(await dialog.locator('[role="alert"]').innerText(), /changed while you were looking/);
+  await ctl({ cmd: 'lost' }); await dialog.locator('[data-confirm-restore]').click(); await dialog.locator('[role="alert"]').filter({ hasText: /did not get a reply/ }).waitFor();
+  await ctl({ cmd: 'ok' }); await dialog.getByRole('button', { name: 'Reload' }).click(); await dialog.waitFor({ state: 'detached' }); await page.locator('[data-group-sessions]').waitFor();
+  await choose(restoredRow, '[data-restore-session]'); await dialog.locator('[data-confirm-restore]').click();
+  await page.waitForFunction(id => document.querySelector(`[data-session="${id}"]`)?.getAttribute('data-state') === 'upcoming', offId);
+  const back = (await ctl({})).posts.filter(p => p.data.operation === 'restore').pop(); assert.equal(back.action, 'session'); assert.equal(back.groupId, G.alg); assert.equal(back.data.sessionId, offId); assert.equal(typeof back.data.sessionVersion, 'number'); assert.equal(back.version, null);
   // Reschedule: the form opens on the Session's own Cairo times; nothing is sent for a time that cannot work; the same session command as Cancel, with the version it read.
   await ctl({ reset: true });
   const re = await open(desktop, '/teacher/groups/' + G.alg); await re.page.locator('[data-group-sessions]').waitFor();
