@@ -111,8 +111,8 @@ here, so there is one place to check.
 | 78 | `20261230130000_trusted_issuers` | draft, not applied anywhere | `claude/speed-pages-v1` | **no** | Suite `trusted-issuers.sql`. **Before anybody signs in on a new environment:** set its issuers (P1). Where it is applied on dev or staging nothing changes. |
 | 79 | `20261231130000_rls_speed_academics_reports` | draft, not applied anywhere | `claude/rls-speed-03` | **no** | Suite `rls-speed-academics.sql`. Speed only, the same answers; no app change and no data change. |
 | 80 | `20261231140000_staff_permissions` | draft, not applied anywhere | `claude/staff-permissions-v1` | **no** | Suite `staff-permissions.sql`, script `staff-permissions-landing.cjs`. No backfill: staff keep today's access. Demo seed version 13. |
-| 81 | `20261231160000_r2_only_storage` | draft, not applied anywhere | `claude/r2-storage-v1` | **no** | Suite `r2-only-uploads.sql`, script `r2-sql.cjs`. **After every file that redefines a function reading `storage.objects`** (it rewrites them), so after 80. |
-| 82 | `20261231170000_video_passes` | draft, not applied anywhere | `claude/video-passes-v1` | **no** | Suite `video-passes.sql`. New objects only. |
+| 81 | `20261231160000_r2_only_storage` | draft, not applied anywhere | `claude/r2-storage-v2` | **no** | Suite `r2-only-uploads.sql`, script `r2-sql.cjs`. **After every file that redefines a function reading `storage.objects`** (it rewrites them), so after 80. |
+| 82 | `20261231170000_video_passes` | draft, not applied anywhere | `claude/video-passes-v2` | **no** | Suite `video-passes.sql`. New objects only. |
 
 **Files 42 to 76 are flagged: they exist only on unmerged branches.** They are one chain, so merging `claude/rls-speed-02` brings all of
 them. `claude/teacher-v1` and `main` are both ancestors of it, so no migration conflict is expected. `integration/staging` is not an
