@@ -29,6 +29,8 @@ function contentSecurityPolicy(env) {
 	const r2 = env.R2_STORAGE_MODE && env.R2_STORAGE_MODE !== 'off' ? httpsOrigin(env.R2_ENDPOINT) : null;
 	const authDomain = /^[a-z0-9.-]+$/i.test(env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '') ? 'https://' + env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN : null;
 	const list = (...items) => items.filter(Boolean).join(' ');
+	// The video platform (docs/ai/VIDEO-PASSES.md): hls.js and Shaka fetch from it, Safari plays from it. VIDEO_GATEWAY_URL at build time.
+	const video = httpsOrigin(env.VIDEO_GATEWAY_URL);
 	return [
 		"default-src 'self'",
 		'script-src ' + list("'self'", "'unsafe-inline'", 'https://apis.google.com', jitsi),
@@ -36,7 +38,7 @@ function contentSecurityPolicy(env) {
 		'img-src ' + list("'self'", 'data:', 'blob:', supabase, r2, 'https://*.googleusercontent.com', 'https://images.unsplash.com'),
 		'media-src ' + list("'self'", 'blob:', supabase, 'https:'),
 		"font-src 'self' data:",
-		'connect-src ' + list("'self'", supabase, r2, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
+		'connect-src ' + list("'self'", supabase, r2, video, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
 		'frame-src ' + list("'self'", authDomain, 'https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://player.vimeo.com', 'https://drive.google.com', jitsi),
 		"worker-src 'self' blob:",
 		"object-src 'none'",

@@ -75,6 +75,8 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   if (path === '/api/exams' || /^\/api\/exams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:work|upload))?$/.test(path)) return NextResponse.next();
   if (path === '/exams' || /^\/exams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
   if (/^\/api\/homework\/(new|[0-9a-f-]{36})\/(list|get|revisions|history|work|upload-intent|finish-upload|cleanup|media)$/.test(path)) return NextResponse.next();
+  // A playback pass for one lesson part's protected video. Exact path only.
+  if (/^\/api\/learning\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/video-pass$/.test(path)) return NextResponse.next();
   // A lesson with no part was opened (lesson_opened, owner 2026-11-27). Exact path only.
   if (path === '/api/learning/opened') return NextResponse.next();
   if (/^\/api\/learning\/[0-9a-f-]{36}\/(edit|progress|upload|media|cleanup|upload-intent|finish-upload)$/.test(path)) return NextResponse.next();

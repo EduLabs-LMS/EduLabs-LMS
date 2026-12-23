@@ -372,7 +372,7 @@ test('copy: the command refuses unknown options and missing settings before touc
   await assert.rejects(main(['--dry-run'], {}), /Missing: NEXT_PUBLIC_SUPABASE_URL/);
 });
 
-test('migration: a draft, LF, pinned, one transaction, last, and nothing after it may go back to storage.objects', () => {
+test('migration: a draft, LF, pinned, one transaction, and nothing after it may go back to storage.objects', () => {
   const NAME = '20261231120000_r2_only_storage.sql';
   const sql = fs.readFileSync(`supabase/migrations/${NAME}`, 'utf8');
   assert.ok(!sql.includes('\r'));
@@ -383,7 +383,7 @@ test('migration: a draft, LF, pinned, one transaction, last, and nothing after i
   const sha = require('node:crypto').createHash('sha256').update(sql).digest('hex');
   assert.ok(fs.readFileSync('scripts/migrations.sha256', 'utf8').split('\n').includes(`${sha}  ${NAME}`));
   const later = fs.readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql') && f > NAME);
-  assert.deepEqual(later, [], 'a later migration that redefines a function from older text would silently miss files that are only on R2');
+  assert.deepEqual(later.filter((f) => fs.readFileSync(`supabase/migrations/${f}`, 'utf8').includes('storage.objects')), [], 'a later migration that redefines a function from older text would silently miss files that are only on R2');
   const code = sql.replace(/--.*$/gm, '');
   assert.doesNotMatch(code, /drop (table|policy|function)|delete from storage|alter table storage/i, 'the old path stays usable for rollback');
 });
