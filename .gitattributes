@@ -73,3 +73,4 @@ supabase/migrations/20261231160000_r2_only_storage.sql -text
 supabase/migrations/20261231130000_rls_speed_academics_reports.sql -text
 supabase/migrations/20261231140000_staff_permissions.sql -text
 supabase/migrations/20261231170000_video_passes.sql -text
+supabase/migrations/20261231180000_plan_limits.sql -text

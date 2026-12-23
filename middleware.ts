@@ -38,6 +38,8 @@ function route(request: NextRequest) {
   if (/^\/api\/teacher\/(academics|organizations|space|courses(?:\/[0-9a-f-]{36}(?:\/content)?)?)$/.test(path)) return NextResponse.next();
   // Staff of a teaching space: the list and changes (the database decides who may), and reading or accepting a staff invitation. Exact paths only.
   if (path === '/api/teacher/staff' || path === '/api/staff-invitations/preview' || path === '/api/staff-invitations/accept') return NextResponse.next();
+  // A space's plan, limits and use (read only). Exact path only.
+  if (path === '/api/teacher/plan') return NextResponse.next();
   // The Helper: the caller's own first-run walkthrough outcome (done, skipped, or cleared to see it again). Exact path only.
   if (path === '/api/teacher/walkthrough') return NextResponse.next();
   // The lesson editor's read and write (one lesson). Exact path only.
