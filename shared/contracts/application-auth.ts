@@ -2,7 +2,7 @@ export interface ApplicationViewer {
   id: string;
   displayName: string;
   email: string;
-  backend: 'clerk' | 'firebase';
+  backend: 'firebase';
 }
 
 export interface WebsiteNavigation {

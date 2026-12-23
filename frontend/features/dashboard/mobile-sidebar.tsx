@@ -35,7 +35,6 @@ export const MobileSidebar = ({ initialRole }: MobileSidebarProps) => {
 		className="w-72 border-none bg-transparent p-0 shadow-none outline-none [&>button]:hidden"
 		>
 		<Sidebar
-		initialRole={initialRole}
 		className="static h-full w-full overflow-hidden"
 		onNavigate={() => setOpen(false)}
 		/>

@@ -23,7 +23,7 @@ test('item 1: the lesson card says Locked only when it has no link, and every st
 test('item 2: the course page has no fake rating, no placeholder line and no empty Feedbacks in Firebase staging; Continue goes somewhere', () => {
   const detail = read('frontend/features/courses/course-detail.tsx');
   assert.doesNotMatch(detail, /đánh giá|4\/5|feedback_is_awaiting_integration|<Star\b/, 'no fake rating, no Vietnamese, no placeholder line');
-  assert.match(detail, /\{!staging && \(\s*<div className="mt-12">/, 'the feedback list and form only in the older Clerk build');
+  assert.doesNotMatch(detail, /Feedback(Item|Form)|feedbacks/, 'there is no feedback list or form in any build');
   assert.match(detail, /continueHref && \(/, 'Continue is a link to a real part, or not shown');
   assert.doesNotMatch(detail, /'No description'/, 'no English-only text');
   const pages = read('app/(dashboard)/_components/website-pages.tsx');

@@ -23,7 +23,6 @@ async function main() {
     NEXT_PUBLIC_FIREBASE_API_KEY: 'AIzaSyFictionalLocalSpeedHarness000000000000', NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'speed-harness.invalid',
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'speed-harness', NEXT_PUBLIC_FIREBASE_APP_ID: '1:000000000000:web:speedharness',
     NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${SUPABASE_PORT}`, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_speedharness',
-    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_ZmljdGlvbmFsLnNwZWVkLmhhcm5lc3MuaW52YWxpZCQ', CLERK_SECRET_KEY: 'sk_test_fictional',
     APP_ORIGIN: ORIGIN, LMS_SERVER_TIMING: '1', LMS_DISABLE_REQUEST_MEMO: memo === 'off' ? '1' : '0',
     SPEED_FAKE_GOOGLE_PORT: String(google.port), GOOGLE_APPLICATION_CREDENTIALS: google.credentialPath,
     NODE_OPTIONS: `--require ${path.resolve('scripts/speed/preload.cjs')}`,

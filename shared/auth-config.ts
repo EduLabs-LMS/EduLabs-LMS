@@ -1,4 +1,4 @@
-/** Clerk stays active unless the staging backend is explicitly selected at build time. */
+/** Sign-in works only when this is set at build time. Without it the middleware and every handler refuse. */
 export function isFirebaseStaging() {
   return process.env.NEXT_PUBLIC_AUTH_BACKEND === 'firebase-staging';
 }

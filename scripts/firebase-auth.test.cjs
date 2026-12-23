@@ -93,9 +93,8 @@ test('claim provisioning preserves existing claims and coalesces concurrent requ
 test('disabled Firebase accounts cannot receive claims', async () => {
   await assert.rejects(authService({ getUser: async () => ({ disabled: true }) }).provisionFirebaseClaim('disabled'), /disabled/);
 });
-test('Firebase staging never routes legacy APIs to Clerk or Prisma', () => {
+test('Firebase staging never serves the retired legacy APIs', () => {
   const { default: middleware } = load('middleware.ts', {
-    '@clerk/nextjs/server': { clerkMiddleware: () => () => assert.fail('Legacy handler'), createRouteMatcher: () => () => false },
     '@/shared/auth-config': { isFirebaseStaging: () => true },
     '@/shared/website-routes': load('shared/website-routes.ts', {}),
     '@/shared/public-website': load('shared/public-website.ts', { zod: require('zod') }),

@@ -509,7 +509,7 @@ test('Delete images: the database marks and lists the photos, the files are remo
  assert.ok(!open.calls.some(c => c[0] === 'remove'), 'nothing removed while it is open');
  const denied = server({ rpc: { homework_delete_images: { data: null, error: { code: '42501', message: 'Only managers' } } } });
  assert.equal((await denied.http.homeworkDeleteImagesPOST(request(`/api/teacher/homework/${uuid(5)}/delete-images`, { body: { confirm: true } }), params(uuid(5)))).status, 403);
- assert.match(read('scripts/lms-storage-maintenance.cjs'), /lms-homework/, 'maintenance knows the homework bucket');
+ assert.match(read('scripts/notification-dispatch.cjs'), /lms-homework/, 'the worker sweep knows the homework bucket');
 });
 test('routes: one-line adapters, the timed handlers, signed-in client only, no service role, the old routes stay', () => {
  const adapters = {

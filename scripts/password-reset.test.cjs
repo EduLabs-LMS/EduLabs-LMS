@@ -595,7 +595,6 @@ class NextResponse {
 }
 const middleware = (staging) => load('middleware.ts', {
  '@/shared/public-website': publicWebsite, '@/shared/website-routes': load('shared/website-routes.ts'),
- '@clerk/nextjs/server': { clerkMiddleware: () => () => new NextResponse('legacy', 200), createRouteMatcher: () => () => false },
  '@/shared/auth-config': { isFirebaseStaging: () => staging }, 'next/server': { NextResponse },
 }).default;
 const run = (staging, p) => middleware(staging)({ nextUrl: new URL('https://platform.example' + p), url: 'https://platform.example' + p }, {});

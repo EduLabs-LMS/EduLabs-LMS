@@ -1,13 +1,11 @@
 'use client';
 
 import { L } from '@/frontend/components/language-provider';
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { UserButton, useUser, useClerk } from '@/frontend/components/providers/v2-identity';
 import { useWebsiteNavigation } from '@/frontend/components/providers/application-auth-provider';
 import { isFirebaseStaging } from '@/shared/auth-config';
-import { api } from '@/frontend/lib/api';
 import {
 	Home,
 	BookOpen,
@@ -26,32 +24,16 @@ import { cn } from '@/shared/utils';
 
 interface SidebarProps {
 	className?: string;
-	initialRole?: string | null;
 	onNavigate?: () => void;
 }
 
-const Sidebar = ({ className, initialRole, onNavigate }: SidebarProps) => {
+const Sidebar = ({ className, onNavigate }: SidebarProps) => {
 	const pathname = usePathname();
 	const navigation = useWebsiteNavigation();
-	const { user: clerkUser } = useUser();
+	const { user } = useUser();
 	const { signOut } = useClerk();
 
-	const [role, setRole] = useState<string | null>(
-		initialRole ? initialRole.toLowerCase() : null
-	);
-
-	useEffect(() => {
-		api
-		.get('/api/user/status')
-		.then((res) => {
-			if (res.data?.user?.role) {
-				setRole(res.data.user.role.toLowerCase());
-			}
-		})
-		.catch(() => {});
-	}, []);
-
-	const isAdminOrTeacher = isFirebaseStaging() ? !!navigation?.staffOrganizationIds.length : role === 'admin' || role === 'teacher';
+	const isAdminOrTeacher = !!navigation?.staffOrganizationIds.length;
 
 	const isHomeActive = pathname === '/' || pathname === '/home';
 	const isSelfLearningActive =
@@ -70,9 +52,9 @@ const Sidebar = ({ className, initialRole, onNavigate }: SidebarProps) => {
 	const isAdminSubmissionsActive = pathname.startsWith('/admin/submissions');
 
 	const displayName =
-	clerkUser?.fullName ||
-	clerkUser?.username ||
-	[clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(' ') ||
+	user?.fullName ||
+	user?.username ||
+	[user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
 	'Student User';
 
 	return (
@@ -255,16 +237,7 @@ const Sidebar = ({ className, initialRole, onNavigate }: SidebarProps) => {
 		{/* 3. BOTTOM FOOTER WITH USER PROFILE & LOGOUT */}
 		<div className="p-3 border-t-[2.5px] border-black bg-slate-50 shrink-0 space-y-2">
 		<div className="flex items-center gap-3 p-2 rounded-2xl bg-white border-2 border-black shadow-hard-sm">
-		{/* z-[99999] and pointer-events-auto fixes Clerk popover touch lock inside Radix Sheet */}
-		<UserButton
-		appearance={{
-			elements: {
-				avatarBox: 'h-9 w-9 border-2 border-black shadow-hard-sm',
-		 userButtonPopoverCard: 'shadow-hard rounded-2xl border-2 border-black z-[99999] pointer-events-auto',
-		 userButtonPopoverMain: 'z-[99999] pointer-events-auto',
-			},
-		}}
-		/>
+		<UserButton />
 		<div className="flex flex-col min-w-0 flex-1">
 		<span className="text-xs font-bold text-slate-900 truncate leading-tight">
 		<bdi dir="auto">{displayName}</bdi>
@@ -273,14 +246,10 @@ const Sidebar = ({ className, initialRole, onNavigate }: SidebarProps) => {
 		<span
 		className={cn(
 			'inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wider uppercase leading-none border',
-			role === 'admin'
-			? 'bg-rose-50 text-rose-700 border-rose-200'
-			: role === 'teacher'
-			? 'bg-amber-50 text-amber-700 border-amber-200'
-			: 'bg-primary text-black border-black'
+			'bg-primary text-black border-black'
 		)}
 		>
-		<L text={isFirebaseStaging() ? (isAdminOrTeacher ? 'STAFF' : 'STUDENT') : role ? role.toUpperCase() : 'STUDENT'}/>
+		<L text={isAdminOrTeacher ? 'STAFF' : 'STUDENT'}/>
 		</span>
 		</div>
 		</div>

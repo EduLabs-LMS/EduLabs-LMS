@@ -74,7 +74,7 @@ const nextConfig = {
 		];
 	},
 	images: {
-		domains: ['utfs.io', 'images.unsplash.com', 'img.clerk.com'],
+		domains: ['utfs.io', 'images.unsplash.com'],
 	},
 };
 
