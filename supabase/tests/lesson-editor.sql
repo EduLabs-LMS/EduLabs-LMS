@@ -87,7 +87,7 @@ update public.courses set status='archived' where id=pg_temp.key('arch');
 
 -- ---------------------------------------------------------------- 1. Every foreign key to a part is handled
 select pg_temp.ok((select array_agg(conrelid::regclass::text order by conrelid::regclass::text) from pg_constraint where contype='f' and confrelid='public.lesson_segments'::regclass)
- =array['homework_assignments','lesson_resources','lesson_segment_progress'],'exactly three foreign keys reference a part: files (deleted with it), progress and homework (blockers)');
+ =array['homework_assignments','lesson_resources','lesson_segment_progress','private.segment_videos'],'exactly four foreign keys reference a part: files and the video link (deleted with it), progress and homework (blockers)');
 select pg_temp.ok(not has_table_privilege('authenticated','public.lesson_segments','delete') and not has_table_privilege('authenticated','public.lesson_resources','delete'),'a client still cannot delete a part or a file directly');
 
 -- ---------------------------------------------------------------- 2. Refused: who, version, options, archived

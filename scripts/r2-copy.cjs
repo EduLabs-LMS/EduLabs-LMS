@@ -20,7 +20,7 @@ const BUCKETS = ['lms-course-media', 'lms-submissions', 'lms-homework', 'lms-exa
 /** An R2 object with no source is pruned only when it is this much older than the run: an upload may be under way. */
 const ORPHAN_AGE_MS = 3600 * 1000;
 
-/** The database's record of files (service role; migration 20261231120000). */
+/** The database's record of files (service role; migration 20261231160000). */
 function registryOf(client) {
   const call = async (name, args) => {
     const { data, error } = await client.rpc(name, args);

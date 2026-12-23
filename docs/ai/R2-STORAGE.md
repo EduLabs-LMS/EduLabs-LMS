@@ -10,7 +10,7 @@ project or database has been touched, and the migration has not been applied any
 | Uploads go to | Supabase | Supabase, then copied to R2 | R2 directly (signed upload link) |
 | Downloads from | Supabase | R2, else Supabase | R2 only |
 | Who may do what | Storage policies | Storage policies (plus `storage_access` for files that are only on R2) | `storage_access` in the database |
-| Needs migration 20261231120000 | no | no (yes to serve files uploaded in `r2`) | **yes** |
+| Needs migration 20261231160000 | no | no (yes to serve files uploaded in `r2`) | **yes** |
 
 In every mode a link exists only if the database agreed for that caller. Links last as long as before (90 to 600 s); an
 upload link lasts 600 s and takes exactly one new file of the declared size and type.
@@ -19,7 +19,7 @@ Code: `server/storage/` (signing, the layer in front of `client.storage`, the se
 `server/services/upload-url.ts` with `POST /api/storage/upload-url`, `frontend/lib/r2-upload.ts`,
 `shared/upload-rules.ts` (bucket size and type limits), `scripts/r2-copy.cjs`, `infra/lms-r2-prune.*`.
 
-## The migration: `supabase/migrations/20261231120000_r2_only_storage.sql` (draft)
+## The migration: `supabase/migrations/20261231160000_r2_only_storage.sql` (draft)
 
 * `private.stored_objects`: our record of files on R2. `private.object_facts`: that record plus `storage.objects`.
 * The seven functions that check uploads (avatars, lesson media, homework, exams, website assets, demo clearing, the worker)
@@ -50,7 +50,7 @@ Code: `server/storage/` (signing, the layer in front of `client.storage`, the se
    npm run r2:copy -- --report r2-copy.json                # copies, reads back, records each file in the database
    ```
 4. **Switch to `dual`:** set the `R2_*` variables and `R2_STORAGE_MODE=dual` for the web server and the notification worker;
-   `R2_STORAGE_MODE` and `R2_ENDPOINT` also **at build time** (security policy). Deploy. Run the copy again for files
+   `middleware.ts` reads `R2_STORAGE_MODE` and `R2_ENDPOINT` for the security policy. Deploy. Run the copy again for files
    uploaded meanwhile. Open a lesson PDF, a picture, a homework file and a profile photo.
 5. **Verify:** `npm run r2:copy -- --verify --report r2-verify.json` must end `CLEAN`.
 6. **Switch to `r2`** and restart. Upload one lesson file, one homework submission, one exam picture and one profile photo;
@@ -74,8 +74,8 @@ Code: `server/storage/` (signing, the layer in front of `client.storage`, the se
 * Supabase Storage enforced size and type limits; in `r2` mode the app does (`shared/upload-rules.ts`). The signed link fixes
   the size and type, and the server still checks the bytes before accepting them.
 * In `r2` mode an upload that fails the server's check is left on R2 until the daily prune.
-* The merge with `claude/csp-enforce-v1` needs the R2 origin added to `img-src` and `connect-src` in `middleware.ts` (that
-  branch moves the policy there). Without it every R2 upload and download is blocked.
+* The enforced security policy (`middleware.ts`) names the R2 origin in `img-src` and `connect-src` while `R2_STORAGE_MODE`
+  is not `off`. Without it every R2 upload and download is blocked.
 * Not tried against real R2 or a real Supabase project, nor in a browser. PGlite is not hosted Postgres.
 
 ## Tests

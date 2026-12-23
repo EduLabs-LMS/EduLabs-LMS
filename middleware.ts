@@ -64,6 +64,8 @@ function route(request: NextRequest) {
   if (path === '/api/exams' || /^\/api\/exams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:work|upload))?$/.test(path)) return NextResponse.next();
   if (path === '/exams' || /^\/exams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
   if (/^\/api\/homework\/(new|[0-9a-f-]{36})\/(list|get|revisions|history|work|upload-intent|finish-upload|cleanup|media)$/.test(path)) return NextResponse.next();
+  // A playback pass for one lesson part's protected video. Exact path only.
+  if (/^\/api\/learning\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/video-pass$/.test(path)) return NextResponse.next();
   // A lesson with no part was opened (lesson_opened, owner 2026-11-27). Exact path only.
   if (path === '/api/learning/opened') return NextResponse.next();
   if (/^\/api\/learning\/[0-9a-f-]{36}\/(edit|progress|upload|media|cleanup|upload-intent|finish-upload)$/.test(path)) return NextResponse.next();
@@ -99,6 +101,8 @@ function contentSecurityPolicy() {
   const authDomain = /^[a-z0-9.-]+$/i.test(domain) ? 'https://' + domain : null;
   // Signed downloads from R2 while R2 storage is on (docs/ai/R2-STORAGE.md).
   const r2 = env.R2_STORAGE_MODE && env.R2_STORAGE_MODE !== 'off' ? httpsUrl(env.R2_ENDPOINT)?.origin : null;
+  // The video platform (docs/ai/VIDEO-PASSES.md): hls.js and Shaka fetch from it, Safari plays from it.
+  const video = httpsUrl(env.VIDEO_GATEWAY_URL)?.origin;
   const list = (...items: (string | null | undefined | false)[]) => items.filter(Boolean).join(' ');
   return [
     "default-src 'self'",
@@ -107,7 +111,7 @@ function contentSecurityPolicy() {
     'img-src ' + list("'self'", 'data:', 'blob:', supabase, r2, 'https://*.googleusercontent.com', 'https://images.unsplash.com'),
     'media-src ' + list("'self'", 'blob:', supabase, 'https:'),
     "font-src 'self' data:",
-    'connect-src ' + list("'self'", supabase, r2, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
+    'connect-src ' + list("'self'", supabase, r2, video, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
     'frame-src ' + list("'self'", authDomain, 'https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://player.vimeo.com', 'https://drive.google.com', jitsi),
     "worker-src 'self' blob:",
     "object-src 'none'",

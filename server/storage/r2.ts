@@ -8,7 +8,7 @@ import { createS3, type S3, type S3Config } from './s3';
  *   R2_STORAGE_MODE=dual   uploads go to Supabase and are copied to R2; downloads come from R2, falling back to Supabase.
  *                          Supabase's Storage policies decide who may download (needs no database change).
  *   R2_STORAGE_MODE=r2     R2 is the only store: uploads go straight to R2, and `storage_access` in the database (the same
- *                          predicates as the policies; migration 20261231120000) decides every read, upload and delete.
+ *                          predicates as the policies; migration 20261231160000) decides every read, upload and delete.
  *
  * In both modes no link to a file is made unless the database agreed for this caller.
  */

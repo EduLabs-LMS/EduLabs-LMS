@@ -17,7 +17,7 @@ select pg_temp.ok((select count(*)=7 from pg_proc p where p.pronamespace='privat
   and p.proconfig=array['search_path=""']),'the read-only functions carry search_path only');
 select pg_temp.ok((select proconfig=array['search_path=""'] from pg_proc where oid='public.worker_task(text,jsonb)'::regprocedure),'the public wrapper carries search_path only (the private function waits)');
 select pg_temp.ok((select count(*)=0 from pg_proc p where p.pronamespace='public'::regnamespace and p.proconfig::text ~ 'lock_timeout'),'no public wrapper carries a lock_timeout');
--- 20261231120000 (R2 storage): private.worker_storage reads private.object_facts in place of storage.objects; nothing else in it changed.
+-- 20261231160000 (R2 storage): private.worker_storage reads private.object_facts in place of storage.objects; nothing else in it changed.
 create temp table wr_md5(sig text primary key,md5 text not null);
 insert into wr_md5 values
   ('private.notice_lesson_link(uuid,uuid)','ca399ba72949d667c8f7d01d81f3680a'),
