@@ -16,6 +16,7 @@ import { examGET, examLifecyclePOST, examMarksPOST, examPortalGET, examQueueGET,
 import { reportAttentionGET, reportCourseGET, reportGroupGET, reportGroupsGET, reportStudentGET } from './teacher-reports';
 import { liveClassJoinedGET, liveClassOpenPOST } from './live-class';
 import { accountPOST } from './account';
+import { uploadUrlPOST } from './storage';
 import { POST as firebaseAuthPOST } from './firebase/route';
 import { homeworkPOST } from './homework';
 import { learningOverviewPOST } from './learning-overview';
@@ -92,3 +93,4 @@ export const timedAcceptTeacherInvitationHTTP = withServerTiming(acceptTeacherIn
 export const timedPreviewTeacherInvitationHTTP = withServerTiming(previewTeacherInvitationHTTP);
 export const timedRenameSpacePATCH = withServerTiming(renameSpacePATCH);
 export const timedWalkthroughPOST = withServerTiming(walkthroughPOST);
+export const timedUploadUrlPOST = withServerTiming(uploadUrlPOST);

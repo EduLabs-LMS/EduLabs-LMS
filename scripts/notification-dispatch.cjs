@@ -69,7 +69,32 @@ async function task(client,name,data={}){
 }
 const storageBuckets={media:null,homework:'lms-homework',exams:'lms-exams'};
 // apply mode only: remove the listed files in chunks of 100 through the Storage API. A failed chunk stays in Storage, so tomorrow's list has it again.
-async function removeListed(client,remove){
+// R2 copies of files removed here (docs/ai/R2-STORAGE.md). null while R2_STORAGE_MODE is unset or off. Inline on purpose: this
+// file is the whole worker image. A plain signed DELETE, then the database forgets the file.
+function r2Remover(env,fetcher=(...a)=>fetch(...a),now=()=>new Date()){
+ if(!['dual','r2'].includes(env.R2_STORAGE_MODE||''))return null;
+ const {R2_ENDPOINT:endpoint,R2_BUCKET:store,R2_ACCESS_KEY_ID:id,R2_SECRET_ACCESS_KEY:secret}=env;
+ if(!endpoint||!store||!id||!secret)throw Error('R2 storage needs R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY.');
+ const crypto=require('node:crypto'),base=new URL(endpoint);
+ const hash=v=>crypto.createHash('sha256').update(v).digest('hex'),mac=(k,v)=>crypto.createHmac('sha256',k).update(v).digest();
+ const encode=s=>encodeURIComponent(s).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+ return async(client,bucket,paths)=>{
+  for(const path of paths){
+   const at=now().toISOString().replace(/[-:]|\.\d{3}/g,''),day=at.slice(0,8),empty=hash('');
+   const uri=base.pathname.replace(/\/$/,'')+'/'+encode(store)+'/'+(bucket+'/'+path).split('/').map(encode).join('/');
+   const signed='host;x-amz-content-sha256;x-amz-date';
+   const canonical=['DELETE',uri,'','host:'+base.host,'x-amz-content-sha256:'+empty,'x-amz-date:'+at,'',signed,empty].join('\n');
+   const scope=day+'/auto/s3/aws4_request',key=mac(mac(mac(mac('AWS4'+secret,day),'auto'),'s3'),'aws4_request');
+   const signature=mac(key,['AWS4-HMAC-SHA256',at,scope,hash(canonical)].join('\n')).toString('hex');
+   const res=await fetcher(base.origin+uri,{method:'DELETE',headers:{'x-amz-content-sha256':empty,'x-amz-date':at,authorization:'AWS4-HMAC-SHA256 Credential='+id+'/'+scope+', SignedHeaders='+signed+', Signature='+signature},signal:AbortSignal.timeout(callLimitMs)});
+   if(!res.ok&&res.status!==404)throw Error('R2 delete failed.');
+  }
+  // Fails before the draft migration is applied; the files are gone from R2 either way.
+  const forgot=await client.rpc('storage_forget_service',{p_bucket:bucket,p_names:paths});
+  if(forgot.error&&env.R2_STORAGE_MODE==='r2')throw Error('R2 record not dropped.');
+ };
+}
+async function removeListed(client,remove,r2=r2Remover(process.env)){
  let removed=0,failed=0;const groups=new Map();
  const add=(bucket,path)=>{if(typeof bucket!=='string'||typeof path!=='string')return;if(!groups.has(bucket))groups.set(bucket,[]);groups.get(bucket).push(path);};
  for(const m of remove?.media||[])add(m.bucket,m.path);
@@ -77,7 +102,8 @@ async function removeListed(client,remove){
  for(const p of remove?.exams||[])add(storageBuckets.exams,p);
  for(const [bucket,paths] of groups)for(let i=0;i<paths.length;i+=100){
   const chunk=paths.slice(i,i+100);
-  try{const r=await client.storage.from(bucket).remove(chunk);if(r.error)failed+=chunk.length;else removed+=Array.isArray(r.data)?r.data.length:chunk.length;}
+  // With R2 on, a file may exist only there: Supabase then removes nothing and R2 removes it.
+  try{const r=await client.storage.from(bucket).remove(chunk);if(r.error)failed+=chunk.length;else{if(r2)await r2(client,bucket,chunk);removed+=r2?chunk.length:Array.isArray(r.data)?r.data.length:chunk.length;}}
   catch{failed+=chunk.length;}
  }
  return {removed,failed};
@@ -179,5 +205,5 @@ async function main(){
   for(let i=0;i<30&&!stopping;i++)await sleep(sleepMs/30);
  }while(!stopping);
 }
-module.exports={dispatch,boundedFetch,callLimitMs,tick,task,storageTask,removeListed,statusLines,freshState,batchSize,sendParallel};
+module.exports={dispatch,boundedFetch,callLimitMs,tick,task,storageTask,removeListed,r2Remover,statusLines,freshState,batchSize,sendParallel};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1;});

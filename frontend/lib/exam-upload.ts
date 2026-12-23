@@ -1,5 +1,6 @@
 'use client';
 import { getFirebaseAuth, restoreFirebaseAuth } from '@/frontend/lib/firebase';
+import { uploadedToR2 } from '@/frontend/lib/r2-upload';
 import { getSupabaseConfig } from '@/shared/supabase-config';
 
 const API = '/api/teacher/exams';
@@ -22,6 +23,7 @@ async function transfer(api: string, examId: string, intentBody: Record<string, 
   if (!TYPES.includes(file.type) || file.size <= 0 || file.size > EXAM_PICTURE_LIMIT) throw new Error('Use a PNG, JPEG or WebP picture up to 5 MB.');
   const intent = await post<{ id: string; path: string }>(`${api}/${examId}/upload`, { action: 'intent', ...intentBody, mime: file.type, name: file.name.slice(0, 255) });
   if (!intent.path.startsWith(`${examId}/`) || intent.path.includes('..')) throw new Error('Unexpected upload path');
+  if (await uploadedToR2('lms-exams', intent.path, file, onProgress)) return post<{ id: string }>(`${api}/${examId}/upload`, { action: 'complete', id: intent.id });
   await restoreFirebaseAuth();
   const token = await getFirebaseAuth().currentUser?.getIdToken();
   if (!token) throw new Error('Sign in again before uploading.');

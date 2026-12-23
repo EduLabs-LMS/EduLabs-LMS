@@ -106,7 +106,7 @@ test('withServerTiming: untouched when off; adds one Server-Timing header when o
   await assert.rejects(onModule.withServerTiming(async () => { throw new Error('handler failed'); })(new Request('http://x')), /handler failed/);
 });
 test('Supabase phase names carry the table or function only, never the query, filters or ids', () => {
-  const deps = { '@supabase/ssr': {}, '@supabase/supabase-js': {}, '@/shared/auth-config': {}, '@/server/services/firebase-auth': {}, 'next/headers': {}, '@/shared/supabase-config': {}, '@/server/request-scope': world().scope };
+  const deps = { '@supabase/ssr': {}, '@supabase/supabase-js': {}, '@/shared/auth-config': {}, '@/server/services/firebase-auth': {}, 'next/headers': {}, '@/shared/supabase-config': {}, '@/server/request-scope': world().scope, '@/server/storage/r2': {} };
   const { supabasePhaseName } = load('server/integrations/supabase.ts', deps);
   assert.equal(supabasePhaseName('https://x.supabase.co/rest/v1/rpc/group_view'), 'rpc_group_view');
   assert.equal(supabasePhaseName(new URL('https://x.supabase.co/rest/v1/profiles?id=eq.123e4567-e89b-12d3-a456-426614174000&select=*')), 'rest_profiles');

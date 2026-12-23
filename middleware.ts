@@ -28,6 +28,8 @@ function route(request: NextRequest) {
   // Students: the list, Invite students and one student page, exact paths only. Names are on these pages, so they are kept out of caches and referrers.
   if (path === '/teacher/students' || path === '/teacher/students/invite' || /^\/teacher\/students\/[0-9a-f-]{36}$/.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
   if (path === '/api/personalization') return NextResponse.next();
+  // Where the browser sends a file (R2 or Supabase). Exact path only; the handler authorizes in PostgreSQL.
+  if (path === '/api/storage/upload-url') return NextResponse.next();
   if (path === '/api/learning-overview') return NextResponse.next();
   // A student's lesson page addressed by the lesson id (a lesson with homework and no part). Exact path only.
   if (/^\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) return NextResponse.next();
@@ -95,15 +97,17 @@ function contentSecurityPolicy() {
     && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]([a-z0-9-]*[a-z0-9])?$/.test(meeting.hostname) ? meeting.origin : null;
   const domain = env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '';
   const authDomain = /^[a-z0-9.-]+$/i.test(domain) ? 'https://' + domain : null;
+  // Signed downloads from R2 while R2 storage is on (docs/ai/R2-STORAGE.md).
+  const r2 = env.R2_STORAGE_MODE && env.R2_STORAGE_MODE !== 'off' ? httpsUrl(env.R2_ENDPOINT)?.origin : null;
   const list = (...items: (string | null | undefined | false)[]) => items.filter(Boolean).join(' ');
   return [
     "default-src 'self'",
     'script-src ' + list("'self'", "'unsafe-inline'", env.NODE_ENV === 'development' && "'unsafe-eval'", 'https://apis.google.com', jitsi),
     "style-src 'self' 'unsafe-inline'",
-    'img-src ' + list("'self'", 'data:', 'blob:', supabase, 'https://*.googleusercontent.com', 'https://images.unsplash.com'),
+    'img-src ' + list("'self'", 'data:', 'blob:', supabase, r2, 'https://*.googleusercontent.com', 'https://images.unsplash.com'),
     'media-src ' + list("'self'", 'blob:', supabase, 'https:'),
     "font-src 'self' data:",
-    'connect-src ' + list("'self'", supabase, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
+    'connect-src ' + list("'self'", supabase, r2, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
     'frame-src ' + list("'self'", authDomain, 'https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://player.vimeo.com', 'https://drive.google.com', jitsi),
     "worker-src 'self' blob:",
     "object-src 'none'",

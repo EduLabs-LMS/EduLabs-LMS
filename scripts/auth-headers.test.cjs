@@ -235,6 +235,12 @@ test('A9-05: every app page and route gets HSTS, X-Frame-Options, nosniff and Pe
   for (const e of embeds) assert.ok(directive('frame-src').includes(e), 'frame-src lists ' + e);
 });
 
+test('R2 storage: the enforced policy names the R2 origin for pictures and requests only while R2 is on', () => {
+  const env = { NODE_ENV: 'production', R2_ENDPOINT: 'https://account.r2.example.test' };
+  for (const mode of ['dual', 'r2']) for (const name of ['img-src', 'connect-src']) assert.ok(middlewareCsp({ ...env, R2_STORAGE_MODE: mode }).split('; ').find(d => d.startsWith(name + ' ')).includes(env.R2_ENDPOINT), mode + ' ' + name);
+  for (const off of [env, { ...env, R2_STORAGE_MODE: 'off' }]) assert.doesNotMatch(middlewareCsp(off), /r2\.example/);
+});
+
 test('A9-05: camera, microphone, display-capture, fullscreen and autoplay are left alone; the Jitsi host is named where the CSP needs it', async () => {
   const jitsiEnv = { LIVE_CLASS_PROVIDER: 'jitsi', LIVE_CLASS_URL: 'https://meet.example.test' };
   const { rules } = await loadConfig(jitsiEnv);

@@ -123,7 +123,7 @@ test('same-origin CSRF validation fails closed in production without an exact co
 test('server Supabase requests forward the verified Firebase ID token, never a privileged key or cookie substitute', async () => {
   let options;
   const { getSupabaseServerClient } = load('server/integrations/supabase.ts', {
-    '@supabase/ssr': {}, 'next/headers': {}, '@/shared/auth-config': { isFirebaseStaging: () => true },
+    '@supabase/ssr': {}, 'next/headers': {}, '@/shared/auth-config': { isFirebaseStaging: () => true }, '@/server/storage/r2': { withR2: client => client },
     '@/server/services/firebase-auth': { getFirebaseSession: async () => ({ token: 'verified-id-token', identity: { role: 'authenticated', email_verified: true } }) },
     '@/shared/supabase-config': { getSupabaseConfig: () => ({ url: 'https://example.supabase.co', publishableKey: 'sb_publishable_test' }) },
     '@supabase/supabase-js': { createClient: (url, key, value) => { assert.equal(key, 'sb_publishable_test'); options = value; return {}; } },
