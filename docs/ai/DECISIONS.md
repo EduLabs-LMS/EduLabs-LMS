@@ -1054,3 +1054,12 @@ Not done, on purpose:
 - Sending invitation emails (not asked; needs the mail setup).
 - The existing screens' buttons still follow the role, so a narrowed person can see a button the database then refuses. The new screen work should hide them.
 - Applying the migration (needs MT).
+
+## Post-V1 integration (2026-12-23; branch `claude/post-v1-integration`, local only, nothing applied)
+
+* Migration order: `20261231130000` speed pass 3, `20261231140000` staff permissions, `20261231160000` R2 storage (was
+  `20261231120000`), `20261231170000` video passes (was `20261231140000`). Only the file names changed. R2 has to run after staff
+  permissions: it rewrites every function that reads `storage.objects`, and staff permissions redefines one (`private.demo_clear_core`)
+  from text that still reads it. `20261231150000` is left for the notification cleanup, which was not committed when this was built.
+* The R2 and video gateway origins are in the enforced policy in `middleware.ts`, read when a request is served.
+* `scripts/lms-storage-maintenance.cjs` stays removed (R2 storage had added R2 deletion to it; the worker's storage sweep does both).
