@@ -111,6 +111,10 @@ Branched from `claude/speed-pages-v1` (`9225e9e`). Report: `docs/ai/SECURITY-REV
 and two request-body reads that were not bounded (`server/http/bounded-body.ts`). Open for the owner: the "For MT" list (enforce the CSP, zod 3 to 4, the Firebase console read-back, set each environment's issuers with
 migration `20261230130000`). Not pushed, not merged. Tests: `scripts/security-review.test.cjs` (TESTING.md, "V1 security review").
 
+## Update 2026-12-23: the CSP is enforced on `claude/csp-enforce-v1`
+
+Not pushed or deployed. Before trusting it on staging, open the browser console and go through: Google and email sign-in, a file upload, a lesson video (YouTube and uploaded), a homework PDF, and Start class / Join. A "Refused to ... Content Security Policy" line names the origin to add in `middleware.ts`.
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students

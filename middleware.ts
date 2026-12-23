@@ -13,7 +13,7 @@ const legacyMiddleware = clerkMiddleware(async (auth, request) => {
 	if (!isPublicRoute(request)) await auth.protect();
 });
 
-export default function middleware(request: NextRequest, event: NextFetchEvent) {
+function route(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   // Teacher websites, custom domains and the student stage selector are OFF in V1 (owner, 2026-11-16; FIX_LIST A2b-10). Like the retired exam runner below,
   // these answer before any sign-in check, in every mode and for every method. The route files answer the same 404 themselves (a second lock), and
@@ -84,6 +84,57 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   // Every other /api route and /trpc path is a retired legacy workflow (Prisma and UploadThing are gone): the fixed 503 stays for them.
   if (path.startsWith('/api/') || path.startsWith('/trpc/')) return NextResponse.json({ error: 'This legacy workflow is unavailable in Firebase staging.' }, { status: 503 });
   return NextResponse.redirect(new URL('/unavailable', request.url));
+}
+
+/**
+ * The ENFORCED Content-Security-Policy for every page and API answer this middleware sees. It is built here, when the request is served, and not
+ * in next.config.js, because the live class's server (LIVE_CLASS_URL) is a runtime setting: a policy fixed at build time would block the class.
+ * Each source is something the code loads: Next's inline bootstrap and inline styles; Firebase Auth (apis.google.com for the sign-in helper, the
+ * auth domain's iframe, the Identity Toolkit and Secure Token APIs); the Supabase project (signed uploads, Storage files); Google account photos
+ * (shared/contracts/account.ts providerPhoto); the student home picture; the lesson video embeds (shared/contracts/lessons.ts lessonPlayback and
+ * shared/video-embed.ts); an uploaded or linked https MP4/WebM (any https host); the PDF and push workers; and the Jitsi server (external_api.js
+ * and its iframe). A new outside origin must be added here or the browser blocks it. 'unsafe-eval' is for `next dev` only (hot reload).
+ */
+function contentSecurityPolicy() {
+  if (typeof process === 'undefined') return null; // only the tests' sandboxes have no process
+  const env = process.env;
+  const httpsUrl = (value: string | undefined) => { try { const u = new URL(value || ''); return u.protocol === 'https:' && !u.username && !u.password ? u : null; } catch { return null; } };
+  const supabase = httpsUrl(env.NEXT_PUBLIC_SUPABASE_URL)?.origin;
+  // The same rule as server/services/live-class-provider.ts liveClassConfig: an https host name, no path, port or IP.
+  const meeting = env.LIVE_CLASS_PROVIDER === 'jitsi' ? httpsUrl(env.LIVE_CLASS_URL) : null;
+  const jitsi = meeting && !meeting.search && !meeting.hash && !meeting.port && ['', '/'].includes(meeting.pathname)
+    && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]([a-z0-9-]*[a-z0-9])?$/.test(meeting.hostname) ? meeting.origin : null;
+  const domain = env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '';
+  const authDomain = /^[a-z0-9.-]+$/i.test(domain) ? 'https://' + domain : null;
+  const list = (...items: (string | null | undefined | false)[]) => items.filter(Boolean).join(' ');
+  return [
+    "default-src 'self'",
+    'script-src ' + list("'self'", "'unsafe-inline'", env.NODE_ENV === 'development' && "'unsafe-eval'", 'https://apis.google.com', jitsi),
+    "style-src 'self' 'unsafe-inline'",
+    'img-src ' + list("'self'", 'data:', 'blob:', supabase, 'https://*.googleusercontent.com', 'https://images.unsplash.com'),
+    'media-src ' + list("'self'", 'blob:', supabase, 'https:'),
+    "font-src 'self' data:",
+    'connect-src ' + list("'self'", supabase, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
+    'frame-src ' + list("'self'", authDomain, 'https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://player.vimeo.com', 'https://drive.google.com', jitsi),
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; ');
+}
+
+type Answer = { headers?: { set?: (name: string, value: string) => void } } | null | undefined;
+function withPolicy<T>(response: T, path: string): T {
+  // The retired public website paths keep their own policy (app/t/_render.tsx).
+  const policy = path === '/t' || path.startsWith('/t/') ? null : contentSecurityPolicy();
+  if (policy) (response as Answer)?.headers?.set?.('Content-Security-Policy', policy);
+  return response;
+}
+
+export default function middleware(request: NextRequest, event: NextFetchEvent) {
+  const response = route(request, event), path = request.nextUrl.pathname;
+  return response instanceof Promise ? response.then(answer => withPolicy(answer, path)) : withPolicy(response, path);
 }
 
 export const config = {

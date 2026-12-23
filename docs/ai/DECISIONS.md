@@ -973,3 +973,17 @@ devices and browsers, which a browser-only flag could not.
   that sentence would have been the general "you do not have access".
 - **Names inside sentences are isolated** (Unicode FSI/PDI) in this screen, so an Arabic sentence with a Latin name reads in order. Other screens are unchanged; the same applies to them if the owner wants it.
 - **The menu's accessible name changed** from "Remove {name}" to "Actions for {name}" because it now holds two actions.
+
+## CSP enforced (2026-12-23; branch `claude/csp-enforce-v1`, no migration)
+
+Technical calls made while the owner was away:
+
+- **The policy moved from `next.config.js` to `middleware.ts`** and is sent as `Content-Security-Policy`. `headers()` is fixed at build time and the Dockerfile does not pass `LIVE_CLASS_*`, so an enforced
+  build-time policy would have blocked every live class. Read at request time, the Jitsi origin follows the running server's setting with no new build argument.
+- **`'unsafe-inline'` stays** in `script-src` and `style-src`. Removing it needs a per-request nonce and every page rendered on demand; that is a separate change. So the policy now blocks outside
+  scripts, frames and requests, but not an injected inline script.
+- **`media-src` keeps `https:`**, because a lesson may link any https MP4 or WebM (`lessonPlayback`).
+- **`'unsafe-eval'` in development only** (`next dev` hot reload).
+- **Not covered:** paths the middleware matcher skips (`_next` assets and files with an extension) get no CSP; `X-Frame-Options` and `nosniff` still apply to them.
+- **A new outside origin** (a video host, an analytics script, an image host) must be added in `middleware.ts` or the browser blocks it.
+

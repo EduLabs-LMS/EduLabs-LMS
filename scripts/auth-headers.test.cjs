@@ -190,8 +190,21 @@ async function loadConfig(env) {
   finally { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); }
 }
 
-test('A9-05: every app page and route gets HSTS, X-Frame-Options, nosniff, Permissions-Policy and a report-only CSP; poweredByHeader is off', async () => {
-  const { poweredByHeader, rules } = await loadConfig({ NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefgh.supabase.co', NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'synthetic.firebaseapp.com' });
+// The CSP comes from middleware.ts when a request is served (not from the build), so it is read by running the real middleware.
+function middlewareCsp(env, pathname = '/') {
+  const res = () => { const headers = new Map(); return { headers: { set: (k, v) => headers.set(k, v), get: k => headers.get(k) } }; };
+  class NextResponse { constructor() { return res(); } static next() { return res(); } static redirect() { return res(); } static json() { return res(); } }
+  const middleware = load('middleware.ts', {
+    'next/server': { NextResponse },
+    '@clerk/nextjs/server': { clerkMiddleware: () => () => assert.fail('the legacy handler must not run in Firebase mode'), createRouteMatcher: () => () => false },
+    '@/shared/auth-config': { isFirebaseStaging: () => true }, '@/shared/website-routes': load('shared/website-routes.ts', {}),
+  }, env);
+  return middleware.default({ nextUrl: new URL('https://portal.example' + pathname), url: 'https://portal.example' + pathname }, {}).headers.get('Content-Security-Policy');
+}
+
+test('A9-05: every app page and route gets HSTS, X-Frame-Options, nosniff and Permissions-Policy, and an ENFORCED CSP from middleware; poweredByHeader is off', async () => {
+  const env = { NODE_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefgh.supabase.co', NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'synthetic.firebaseapp.com' };
+  const { poweredByHeader, rules } = await loadConfig(env);
   assert.equal(poweredByHeader, false);
   for (const pathname of ['/', '/sign-in', '/teacher/groups/00000000-0000-4000-8000-000000000001/attendance/00000000-0000-4000-8000-000000000002', '/api/auth/firebase/session']) {
     const h = headersFor(rules, pathname);
@@ -199,11 +212,14 @@ test('A9-05: every app page and route gets HSTS, X-Frame-Options, nosniff, Permi
     assert.equal(h['X-Frame-Options'], 'SAMEORIGIN', pathname);
     assert.equal(h['X-Content-Type-Options'], 'nosniff', pathname);
     assert.ok(h['Permissions-Policy'], pathname);
-    assert.ok(h['Content-Security-Policy-Report-Only'], pathname); assert.equal(h['Content-Security-Policy'], undefined, 'report-only: nothing is enforced');
+    assert.equal(h['Content-Security-Policy-Report-Only'], undefined, pathname); assert.equal(h['Content-Security-Policy'], undefined, 'not fixed at build time');
+    assert.ok(middlewareCsp(env, pathname), pathname + ' is enforced');
     assert.equal(h['Cache-Control'], undefined, 'the app pages\' caching is left to the routes and middleware');
     assert.equal(h['Referrer-Policy'], undefined, 'Referrer-Policy is left to middleware');
   }
-  const csp = headersFor(rules, '/')['Content-Security-Policy-Report-Only'];
+  const csp = middlewareCsp(env);
+  assert.doesNotMatch(csp, /unsafe-eval/, 'production never allows eval');
+  assert.match(middlewareCsp({ ...env, NODE_ENV: 'development' }), /script-src [^;]*'unsafe-eval'/, 'next dev needs it');
   const directive = name => csp.split('; ').find(d => d.startsWith(name + ' '));
   assert.equal(directive('frame-ancestors'), "frame-ancestors 'self'");
   assert.match(directive('connect-src'), /https:\/\/abcdefgh\.supabase\.co/); assert.match(directive('connect-src'), /https:\/\/identitytoolkit\.googleapis\.com/); assert.match(directive('connect-src'), /https:\/\/securetoken\.googleapis\.com/);
@@ -226,13 +242,13 @@ test('A9-05: camera, microphone, display-capture, fullscreen and autoplay are le
   const pp = h['Permissions-Policy'];
   for (const kept of ['camera', 'microphone', 'display-capture', 'fullscreen', 'autoplay']) assert.doesNotMatch(pp, new RegExp('(^|[ ,])' + kept + '='), kept + ' is not restricted');
   for (const off of ['geolocation', 'payment', 'usb', 'serial', 'bluetooth']) assert.match(pp, new RegExp('(^|[ ,])' + off + '=\\(\\)'), off + ' is off');
-  const csp = h['Content-Security-Policy-Report-Only'];
+  const csp = middlewareCsp(jitsiEnv, '/class/00000000-0000-4000-8000-000000000001');
   for (const name of ['frame-src', 'script-src', 'connect-src']) assert.ok(csp.split('; ').find(d => d.startsWith(name + ' ')).includes('https://meet.example.test'), name + ' names the Jitsi host');
   // The class page's iframe asks for exactly what the policy leaves alone.
   assert.match(read('server/services/live-class-provider.ts') + read('frontend/features/live-class/class-view.tsx'), /camera|microphone/);
   // A malformed or missing Jitsi address names nothing (the same rule as liveClassConfig).
   for (const env of [{ LIVE_CLASS_PROVIDER: 'jitsi', LIVE_CLASS_URL: 'http://meet.example.test' }, { LIVE_CLASS_PROVIDER: 'jitsi', LIVE_CLASS_URL: 'https://10.0.0.1' }, { LIVE_CLASS_URL: 'https://meet.example.test' }]) {
-    const csp2 = headersFor((await loadConfig(env)).rules, '/')['Content-Security-Policy-Report-Only'];
+    const csp2 = middlewareCsp(env);
     assert.doesNotMatch(csp2, /meet\.example\.test|10\.0\.0\.1/, JSON.stringify(env));
   }
 });
@@ -245,11 +261,11 @@ test('A9-05: /email-assets keeps its cache header; the public website pages keep
   const send = read(path.join(path.dirname(require.resolve('next/package.json')), 'dist/server/send-response.js'));
   assert.match(send, /const isHeaderPresent = typeof res\.getHeader\(name\) !== 'undefined';/);
   assert.match(send, /if \(headersWithMultipleValuesAllowed\.includes\(name\.toLowerCase\(\)\) \|\| !isHeaderPresent\)/);
-  // So the config sends NO X-Frame-Options and NO enforced Content-Security-Policy under /t/: the page's own DENY and strict CSP are the only ones.
+  // So neither the config nor middleware sends X-Frame-Options or a Content-Security-Policy under /t/: the page's own DENY and strict CSP are the only ones.
   for (const pathname of ['/t', '/t/synthetic-site', '/t/synthetic-site/courses/00000000-0000-4000-8000-000000000001']) {
     const h = headersFor(rules, pathname);
     assert.equal(h['X-Frame-Options'], undefined, pathname); assert.equal(h['Content-Security-Policy'], undefined, pathname);
-    assert.ok(h['Content-Security-Policy-Report-Only'], 'the report-only one is a different header, so both apply');
+    assert.equal(h['Content-Security-Policy-Report-Only'], undefined, pathname); assert.equal(middlewareCsp({}, pathname), undefined, 'middleware leaves the public pages their own policy');
     assert.equal(h['Strict-Transport-Security'], 'max-age=15552000');
   }
   const render = read('app/t/_render.tsx');
