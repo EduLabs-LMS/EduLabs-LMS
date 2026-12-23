@@ -1006,7 +1006,7 @@ Calls made while the owner was away, **to be confirmed by the owner**:
 - The Arabic words were added so the two languages keep the same keys; a partner should read them.
 
 
-## Speed pass 3: academic and website reads, Course Results (2026-12-23; branch `claude/rls-speed-03`, draft `20261231120000`, not applied)
+## Speed pass 3: academic and website reads, Course Results (2026-12-23; branch `claude/rls-speed-03`, draft `20261231130000`, not applied)
 
 - The five policies named for this job (`lesson_progress_select`, `segment_progress_read`, `course_staff_select`, `organization_memberships_select`,
   `media_assets_select`) were already rewritten by `20261227120000_my_scope_policies.sql`; they are left as they are.

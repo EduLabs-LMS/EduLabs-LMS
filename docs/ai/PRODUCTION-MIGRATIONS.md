@@ -109,7 +109,7 @@ here, so there is one place to check.
 | 76 | `20261229120000_visible_helpers_plan` | yes | `claude/rls-speed-02` | **no** | Suite `visible-helpers-plan.sql`. |
 | 77 | `20261230120000_teacher_pages_speed` | draft, not applied anywhere | `claude/speed-pages-v1` | **no** | Suite `teacher-pages-speed.sql`. Speed only. The app falls back to the old calls until it is applied, so either order is safe. |
 | 78 | `20261230130000_trusted_issuers` | draft, not applied anywhere | `claude/speed-pages-v1` | **no** | Suite `trusted-issuers.sql`. **Before anybody signs in on a new environment:** set its issuers (P1). Where it is applied on dev or staging nothing changes. |
-| 79 | `20261231120000_rls_speed_academics_reports` | draft, not applied anywhere | `claude/rls-speed-03` | **no** | Suite `rls-speed-academics.sql`. Speed only, the same answers; no app change and no data change. |
+| 79 | `20261231130000_rls_speed_academics_reports` | draft, not applied anywhere | `claude/rls-speed-03` | **no** | Suite `rls-speed-academics.sql`. Speed only, the same answers; no app change and no data change. |
 
 **Files 42 to 76 are flagged: they exist only on unmerged branches.** They are one chain, so merging `claude/rls-speed-02` brings all of
 them. `claude/teacher-v1` and `main` are both ancestors of it, so no migration conflict is expected. `integration/staging` is not an

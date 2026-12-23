@@ -15,7 +15,7 @@ test('migration: LF only, pinned as text, one transaction, in the registry with 
   const sha = crypto.createHash('sha256').update(sql).digest('hex');
   assert.ok(read('scripts/migrations.sha256').split('\n').includes(`${sha}  ${NAME}`), 'one line in scripts/migrations.sha256 pins this file');
   const files = fs.readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort();
-  assert.ok(files.includes(NAME), 'this migration stays registered; later migrations (20261231120000 on) follow it, so it is no longer pinned as the last');
+  assert.ok(files.includes(NAME), 'this migration stays registered; later migrations (20261231130000 on) follow it, so it is no longer pinned as the last');
   assert.ok(files.indexOf(NAME) === files.indexOf('20261230120000_teacher_pages_speed.sql') + 1, 'it keeps its place after the earlier files');
 });
 test('migration: what it creates and replaces, and nothing else', () => {

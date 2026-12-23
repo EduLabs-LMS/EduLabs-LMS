@@ -1,4 +1,4 @@
--- Disposable local PostgreSQL only. Synthetic people only; everything rolls back. Speed pass 3 (20261231120000_rls_speed_academics_reports.sql).
+-- Disposable local PostgreSQL only. Synthetic people only; everything rolls back. Speed pass 3 (20261231130000_rls_speed_academics_reports.sql).
 -- Proves that results are the same before and after, for allowed and refused callers:
 --  1. structure: the two new functions and their grants, the nine policies with no per-row helper;
 --  2. the nine tables: the rows each caller reads through the NEW policy are the rows the OLD expression accepts (the old helpers are
