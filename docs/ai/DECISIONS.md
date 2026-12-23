@@ -1025,3 +1025,32 @@ Calls made while the owner was away, **to be confirmed by the owner**:
   A message lists only the problems that are due, not every open one. The rule applies to every channel.
 - Matrix is sent without temporary files, and the record of what was told has a second place in `/run`, so a full disk can still be reported, once.
 - Setup and limits: [MATRIX-ALERTS.md](MATRIX-ALERTS.md). Not tried against a real homeserver.
+
+## Staff permissions (2026-12-23; branch `claude/staff-permissions-v1`, post-V1 job 8, draft `20261231140000`, not applied)
+
+MT's rule: permissions are fully customizable per person. Eight switches (take attendance, correct homework, release results, edit course content, manage
+students, manage staff, handle support tickets, see reports), three presets to start from (Co-teacher, Helper, Admin), backend only (the screen is for MT's
+UI partner).
+
+Calls made for MT (change any of them):
+- **A person with no permission record keeps exactly the old access.** The migration writes no record. A record appears when an owner or admin sets one or
+  an invitation is accepted; from then on the record alone decides for that person, granting and refusing. The old per-course assistant correct/release flags
+  and the old support staff list stop counting for them. The owner never has a record.
+- **Scope**: `space` (every course; the default of the presets) or `assigned` (the courses the person is assigned to and the groups they already staff).
+  Everyone in scope can view; the switches decide what they can change.
+- **"Manage staff" can be given to admins only**, because the rule says owner and admins add and remove teachers and assistants. To let a teacher do it, make
+  them an admin and switch off what they should not have. Only the owner invites, changes or removes an admin; nobody makes an owner; nobody changes their own
+  access; an admin cannot give a switch they do not have.
+- An admin with every switch on behaves as an admin everywhere. A narrowed admin is treated as a teacher by the older owner-or-admin checks, except the work of
+  a switch they hold (academics, website and storage with "edit content"; staff profiles with "manage staff"). So they do not see archived programs and subjects,
+  other people's membership rows or uploads directly.
+- An assistant given "edit course content" can edit the courses in scope but cannot create a course (the database has never allowed an assistant to own one).
+- Removing a person suspends their membership. Inviting them again starts clean: old group and course assignments are removed (courses they created stay theirs).
+- An invitation: 7 days, one use, only the invited verified email, dies if its sender loses the right to send it, never changes someone who is already staff.
+  **No email is sent**: the invite call returns the link once (`/staff-invitation#<secret>`); only its hash is stored.
+
+Not done, on purpose:
+- No screens, including the `/staff-invitation` page the link points to (UI partner; its middleware entry belongs with the page).
+- Sending invitation emails (not asked; needs the mail setup).
+- The existing screens' buttons still follow the role, so a narrowed person can see a button the database then refuses. The new screen work should hide them.
+- Applying the migration (needs MT).

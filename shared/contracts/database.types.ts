@@ -1952,6 +1952,10 @@ export type Database = {
       platform_rename_teaching_space: { Args: { p_organization_id: string; p_name: string }; Returns: Json }
       rename_my_teaching_space: { Args: { p_organization_id: string; p_name: string }; Returns: Json }
       accept_teacher_invitation: { Args: { p_token_hash: string }; Returns: Json }
+      staff_command: { Args: { p_action: string; p_organization_id: string; p_data?: Json }; Returns: Json }
+      staff_invitation_preview: { Args: { p_token_hash: string }; Returns: Json }
+      accept_staff_invitation: { Args: { p_token_hash: string }; Returns: Json }
+      staff_course_rights: { Args: { p_course_ids: string[] }; Returns: { course_id: string; can_edit: boolean }[] }
       platform_portal_overview: { Args: { p_limit?: number }; Returns: Json }
       platform_portal_detail: { Args: { p_organization_id: string }; Returns: Json }
       platform_record_invitation_delivery: { Args: { p_invitation_id: string; p_status: string; p_provider_ref?: string | null; p_failure?: string | null }; Returns: Json }

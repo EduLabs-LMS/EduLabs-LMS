@@ -65,7 +65,7 @@ test('course save maps the database function refusals: stale revision, invalid d
 });
 test('the repository saves a course through the one database function and never writes the table',async()=>{
  const calls=[];const client={rpc:async(name,args)=>{calls.push([name,args]);return {data:{id,updatedAt:'2026-10-10T15:00:01.000Z'},error:null};},from:()=>assert.fail('no direct table access')};
- const repository=load('server/repositories/teacher-course.ts',{'@/shared/teacher-course':model}).teacherCourseRepository(client,id);
+ const repository=load('server/repositories/teacher-course.ts',{'@/shared/teacher-course':model,'@/server/repositories/course-rights':load('server/repositories/course-rights.ts')}).teacherCourseRepository(client,id);
  const result=await repository.update(id,'2026-10-10T15:00:00.000Z',{title:'Physics',status:'published'});
  assert.equal(JSON.stringify(calls),JSON.stringify([['course_update',{p_course_id:id,p_revision:'2026-10-10T15:00:00.000Z',p_fields:{title:'Physics',status:'published'}}]]));
  assert.equal(result.data.id,id);assert.equal(result.error,null);

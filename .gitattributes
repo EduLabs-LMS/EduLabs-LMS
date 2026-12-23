@@ -70,3 +70,4 @@ supabase/migrations/20261229120000_visible_helpers_plan.sql -text
 supabase/migrations/20261230120000_teacher_pages_speed.sql -text
 supabase/migrations/20261230130000_trusted_issuers.sql -text
 supabase/migrations/20261231130000_rls_speed_academics_reports.sql -text
+supabase/migrations/20261231140000_staff_permissions.sql -text

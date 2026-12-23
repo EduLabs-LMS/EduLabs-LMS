@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/shared/contracts/database.types';
 import { canEditTeacherCourse } from '@/shared/teacher-course';
+import { courseEditRight } from '@/server/repositories/course-rights';
 export function teacherCourseRepository(client: SupabaseClient<Database>, userId: string) {
   return {
     async editable(id: string) {
@@ -9,6 +10,8 @@ export function teacherCourseRepository(client: SupabaseClient<Database>, userId
       if (result.error) throw new Error('Course lookup failed');
       if (!result.data) return null;
       const course = result.data;
+      const right = await courseEditRight(client, id);
+      if (right !== null) return right ? course : null;
       const [membership,staff] = await Promise.all([
         client.from('organization_memberships').select('role,status').eq('organization_id',course.organization_id).eq('user_id',userId).maybeSingle(),
         client.from('course_staff').select('role').eq('course_id',id).eq('user_id',userId).maybeSingle(),

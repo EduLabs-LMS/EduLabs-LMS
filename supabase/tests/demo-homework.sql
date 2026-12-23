@@ -47,10 +47,10 @@ insert into public.organization_memberships(organization_id,user_id,role,status,
 insert into private.demo_spaces(organization_id,marked_by) values(pg_temp.key('org'),pg_temp.uid('admin'));
 
 -- 1. Fill: seed version 8 (the version 5 homework, plus the version 6 one).
-select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',12,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'fill reports seed version 12 and five homework');
-select pg_temp.ok((select seed_version=12 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 12');
+select pg_temp.ok(private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))=jsonb_build_object('seedVersion',13,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'fill reports seed version 12 and five homework');
+select pg_temp.ok((select seed_version=13 from private.demo_spaces where organization_id=pg_temp.key('org')),'the space stores seed version 12');
 set local role authenticated; select pg_temp.claim('admin');
-select pg_temp.ok((public.platform_demo_status(pg_temp.key('org'))->>'latestSeedVersion')::int=12,'the status reports seed version 12 as the latest');
+select pg_temp.ok((public.platform_demo_status(pg_temp.key('org'))->>'latestSeedVersion')::int=13,'the status reports seed version 12 as the latest');
 reset role;
 insert into dh_ids select 'course',id from public.courses where organization_id=pg_temp.key('org') and status='published';
 insert into dh_ids select 'off',o.id from public.course_offerings o where o.course_id=pg_temp.key('course');
@@ -176,7 +176,7 @@ select pg_temp.ok(exists(select 1 from public.profiles where id=pg_temp.uid('rea
 
 -- 6. Fill again, then a plain Clear removes exactly the recorded rows.
 select pg_temp.ok((private.demo_fill_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'homework')::int=5,'the space fills again with five homework');
-select pg_temp.ok((private.demo_clear_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'removedRows')::int=1525,'a plain Clear removes exactly the 1568 rows (800 recorded before seed version 7, plus the 767 exam rows and the seed version 10 Session) (seed version 12 adds one recorded membership: the student move) [seed version 12: 44 rows fewer than the number in this text, the 22 photo uploads and their 22 links are gone]');
+select pg_temp.ok((private.demo_clear_core(pg_temp.key('org'),pg_temp.uid('admin'))->>'removedRows')::int=1529,'a plain Clear removes exactly the 1568 rows (800 recorded before seed version 7, plus the 767 exam rows and the seed version 10 Session) (seed version 12 adds one recorded membership: the student move) [seed version 12: 44 rows fewer than the number in this text, the 22 photo uploads and their 22 links are gone] [seed version 13 adds 4 rows: 3 demo staff and 1 invitation]');
 
 -- 7. The seed helpers are not callable by anyone else.
 select pg_temp.ok((select bool_and(not has_function_privilege(r,f,'execute')) from unnest(array['anon','authenticated','service_role']) r,

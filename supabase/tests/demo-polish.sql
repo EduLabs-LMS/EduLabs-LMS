@@ -69,21 +69,21 @@ insert into private.teacher_invitations(organization_id,email,token_hash,status,
 set local role authenticated; select pg_temp.claim('admin');
 select pg_temp.ok((public.platform_set_demo_space(pg_temp.id('org_a'),true)->>'demo')::boolean,'space A is marked');
 select pg_temp.ok((public.platform_set_demo_space(pg_temp.id('org_b'),true)->>'demo')::boolean,'space B is marked');
-select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_a'))->>'latestSeedVersion')::int=12,'the status reports seed version 12 as the latest');
+select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_a'))->>'latestSeedVersion')::int=13,'the status reports seed version 12 as the latest');
 reset role;
 
 
 -- A. Before any Fill: the status carries the age field and the version.
 set local role authenticated; select pg_temp.claim('admin');
-select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_a'))->>'latestSeedVersion')::int=12 and (public.platform_demo_status(pg_temp.id('org_a'))->>'filledDaysAgo') is null,'an empty demo space: latest 12 and no age');
-select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_c'))->>'latestSeedVersion')::int=12,'a space that is not a demo space reports 12 as the latest too');
+select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_a'))->>'latestSeedVersion')::int=13 and (public.platform_demo_status(pg_temp.id('org_a'))->>'filledDaysAgo') is null,'an empty demo space: latest 12 and no age');
+select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_c'))->>'latestSeedVersion')::int=13,'a space that is not a demo space reports 12 as the latest too');
 reset role;
 
 -- 1. Fill: version 12, the same counts as before (the notices and photos are not in the reply's counts).
 select set_config('dn.a_fill',private.demo_fill_core(pg_temp.id('org_a'),(select id from dn_users where label='admin'))::text,true);
 select private.demo_fill_core(pg_temp.id('org_b'),(select id from dn_users where label='admin'));
-select pg_temp.ok(current_setting('dn.a_fill')::jsonb=jsonb_build_object('seedVersion',12,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'Fill reports seed version 12 with the old counts');
-select pg_temp.ok((select seed_version=12 from private.demo_spaces where organization_id=pg_temp.id('org_a')) and (select (detail->>'seedVersion')::int=12 and (detail->>'notifications')::int=3 from private.platform_audit where organization_id=pg_temp.id('org_a') and action='demo.fill' order by id desc limit 1),'the space and the audit row say 12, with 3 notifications');
+select pg_temp.ok(current_setting('dn.a_fill')::jsonb=jsonb_build_object('seedVersion',13,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5),'Fill reports seed version 12 with the old counts');
+select pg_temp.ok((select seed_version=13 from private.demo_spaces where organization_id=pg_temp.id('org_a')) and (select (detail->>'seedVersion')::int=13 and (detail->>'notifications')::int=3 from private.platform_audit where organization_id=pg_temp.id('org_a') and action='demo.fill' order by id desc limit 1),'the space and the audit row say 12, with 3 notifications');
 
 -- 2. A8-10: the notices.
 select pg_temp.ok((select count(*)=0 from public.notifications where recipient_id=pg_temp.user('teacher')),'the real owner''s bell has no demo notice');
@@ -136,9 +136,9 @@ select pg_temp.ok(count(*)=0,'a refused Refresh changed nothing (the same demo s
 set local role authenticated; select pg_temp.claim('admin');
 select set_config('dn.refresh',public.platform_demo_refresh(pg_temp.id('org_a'))::text,true);
 reset role;
-select pg_temp.ok(current_setting('dn.refresh')::jsonb=jsonb_build_object('seedVersion',12,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5,'removedRows',(current_setting('dn.refresh')::jsonb->>'removedRows')::int) and (current_setting('dn.refresh')::jsonb->>'removedRows')::int>0,'Refresh answers with the Fill counts and the rows removed');
+select pg_temp.ok(current_setting('dn.refresh')::jsonb=jsonb_build_object('seedVersion',13,'courses',2,'lessons',6,'groups',2,'sessions',10,'students',28,'homework',5,'exams',5,'removedRows',(current_setting('dn.refresh')::jsonb->>'removedRows')::int) and (current_setting('dn.refresh')::jsonb->>'removedRows')::int>0,'Refresh answers with the Fill counts and the rows removed');
 select pg_temp.ok((select count(*)=28 and bool_and(row_id::text<>all(string_to_array(trim(both '{}' from current_setting('dn.old_students')),','))) from private.demo_seed_rows where organization_id=pg_temp.id('org_a') and table_name='profiles'),'28 new demo students: the old ones are gone');
-select pg_temp.ok((select filled_at>current_setting('dn.old_fill')::timestamptz and seed_version=12 from private.demo_spaces where organization_id=pg_temp.id('org_a')),'the fill time moved on');
+select pg_temp.ok((select filled_at>current_setting('dn.old_fill')::timestamptz and seed_version=13 from private.demo_spaces where organization_id=pg_temp.id('org_a')),'the fill time moved on');
 select pg_temp.ok((select count(*)=current_setting('dn.audit0')::int+2 from private.platform_audit where organization_id=pg_temp.id('org_a') and action in ('demo.clear','demo.fill')),'one Clear row and one Fill row were audited');
 set local role authenticated; select pg_temp.claim('admin');
 select pg_temp.ok((public.platform_demo_status(pg_temp.id('org_a'))->>'filledDaysAgo')::int=0,'after Refresh the age is 0 again');
@@ -178,7 +178,7 @@ select pg_temp.ok((private.demo_clear_core(pg_temp.id('org_a'),(select id from d
 select pg_temp.ok(not exists(select 1 from private.notification_events where event_key like 'demo:'||pg_temp.id('org_a')::text||':%') and not exists(select 1 from public.notifications n where n.recipient_id=any(pg_temp.demo_profiles(pg_temp.id('org_a'))))
  and pg_temp.leftover(pg_temp.id('org_a'))='0/0/0/0/0/0/0/0/0/0/0/0','every notice, photo row and seed row of space A is gone');
 select pg_temp.ok((select count(*)=3 from private.notification_events where event_key like 'demo:'||pg_temp.id('org_b')::text||':%'),'space B keeps its three');
-select pg_temp.ok((private.demo_fill_core(pg_temp.id('org_a'),(select id from dn_users where label='admin'))->>'seedVersion')::int=12,'a cleared space fills again at 12');
+select pg_temp.ok((private.demo_fill_core(pg_temp.id('org_a'),(select id from dn_users where label='admin'))->>'seedVersion')::int=13,'a cleared space fills again at 12');
 
 -- 8. The functions: grants, settings.
 select pg_temp.ok(has_function_privilege('authenticated','public.platform_demo_refresh(uuid)','execute') and has_function_privilege('authenticated','private.platform_demo_refresh(uuid)','execute')

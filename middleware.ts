@@ -47,6 +47,8 @@ function route(request: NextRequest, event: NextFetchEvent) {
   // One lesson's editor: exactly /teacher/settings/courses/<uuid>/lessons/<uuid>, nothing beside or under it. Its titles, notes and files stay out of caches and referrers.
   if (/^\/teacher\/settings\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
   if (/^\/api\/teacher\/(academics|organizations|space|courses(?:\/[0-9a-f-]{36}(?:\/content)?)?)$/.test(path)) return NextResponse.next();
+  // Staff of a teaching space: the list and changes (the database decides who may), and reading or accepting a staff invitation. Exact paths only.
+  if (path === '/api/teacher/staff' || path === '/api/staff-invitations/preview' || path === '/api/staff-invitations/accept') return NextResponse.next();
   // The Helper: the caller's own first-run walkthrough outcome (done, skipped, or cleared to see it again). Exact path only.
   if (path === '/api/teacher/walkthrough') return NextResponse.next();
   // The lesson editor's read and write (one lesson). Exact path only.
