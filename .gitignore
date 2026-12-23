@@ -63,3 +63,6 @@ application_default_credentials.json
 # EduLabs Jitsi web build: release tarballs copied next to its Dockerfile (the cache and output live in /.local/).
 /infra/jitsi/web-build/*.tar.gz
 /infra/jitsi/web-build/*.tar.gz.sha256
+
+# R2 copy reports (object paths); docs/ai/R2-STORAGE.md
+r2-*.json

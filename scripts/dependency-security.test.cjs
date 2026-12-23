@@ -56,6 +56,7 @@ test('Supabase client awaits request cookies and passes only the publishable key
     '@/shared/website-routes': load('shared/website-routes.ts', {}),
     '@/shared/public-website': load('shared/public-website.ts', { zod: require('zod') }),
     '@/server/services/firebase-auth': {},
+    '@/server/storage/r2': { withR2: client => client },
     'next/headers': { cookies: async () => ({ getAll: () => [{ name: 'session', value: 'test' }], set: (...args) => writes.push(args) }) },
     '@/shared/supabase-config': { getSupabaseConfig: () => ({ url: 'https://example.supabase.co', publishableKey: 'sb_publishable_test' }) },
     '@supabase/ssr': { createServerClient: (url, key, options) => { config = { url, key, options }; return { scoped: true }; } },
