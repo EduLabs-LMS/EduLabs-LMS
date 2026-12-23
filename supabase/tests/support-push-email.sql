@@ -14,13 +14,13 @@ create function pg_temp.uid(n integer) returns uuid language sql as $$select ('1
 -- ===== 1. Pins =====
 create temp table sp_md5(sig text primary key,md5 text not null);
 insert into sp_md5 values
-  ('private.emit_support_staff_notice(uuid,uuid,uuid,uuid)','bcea41e57ab03412391ce7603e4201aa'),
+  ('private.emit_support_staff_notice(uuid,uuid,uuid,uuid)','e42327173e3eeeb4e01738a849bc15dd'),
   ('private.notification_command(text,jsonb)','8777d10bdd5a29cfec0bc8bd2bd39955'),
   ('private.notification_link(uuid,uuid)','1185b299f13a3e4eb8c013725b525ec3'),
   ('private.notification_opens(uuid,uuid)','23f02e91ceec25941d774d8a3d38d04f'),
   ('private.platform_record_invitation_delivery(uuid,text,text,text)','e9599d06f5ef2494e1bc49250a0d9ac5'),
   ('private.platform_support_operator(uuid,boolean)','a0e464826e1002b927e2afdc07b2273a'),
-  ('private.support_command(text,uuid,integer,uuid,jsonb)','aa81de76f59b35de2dbbacb00c71d9f1'),
+  ('private.support_command(text,uuid,integer,uuid,jsonb)','a1ef65193581749d5384c1ddb166351b'),
   ('public.platform_support_operator(uuid,boolean)','3ea19d95bcf799be0d2b8d4420ad5270');
 do $$ declare bad text;begin
  select string_agg(t.sig||' is '||md5(replace(pg_get_functiondef(to_regprocedure(t.sig)),chr(13),'')),'; ') into bad from sp_md5 t where t.md5<>md5(replace(pg_get_functiondef(to_regprocedure(t.sig)),chr(13),''));

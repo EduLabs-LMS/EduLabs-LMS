@@ -1,6 +1,7 @@
 import 'server-only';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { canEditTeacherCourse } from '@/shared/teacher-course';
+import { courseEditRight } from '@/server/repositories/course-rights';
 import type { AcademicProgram, AcademicStage, AcademicPage, AcademicWrite, Classification } from '@/shared/contracts/academics';
 
 export const academicFailure = (message: string, status: number) => Object.assign(new Error(message), { status });
@@ -22,6 +23,9 @@ export async function academicService(userId: string, organizationId: string) {
  const canManage = ['owner','admin'].includes(membership[0].role);
  async function editable(courseId: string) {
   const courses = await academicResult(client.from('courses').select('id').eq('id',courseId).eq('organization_id',organizationId).limit(1));
+  const right = courses[0] ? await courseEditRight(client, courseId) : false;
+  if (right === true) return;
+  if (right === false) throw academicFailure('Course editing is not permitted.',403);
   const staff = await academicResult(client.from('course_staff').select('role').eq('course_id',courseId).eq('user_id',userId).limit(1));
   if (!courses[0] || !canEditTeacherCourse(membership[0],staff[0] ?? null)) throw academicFailure('Course editing is not permitted.',403);
  }

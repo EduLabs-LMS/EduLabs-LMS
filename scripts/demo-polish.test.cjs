@@ -38,7 +38,7 @@ test('registrations: the suite, the migration registry, .gitattributes, the cont
   assert.ok(fs.existsSync('supabase/tests/demo-polish.sql'));
   assert.equal(read('scripts/migrations.sha256').split('\n').filter(l => l.endsWith('  20261225120000_demo_polish.sql')).length, 1, 'exactly one registry line');
   assert.match(read('.gitattributes'), /^supabase\/migrations\/20261225120000_demo_polish\.sql -text$/m);
-  assert.match(read('shared/contracts/platform-demo.ts'), /latestDemoSeedVersion = 12;/);
+  assert.match(read('shared/contracts/platform-demo.ts'), /latestDemoSeedVersion = 13;/);
   assert.match(read('docs/ai/DEMO_DATA.md'), /^\| Demo polish \| `demo_polish` \| 12 \| /m);
 });
 test('the admin screen has Refresh with its words in English and Arabic', () => {

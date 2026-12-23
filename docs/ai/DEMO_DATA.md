@@ -50,8 +50,9 @@ highest version in this table is the **latest seed version**.
 | Helper (first-run walkthrough) | `helper` | 10 | Nothing is created. Fill deletes the first-run walkthrough row (`public.user_walkthroughs`) of every active owner of the space, so its teacher sees the walkthrough on the next sign-in (migration `20261213120000_helper.sql`, see "The Helper and demo spaces") |
 | Moving a student between Groups | `student_move` | 11 | Demo Student 14 moved from Demo Group 1 to Demo Group 2 fourteen days before the Fill, with a reason: the Group 1 membership ends, a Group 2 membership starts (recorded), both Groups' history shows it (migration `20261214120000_student_move.sql`, see "Demo student move") |
 | Demo polish | `demo_polish` | 12 | No new rows. The five owner notices become three notices for Demo Student 1 that open (a lesson, a released result, a released correction); the 22 file-less photo rows are gone (text-only answers, one deleted photo row stays); the status shows "filled N days ago" and Refresh clears and fills in one step (migration `20261225120000_demo_polish.sql`, see "Demo polish") |
+| Staff and their permissions | `staff` | 13 | Three staff members who cannot sign in ("Demo Co-teacher", "Demo Helper" assigned to the Physics course, "Demo Admin" without "manage staff"), each with a permission record, and one pending invitation for `demo.assistant@example.invalid` whose link nobody holds (migration `20261231140000_staff_permissions.sql`, draft) |
 
-Tables the seed may write (the `table_name` check of `private.demo_seed_rows`): `courses`, `course_modules`, `lessons`,
+Tables the seed may write (the `table_name` check of `private.demo_seed_rows`): `organization_memberships` and `staff_invitations` (from seed version 13), `courses`, `course_modules`, `lessons`,
 `course_offerings`, `study_groups`, `group_staff`, `group_sessions`, and from seed version 2 (migration
 `20261030120000_demo_students.sql`) `profiles`, `enrollments`, `group_memberships`, and from seed version 5 (draft migration
 `20261109120000_homework_teacher_rules.sql`) `homework_assignments`, `homework_questions`, `homework_options`, `homework_keys`,
@@ -170,6 +171,15 @@ The same migration also lets a DRAFT exam keep unfinished questions (see DECISIO
 - **Clear** is not replaced. It removes every membership and history row of the demo Groups, so it removes the move too.
 - `demo_fill_core` is the seed 10 body (`20261213120000`) with that one block before the version is stored, and stores, reports and audits
   version 11; `platform_demo_status` reports 11 as the latest. Fill reports the same counts as version 10.
+
+## Demo staff (seed version 13, draft migration `20261231140000_staff_permissions.sql`, not applied anywhere)
+
+- **Fill** adds three profiles with no sign-in, their memberships (teacher, assistant, admin) and their records in `private.staff_permissions`,
+  one `course_staff` row (the helper, Physics course) and one row in `private.staff_invitations`. Only a random hash is stored for the
+  invitation, so no link to it exists. `demo_seed_rows` records the three memberships (`organization_memberships`) and the invitation
+  (`staff_invitations`), module `staff`: 4 recorded rows.
+- **Clear** removes the recorded invitation and the recorded members' profiles (their memberships, records and staff rows go with them).
+  A person the teacher really invited is not recorded and stays.
 
 ## Demo notifications (seed version 3)
 

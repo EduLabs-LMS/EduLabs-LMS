@@ -772,3 +772,9 @@ Measure first. The tools are local and use nothing real:
 
 `scripts/matrix-alerts.test.cjs` (part of `npm test`; needs bash and curl): `infra/alert.sh` and `infra/monitor.sh` run with the real `curl` against a mock
 homeserver on 127.0.0.1, with stand-in `docker` and `df`. No real server or token.
+
+## Staff permissions
+
+`LMS_SQL_ONLY=staff-permissions` runs `supabase/tests/staff-permissions.sql` (each switch allowed and refused, presets, scope, owner/admin rules, invitations)
+and `scripts/staff-permissions-landing.cjs`, which builds a database from the migrations before `20261231140000`, records what every person can do and read,
+applies that one file and requires the record to be identical. Server side: `scripts/staff-permissions.test.cjs`.
