@@ -767,3 +767,8 @@ Measure first. The tools are local and use nothing real:
   with an `organization_id` that a member of one space can see in another (0 in 14 tables for three people). Re-run them before a release; a new migration can break any of them.
 - `npm audit --omit=dev` must show no critical or high finding except the one in `SECURITY-REVIEW-V1.md` (zod, M-2).
 - `scripts/security-review.test.cjs` (5 tests): the bounded body reader and its two users, no unbounded body read under `server/` or `app/`, Next 15.5.31 or later, no key-shaped string in the sample env files.
+
+## Matrix alerts (`claude/matrix-alerts-v1`)
+
+`scripts/matrix-alerts.test.cjs` (part of `npm test`; needs bash and curl): `infra/alert.sh` and `infra/monitor.sh` run with the real `curl` against a mock
+homeserver on 127.0.0.1, with stand-in `docker` and `df`. No real server or token.

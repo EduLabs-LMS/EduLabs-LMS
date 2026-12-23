@@ -215,7 +215,7 @@ site; decide whether production keeps it (removing it is a Caddyfile change in t
 `NOTIFICATION_WORKER_PUSH=false`, `WORKER_RETENTION=on`, `WORKER_STORAGE_MODE=report`. The service-role key is only in
 `notification-worker.key`; the web app never gets it.
 
-**`monitor.env`**: `EDULABS_WORKER_EXPECTED=true` (once the worker runs), `BREVO_API_KEY`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` and/or
+**`monitor.env`**: `EDULABS_WORKER_EXPECTED=true` (once the worker runs), `MATRIX_HOMESERVER_URL`, `MATRIX_ROOM_ID`, `MATRIX_ACCESS_TOKEN` (alerts to Matrix, setup in [MATRIX-ALERTS.md](MATRIX-ALERTS.md)); without those, `BREVO_API_KEY`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` and/or
 `ALERT_WEBHOOK_URL`.
 
 ### D2. Build

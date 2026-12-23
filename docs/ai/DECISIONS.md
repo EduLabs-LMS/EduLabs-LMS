@@ -1016,3 +1016,12 @@ Calls made while the owner was away, **to be confirmed by the owner**:
 - Not changed: `support_tickets_read`, `support_messages_read`, `notifications_read` (not asked for; their reads are paged) and the storage policies.
 - Local timings (disposable PostgreSQL 17, one machine; not hosted), before -> after: Course Results "Whole course" 7.5 s -> 0.6 s (2,000 students,
   one year) and 23 s -> 2.1 s (three years); 200 stages 260-460 ms -> 2 ms; 200 course-stage rows 0.4-1.1 s -> 3 ms; 100 subjects 70-150 ms -> 1 ms.
+
+## Server alerts to Matrix (2026-12-23; branch `claude/matrix-alerts-v1`, post-V1 job 25)
+
+- With `MATRIX_HOMESERVER_URL`, `MATRIX_ROOM_ID` and `MATRIX_ACCESS_TOKEN` set, the monitor's alerts go to Matrix and not by e-mail; e-mail stays for when
+  Matrix is not set up. A failed Matrix send does not fall back to e-mail (not asked for); it is tried again. The webhook channel is unchanged.
+- "One message per problem per hour" counts recovery messages too, so a recovery can be told up to an hour late, and `ALERT_REPEAT_HOURS` below 1 means 1.
+  A message lists only the problems that are due, not every open one. The rule applies to every channel.
+- Matrix is sent without temporary files, and the record of what was told has a second place in `/run`, so a full disk can still be reported, once.
+- Setup and limits: [MATRIX-ALERTS.md](MATRIX-ALERTS.md). Not tried against a real homeserver.
