@@ -15,7 +15,8 @@ test('migration: LF only, pinned as text, one transaction, in the registry with 
   const sha = crypto.createHash('sha256').update(sql).digest('hex');
   assert.ok(read('scripts/migrations.sha256').split('\n').includes(`${sha}  ${NAME}`), 'one line in scripts/migrations.sha256 pins this file');
   const files = fs.readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort();
-  assert.equal(files[files.length - 1], NAME, 'it is the last migration');
+  // It was the last when written; claude/r2-storage-v2 adds one draft after it (scripts/r2-storage.test.cjs holds that one to being last).
+  assert.deepEqual(files.slice(files.indexOf(NAME)), [NAME, '20261231120000_r2_only_storage.sql']);
 });
 test('migration: what it creates and replaces, and nothing else', () => {
   assert.deepEqual([...c.matchAll(/create (?:or replace )?function ([a-z_.]+)\(/gi)].map(m => m[1]),

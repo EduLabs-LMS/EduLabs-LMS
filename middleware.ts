@@ -41,6 +41,8 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   // Students: the list, Invite students and one student page, exact paths only. Names are on these pages, so they are kept out of caches and referrers.
   if (path === '/teacher/students' || path === '/teacher/students/invite' || /^\/teacher\/students\/[0-9a-f-]{36}$/.test(path)) {const response=NextResponse.next();response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Cache-Control','private, no-store');return response;}
   if (path === '/api/personalization') return NextResponse.next();
+  // Where the browser sends a file (R2 or Supabase). Exact path only; the handler authorizes in PostgreSQL.
+  if (path === '/api/storage/upload-url') return NextResponse.next();
   if (path === '/api/learning-overview') return NextResponse.next();
   // A student's lesson page addressed by the lesson id (a lesson with homework and no part). Exact path only.
   if (/^\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) return NextResponse.next();

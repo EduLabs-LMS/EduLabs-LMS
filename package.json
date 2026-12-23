@@ -23,6 +23,7 @@
 		"test:security-smoke": "node scripts/security-smoke.cjs",
 		"test:firebase": "node --test scripts/firebase-auth.test.cjs scripts/website.test.cjs scripts/teacher-course.test.cjs",
 		"test:r2": "node --test scripts/r2-emulator.test.cjs",
+		"test:r2-sql": "node scripts/r2-sql.cjs",
 		"r2:copy": "node scripts/r2-copy.cjs",
 		"test:firebase-public": "node scripts/firebase-public-smoke.cjs",
 		"test:firebase-tenant": "node scripts/firebase-tenant-http.cjs",

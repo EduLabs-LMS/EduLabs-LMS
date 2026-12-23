@@ -1,4 +1,5 @@
 'use client';
+import { uploadedToR2 } from '@/frontend/lib/r2-upload';
 import { getSupabaseBrowserClient } from '@/frontend/lib/supabase';
 import { lessonFileFormats,lessonUploadIntent } from '@/shared/contracts/lessons';
 
@@ -10,8 +11,10 @@ export async function uploadLessonFile(courseId:string,file:File) {
  async function request(action:string,body:unknown){const r=await fetch(`/api/learning/${courseId}/${action}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const v=await r.json();if(!r.ok)throw new Error(v.error||'Upload failed');return v;}
  const intent=await request('upload-intent',input);
  try {
-  const result=await getSupabaseBrowserClient().storage.from('lms-course-media').upload(intent.path,file,{contentType:input.mime,upsert:false});
-  if(result.error)throw new Error('Storage upload failed. Retry the file.');
+  if(!await uploadedToR2('lms-course-media',intent.path,file)){
+   const result=await getSupabaseBrowserClient().storage.from('lms-course-media').upload(intent.path,file,{contentType:input.mime,upsert:false});
+   if(result.error)throw new Error('Storage upload failed. Retry the file.');
+  }
   return await request('finish-upload',{id:intent.id});
  }catch(e){try{await request('cleanup',{id:intent.id});}catch{throw new Error(`Upload failed; exact asset ${intent.id} retained for trusted cleanup.`);}throw e;}
 }

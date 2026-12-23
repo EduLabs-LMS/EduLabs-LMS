@@ -22,6 +22,8 @@ async function main() {
     const secret = process.env.LMS_MAINTENANCE_SECRET_KEY;
     if (!secret) throw new Error('Operator-only maintenance credential required for Storage API');
     const client = createClient(`https://${ref}.supabase.co`, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+    // R2 copies go with the originals (docs/ai/R2-STORAGE.md); nothing happens while R2 is off.
+    const r2 = require('./notification-dispatch.cjs').r2Remover(process.env);
     let cleaned = 0;
     for (const { id } of candidates) {
       // UPDATE locks the row and rechecks status/references. Future references
@@ -33,6 +35,7 @@ async function main() {
       if (!claimed.length) continue;
       const { error } = await client.storage.from(claimed[0].bucket).remove([claimed[0].object_path]);
       if (error) throw new Error('Storage cleanup failed; archived metadata retained for retry');
+      if (r2) await r2(client, claimed[0].bucket, [claimed[0].object_path]);
       cleaned++;
     }
     let homeworkRemoved = 0;
@@ -40,6 +43,7 @@ async function main() {
       const chunk = deletedHomework.slice(i, i + 100).map(r => r.path);
       const { data, error } = await client.storage.from('lms-homework').remove(chunk);
       if (error) throw new Error('Homework Storage cleanup failed; deleted rows retained for retry');
+      if (r2) await r2(client, 'lms-homework', chunk);
       homeworkRemoved += data?.length ?? 0;
     }
     console.log(JSON.stringify({ cleaned, homeworkRemoved, metadataDeleted: 0 }));

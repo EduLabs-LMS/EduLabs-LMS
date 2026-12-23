@@ -118,6 +118,7 @@ select pg_temp.ok(not exists(select 1 from pg_constraint k,lea_words w where k.c
 select pg_temp.ok(not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.prosrc like '%lms-submissions%' and p.proname not in ('can_download_media','can_view_media')),'no function in public or private is left with an lms-submissions branch (the download and view helpers keep their generic bucket test)');
 
 -- ===== 4. The exam_* functions of the new exam system are untouched =====
+-- 20261231120000 (R2 storage): private.exam_upload reads private.object_facts in place of storage.objects; nothing else in it changed.
 create temp table lea_exam_md5(sig text primary key,md5 text not null);
 insert into lea_exam_md5 values
  ('public.exam_get(uuid,uuid)','f07881e35afa461c43462277eac36a39'),
@@ -172,7 +173,7 @@ insert into lea_exam_md5 values
  ('private.exam_student_list()','535d961e35a59e759a484b3e1e67fdc2'),
  ('private.exam_student_window(uuid,uuid)','4db8e4d660d9052dcb7cab4aa80b6994'),
  ('private.exam_taker(uuid)','6fc1d176dbeeaf04c05b937d302fd9bd'),
- ('private.exam_upload(uuid,text,uuid,jsonb)','7d9fbfc2eb24c91ac1828666a248191f'),
+ ('private.exam_upload(uuid,text,uuid,jsonb)','83d7ceaa0a5f03394df85c079d079901'),
  -- exam_upload_visible was replaced again, for its plan only, by 20261229120000_visible_helpers_plan.sql (it was e73a7f4276448d95bd3d122c32b5c931).
  ('private.exam_upload_visible(uuid)','c217c1b26dad3d183a76a704172aa827'),
  ('private.exam_user_windows(uuid)','cadb09dc47a6928ee25680d9312f235d'),

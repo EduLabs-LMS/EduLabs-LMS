@@ -6,7 +6,7 @@ import { createHash, createHmac } from 'node:crypto';
  * Version 4). No SDK: five operations and one signature.
  */
 export interface S3Config { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string }
-export interface StoredObject { size: number; sha256: string | null; sourceTag: string | null }
+export interface StoredObject { size: number; sha256: string | null; sourceTag: string | null; contentType?: string | null }
 export interface ListedObject { key: string; size: number; modified: number }
 
 const REGION = 'auto';
@@ -39,6 +39,24 @@ export function presignUrl(o: { origin: string; host: string; path: string; acce
   return `${o.origin}${o.path}?${params}&X-Amz-Signature=${signature(o.secretAccessKey, at, region, canonical)}`;
 }
 
+/**
+ * A PUT link for exactly one new object: the size, the type and "only if nothing is there" are part of the signature, so
+ * the holder cannot send a larger file, another type, or overwrite. Returns the headers the upload must carry.
+ */
+export function presignPutUrl(o: { origin: string; host: string; path: string; accessKeyId: string; secretAccessKey: string; seconds: number; now: Date; size: number; contentType: string }): { url: string; headers: Record<string, string> } {
+  const at = stamp(o.now);
+  const signed = 'content-length;content-type;host;if-none-match';
+  const params = query([
+    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'], ['X-Amz-Credential', `${o.accessKeyId}/${at.slice(0, 8)}/${REGION}/s3/aws4_request`],
+    ['X-Amz-Date', at], ['X-Amz-Expires', String(o.seconds)], ['X-Amz-SignedHeaders', signed],
+  ]);
+  const canonical = `PUT\n${o.path}\n${params}\ncontent-length:${o.size}\ncontent-type:${o.contentType}\nhost:${o.host}\nif-none-match:*\n\n${signed}\nUNSIGNED-PAYLOAD`;
+  return {
+    url: `${o.origin}${o.path}?${params}&X-Amz-Signature=${signature(o.secretAccessKey, at, REGION, canonical)}`,
+    headers: { 'Content-Type': o.contentType, 'If-None-Match': '*' }, // the browser sets Content-Length itself
+  };
+}
+
 export function createS3(config: S3Config, fetcher: typeof fetch = fetch, clock: () => Date = () => new Date()) {
   const base = new URL(config.endpoint);
   const root = `${base.pathname.replace(/\/$/, '')}/${encode(config.bucket)}`;
@@ -60,17 +78,19 @@ export function createS3(config: S3Config, fetcher: typeof fetch = fetch, clock:
   const failed = (what: string, status: number) => new Error(`R2 ${what} failed (HTTP ${status})`);
 
   return {
+    presignPut: (key: string, seconds: number, size: number, contentType: string) => presignPutUrl({ origin: base.origin, host: base.host, path: pathOf(key), accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey, seconds, now: clock(), size, contentType }),
     presign: (key: string, seconds: number) => presignUrl({ origin: base.origin, host: base.host, path: pathOf(key), accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey, seconds, now: clock() }),
     async head(key: string): Promise<StoredObject | null> {
       const res = await request('HEAD', key);
       if (res.status === 404) return null;
       if (!res.ok) throw failed('head', res.status);
-      return { size: Number(res.headers.get('content-length')), sha256: res.headers.get('x-amz-meta-sha256'), sourceTag: res.headers.get('x-amz-meta-source-tag') };
+      return { size: Number(res.headers.get('content-length')), sha256: res.headers.get('x-amz-meta-sha256'), sourceTag: res.headers.get('x-amz-meta-source-tag'), contentType: res.headers.get('content-type') };
     },
-    async put(key: string, bytes: Uint8Array, contentType: string, meta: { sourceTag?: string } = {}): Promise<void> {
+    /** `onlyNew`: fail (HTTP 412) rather than overwrite. */
+    async put(key: string, bytes: Uint8Array, contentType: string, meta: { sourceTag?: string; onlyNew?: boolean } = {}): Promise<void> {
       const res = await request('PUT', key, {
         body: bytes, timeoutMs: 300_000,
-        headers: { 'content-type': contentType, 'x-amz-meta-sha256': sha256(bytes), ...(meta.sourceTag ? { 'x-amz-meta-source-tag': meta.sourceTag } : {}) },
+        headers: { 'content-type': contentType, 'x-amz-meta-sha256': sha256(bytes), ...(meta.sourceTag ? { 'x-amz-meta-source-tag': meta.sourceTag } : {}), ...(meta.onlyNew ? { 'if-none-match': '*' } : {}) },
       });
       if (!res.ok) throw failed('upload', res.status);
     },

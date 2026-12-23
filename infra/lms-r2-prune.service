@@ -1,0 +1,19 @@
+# Daily: remove R2 files that neither Supabase nor the database knows (docs/ai/R2-STORAGE.md). NOT installed by the deploy
+# script. Install with lms-r2-prune.timer after the move; /etc/edulabs/r2-prune.env holds the variables (mode 600, root).
+[Unit]
+Description=EduLabs: prune orphaned files on R2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# A checkout of this repository with dependencies installed.
+WorkingDirectory=/opt/edulabs/maintenance
+EnvironmentFile=/etc/edulabs/r2-prune.env
+ExecStart=/usr/bin/node scripts/r2-copy.cjs --prune-orphans --report /var/lib/edulabs-r2/r2-prune-report.json
+StateDirectory=edulabs-r2
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

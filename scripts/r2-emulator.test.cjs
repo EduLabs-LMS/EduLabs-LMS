@@ -46,7 +46,7 @@ test('put, head, get, list and delete', { skip }, async () => {
   const s3 = store();
   assert.equal(await s3.head(name), null);
   await s3.put(name, body, 'application/pdf', { sourceTag: 'tag1' });
-  assert.deepEqual(await s3.head(name), { size: body.length, sha256: s3.sha256(body), sourceTag: 'tag1' });
+  assert.deepEqual(await s3.head(name), { size: body.length, sha256: s3.sha256(body), sourceTag: 'tag1', contentType: 'application/pdf' });
   assert.deepEqual(await s3.get(name), body);
   assert.deepEqual((await s3.list('lms-homework/')).map((o) => [o.key, o.size]), [[name, body.length]]);
   await s3.remove(name);
@@ -68,13 +68,27 @@ test('a signed link downloads the file; tampered, expired or wrongly signed link
   assert.equal((await fetch(store({ secretAccessKey: 'wrong' }).presign(name, 60))).status >= 400, true);
 });
 
+test('an upload link takes exactly the declared file once: no other size or type, no overwrite, no expired link', { skip }, async () => {
+  const s3 = store();
+  const key = 'lms-homework/up/one.pdf';
+  const { url, headers } = s3.presignPut(key, 60, body.length, 'application/pdf');
+  const put = (u, b, h = headers) => fetch(u, { method: 'PUT', body: b, headers: h });
+  assert.equal((await put(url, new Uint8Array(body.length + 1))).status >= 400, true, 'larger');
+  assert.equal((await put(url, body, { ...headers, 'Content-Type': 'text/html' })).status >= 400, true, 'other type');
+  assert.equal(await s3.head(key), null);
+  assert.equal((await put(url, body)).status, 200);
+  assert.equal((await put(url, body)).status, 412, 'never over an existing file');
+  assert.equal((await put(store({}, () => new Date(Date.now() - 120_000)).presignPut('lms-homework/up/two', 60, body.length, 'application/pdf').url, body)).status >= 400, true, 'expired');
+  await assert.rejects(s3.put(key, body, 'application/pdf', { onlyNew: true }), /412/);
+});
+
 test('access rules hold against the real store: only an allowed caller gets a working link', { skip }, async () => {
   const s3 = store();
   await s3.put('lms-exams/e/u/file', body, 'image/png');
-  const supabase = (allowed) => ({ createSignedUrl: async () => (allowed ? { data: { signedUrl: 'https://supabase.test/x' }, error: null } : { data: null, error: { message: 'no' } }) });
-  const no = await r2Bucket('lms-exams', supabase(false), s3, 'r2').createSignedUrl('e/u/file', 60);
+  const gate = (allowed) => ({ may: async () => allowed });
+  const no = await r2Bucket('lms-exams', {}, s3, 'r2', () => {}, gate(false)).createSignedUrl('e/u/file', 60);
   assert.equal(no.data, null);
-  const yes = await r2Bucket('lms-exams', supabase(true), s3, 'r2').createSignedUrl('e/u/file', 60);
+  const yes = await r2Bucket('lms-exams', {}, s3, 'r2', () => {}, gate(true)).createSignedUrl('e/u/file', 60);
   assert.equal((await fetch(yes.data.signedUrl)).status, 200);
 });
 

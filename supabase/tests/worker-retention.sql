@@ -17,6 +17,7 @@ select pg_temp.ok((select count(*)=7 from pg_proc p where p.pronamespace='privat
   and p.proconfig=array['search_path=""']),'the read-only functions carry search_path only');
 select pg_temp.ok((select proconfig=array['search_path=""'] from pg_proc where oid='public.worker_task(text,jsonb)'::regprocedure),'the public wrapper carries search_path only (the private function waits)');
 select pg_temp.ok((select count(*)=0 from pg_proc p where p.pronamespace='public'::regnamespace and p.proconfig::text ~ 'lock_timeout'),'no public wrapper carries a lock_timeout');
+-- 20261231120000 (R2 storage): private.worker_storage reads private.object_facts in place of storage.objects; nothing else in it changed.
 create temp table wr_md5(sig text primary key,md5 text not null);
 insert into wr_md5 values
   ('private.notice_lesson_link(uuid,uuid)','ca399ba72949d667c8f7d01d81f3680a'),
@@ -29,7 +30,7 @@ insert into wr_md5 values
   ('private.notification_worker(text,jsonb)','372d2ad72475166f66e19c9c6c25256f'),
   ('private.worker_retention(boolean)','25662bbdea520faa3d7e373e794c9c8f'),
   ('private.worker_stats()','bde006a2e3c06c17ff0b59bf9d92315b'),
-  ('private.worker_storage(text,boolean)','d78928d127f5aa78171f84510dc1f4ae'),
+  ('private.worker_storage(text,boolean)','7d4e577d1ef4813979be5ac7005f4a43'),
   ('private.worker_task(text,jsonb)','12584de73caf48b8ae32359e05db9eed');
 -- Track G2 (20261223120000_support_push_email.sql) replaced notification_command, notification_link and notification_opens: their pins above are the G2 md5s (supabase/tests/support-push-email.sql pins them too); the G1 md5s were
 -- notification_command 40709167642338a1483fb03df8465601, notification_link 8ff8fe4d1c7ea9de4731f69aae9e9d4c, notification_opens de177c3e0e49e16a0a7fce3dac212c5f.
