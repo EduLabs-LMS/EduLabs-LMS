@@ -16,7 +16,7 @@ test('migration: LF only, pinned as text, one transaction, in the registry with 
   assert.ok(read('scripts/migrations.sha256').split('\n').includes(`${sha}  ${NAME}`), 'one line in scripts/migrations.sha256 pins this file');
   const files = fs.readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort();
   // It was the last when written; two later drafts follow it (R2 storage, video passes).
-  assert.deepEqual(files.slice(files.indexOf(NAME)), [NAME, '20261231120000_r2_only_storage.sql', '20261231140000_video_passes.sql']);
+  assert.deepEqual(files.slice(files.indexOf(NAME)), [NAME, '20261231120000_r2_only_storage.sql', '20261231140000_video_passes.sql', '20261231150000_notification_cleanup.sql']);
 });
 test('migration: what it creates and replaces, and nothing else', () => {
   assert.deepEqual([...c.matchAll(/create (?:or replace )?function ([a-z_.]+)\(/gi)].map(m => m[1]),

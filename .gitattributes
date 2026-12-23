@@ -71,3 +71,4 @@ supabase/migrations/20261230120000_teacher_pages_speed.sql -text
 supabase/migrations/20261230130000_trusted_issuers.sql -text
 supabase/migrations/20261231120000_r2_only_storage.sql -text
 supabase/migrations/20261231140000_video_passes.sql -text
+supabase/migrations/20261231150000_notification_cleanup.sql -text
