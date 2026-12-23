@@ -19,6 +19,11 @@ Staging only, until the owner says otherwise.
 
 ## Limits, read before relying on it
 
+* **Merging with `claude/csp-enforce-v1` needs one edit, or every R2 download is blocked.** This branch adds the R2 origin to
+  the report-only policy in `next.config.js`. That branch moves the policy to `middleware.ts` and enforces it. There, add the
+  same origin to `img-src` and `connect-src` (`media-src` already allows any https):
+  `const r2 = env.R2_STORAGE_MODE && env.R2_STORAGE_MODE !== 'off' ? httpsOrigin(env.R2_ENDPOINT) : null;`
+  `httpsOrigin` must be reachable from the edge runtime; do not import `server/storage/r2.ts` there.
 * **Supabase still holds every file.** The database checks each upload against `storage.objects`, and the download rules are
   policies on that table. Downloads move to R2 (saving egress); Supabase storage does not shrink. Writing to R2 only, or
   deleting the Supabase copies, needs a database migration that moves those checks off `storage.objects`. None was written.
