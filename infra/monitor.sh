@@ -3,7 +3,7 @@
 # marks it unhealthy or its heartbeat is stale; tells a person through infra/alert.sh. It does not prove e-mail, remote TLS or database availability.
 # Settings (names only; the values go in /etc/edulabs/monitor.env, read by the service):
 #   EDULABS_WORKER_EXPECTED=true   set once the worker is installed: a missing or stopped worker is then a problem (default false: it is only reported as "not installed")
-#   ALERT_*, BREVO_API_KEY         where alerts go (see infra/alert.sh); with none set the monitor says "alerts not configured"
+#   MATRIX_*, ALERT_*, BREVO_API_KEY  where alerts go (see infra/alert.sh); with none set the monitor says "alerts not configured"
 #   ALERT_REPEAT_HOURS (6)         how long a problem that is still there waits before it is told again
 #   WORKER_ALERT_PENDING_OLD (20)  push jobs that have waited over an hour before it counts as a backlog
 set -uo pipefail
@@ -71,32 +71,54 @@ else
 fi
 echo "$summary"
 
-# ---- tell a person once, then again only after ALERT_REPEAT_HOURS, and say when it is over ----
+# ---- tell a person once, then again only after ALERT_REPEAT_HOURS, and say when it is over; never more than one message per problem per hour ----
+# The state file has one line per problem: key, when it was last in a message, and "open" (told, not yet said to be over) or "over".
 mkdir -p "$state_dir" 2>/dev/null
 state_file="$state_dir/alerts"
-repeat=$(( ${ALERT_REPEAT_HOURS:-6} * 3600 )); body=''; keep=''; due=''; current=''
+# The second place (memory, not disk) is used when the state directory cannot be written: a full disk must not mean a message every five minutes.
+spare_file=${RUNTIME_DIRECTORY:+$RUNTIME_DIRECTORY/alerts}
+read_file=$state_file
+if [[ -n "$spare_file" && -f "$spare_file" ]]; then read_file=$spare_file; fi
+hour=3600
+repeat=$(( ${ALERT_REPEAT_HOURS:-6} * 3600 )); (( repeat >= hour )) || repeat=$hour
+declare -A told=() flag=()
+if [[ -f "$read_file" ]]; then
+  while IFS=$'\t' read -r key last state; do
+    [[ -n "$key" && "$last" =~ ^[0-9]+$ ]] || continue
+    told[$key]=$last; flag[$key]=${state:-open}
+  done < "$read_file"
+fi
+body=''; current=' '; due=()
 for p in "${problems[@]+"${problems[@]}"}"; do
   key=${p%%$'\t'*}; text=${p#*$'\t'}
-  last=$(awk -F'\t' -v k="$key" '$1==k {print $2; exit}' "$state_file" 2>/dev/null)
+  current+="$key "
   echo "PROBLEM $key: $text"
-  body+="- $key: $text"$'\n'; current+="$key"$'\n'
-  if [[ -z "$last" || $(( now - last )) -ge $repeat ]]; then due+="$key"$'\t'"$last"$'\n'; else keep+="$key"$'\t'"$last"$'\n'; fi
+  wait=$repeat; [[ "${flag[$key]:-}" != over ]] || wait=$hour
+  if [[ -z "${told[$key]:-}" || $(( now - told[$key] )) -ge $wait ]]; then due+=("$key"); body+="- $key: $text"$'\n'; fi
 done
-rc=0
-if [[ -n "$due" ]]; then alert_send "EduLabs needs attention (${#problems[@]} problem(s))" "$body$summary"; rc=$?; fi
-# Told (or nobody is configured to be told): the time is written now. Every channel failed: the old time stays, so the next run tries again.
-while IFS=$'\t' read -r key last; do
-  [[ -n "$key" ]] || continue
-  if [[ $rc -ne 1 ]]; then keep+="$key"$'\t'"$now"$'\n'; elif [[ -n "$last" ]]; then keep+="$key"$'\t'"$last"$'\n'; fi
-done <<< "$due"
-recovered=''
-if [[ -s "$state_file" ]]; then
-  while IFS=$'\t' read -r key last; do
-    [[ -n "$key" ]] || continue
-    printf '%s' "$current" | grep -qxF "$key" || recovered+="$key "
-  done < "$state_file"
+if (( ${#due[@]} )); then
+  alert_send "EduLabs needs attention (${#problems[@]} problem(s))" "$body$summary"; rc=$?
+  # Told (or nobody is configured to be told): the time is written now. Every channel failed: nothing changes, so the next run tries again.
+  if [[ $rc -ne 1 ]]; then for key in "${due[@]}"; do told[$key]=$now; flag[$key]=open; done; fi
 fi
-if [[ -n "$recovered" ]]; then alert_send "EduLabs recovered: ${recovered% }" "$summary" || true; fi
-printf '%s' "$keep" > "$state_file" 2>/dev/null
+recovered=()
+for key in "${!told[@]}"; do
+  [[ "$current" != *" $key "* ]] || continue
+  (( now - told[$key] >= hour )) || continue        # too soon after the last message about it: kept for a later run
+  if [[ "${flag[$key]}" == over ]]; then unset "told[$key]" "flag[$key]"; else recovered+=("$key"); fi
+done
+if (( ${#recovered[@]} )); then
+  alert_send "EduLabs recovered: ${recovered[*]}" "$summary"; rc=$?
+  if [[ $rc -ne 1 ]]; then for key in "${recovered[@]}"; do told[$key]=$now; flag[$key]=over; done; fi
+fi
+keep=''
+for key in "${!told[@]}"; do keep+="$key"$'\t'"${told[$key]}"$'\t'"${flag[$key]}"$'\n'; done
+if { printf '%s' "$keep" > "$state_file.new" && mv -f "$state_file.new" "$state_file"; } 2>/dev/null; then
+  [[ -z "$spare_file" ]] || rm -f "$spare_file"
+else
+  rm -f "$state_file.new" 2>/dev/null
+  echo "the alert state could not be written to $state_dir"
+  [[ -z "$spare_file" ]] || printf '%s' "$keep" > "$spare_file" 2>/dev/null
+fi
 if [[ ${#problems[@]} -gt 0 ]]; then exit 1; fi
 echo 'EduLabs internal health and disk checks passed; this does not prove email, remote TLS or database availability.'

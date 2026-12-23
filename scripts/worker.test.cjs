@@ -221,7 +221,8 @@ exit 0
   const put = (name, text) => fs.writeFileSync(path.join(fake, name), text);
   const curls = () => fs.readdirSync(fake).filter(n => n.startsWith('curl-')).sort().map(n => fs.readFileSync(path.join(fake, n), 'utf8'));
   const calls = () => (fs.existsSync(path.join(fake, 'calls')) ? fs.readFileSync(path.join(fake, 'calls'), 'utf8') : '');
-  return { run, put, curls, calls, dir, fake, env };
+  const age = seconds => { const f = path.join(state, 'alerts'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\t(\d+)\t/g, (_, t) => `\t${Number(t) - seconds}\t`)); };
+  return { run, put, curls, calls, age, dir, fake, state, env };
 }
 const healthyStatus = (more = '') => ['updated_at=' + Math.floor(Date.now() / 1000), 'mode=in-app', 'push_halted=0', 'push_halt_status=0', 'push_halt_until=0', 'consecutive_failures=0', 'deliveries_pending=0', 'deliveries_failed=3', 'deliveries_pending_old=4',
   'fanout_pending=0', 'fanout_oldest_seconds=0', 'retention=on', 'retention_last_finished=2026-12-10T00:00:00Z', 'retention_failures=0', 'storage_mode=report', 'storage_last_finished=never', 'storage_failures=0', 'storage_orphans=2', more].join('\n') + '\n';
@@ -268,7 +269,8 @@ shell('monitor: a webhook alert is sent once, repeated only after the wait, and 
   assert.match(first, /url = "https:\/\/hooks\.example\.test\/secret-path-123"/, 'the address goes in the configuration on stdin'); assert.doesNotMatch(first.split('CONFIG')[0], /secret-path-123/, 'never on the command line');
   assert.match(first, /"source":"edulabs-monitor"/); assert.match(first, /app-unhealthy/);
   assert.equal(r.run().status, 1); assert.equal(r.curls().length, 1, 'the same problem is not told again within the wait');
-  r.put('apphealth', 'healthy'); const fixed = r.run(); assert.equal(fixed.status, 0); assert.equal(r.curls().length, 2); assert.match(r.curls()[1], /recovered: app-unhealthy/);
+  r.put('apphealth', 'healthy'); assert.equal(r.run().status, 0); assert.equal(r.curls().length, 1, 'no second message about one problem within the hour');
+  r.age(3601); const fixed = r.run(); assert.equal(fixed.status, 0); assert.equal(r.curls().length, 2); assert.match(r.curls()[1], /recovered: app-unhealthy/);
   assert.equal(r.run().status, 0); assert.equal(r.curls().length, 2, 'the recovery is told once');
   assert.doesNotMatch(fixed.stdout + fixed.stderr, /secret-path-123/, 'the address is never printed');
 });
@@ -308,7 +310,7 @@ test('the monitor service reads its optional settings file and keeps its state; 
   assert.match(example, /^NOTIFICATION_WORKER_PUSH=false$/m); assert.match(example, /^NOTIFICATION_WORKER_ENABLED=false$/m); assert.match(example, /^WORKER_STORAGE_MODE=report$/m);
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'infra')).filter(n => /\.env\.example$/.test(n))) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'infra', f), 'utf8'), /NOTIFICATION_WORKER_PUSH=true/, f);
   const monitorEnv = fs.readFileSync(path.join(__dirname, '..', 'infra', 'monitor.env.example'), 'utf8');
-  assert.doesNotMatch(monitorEnv, /^(BREVO_API_KEY|ALERT_WEBHOOK_URL)=.+/m, 'names only, no values');
+  assert.doesNotMatch(monitorEnv, /^(BREVO_API_KEY|ALERT_WEBHOOK_URL|MATRIX_HOMESERVER_URL|MATRIX_ROOM_ID|MATRIX_ACCESS_TOKEN)=.+/m, 'names only, no values');
 });
 
 // ---- the migration's shape (the SQL suite proves the behaviour) ----

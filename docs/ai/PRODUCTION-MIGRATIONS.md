@@ -367,7 +367,7 @@ Names only. Build values are public and are fixed into the image, so **productio
 | Web, at run time | `LIVE_CLASS_PROVIDER`, `LIVE_CLASS_URL`, `LIVE_CLASS_APP_ID`, `LIVE_CLASS_SECRET` | Without them the class buttons are hidden. |
 | Jitsi server | `CSP_HEADER` | The list of EduLabs addresses that may show a meeting. The runbook sets staging only. |
 | Worker | `NOTIFICATION_WORKER_ENABLED`, `NOTIFICATION_WORKER_PROJECT_ID`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY_FILE`, `NOTIFICATION_WORKER_PUSH=false`, `WORKER_STORAGE_MODE=report` | The service-role key goes to the worker only, as a file, never to the web app. |
-| Monitor | `EDULABS_WORKER_EXPECTED=true`, then `BREVO_API_KEY`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` and/or `ALERT_WEBHOOK_URL` | Where alerts go is still an open question for the owner. |
+| Monitor | `EDULABS_WORKER_EXPECTED=true`, then the three `MATRIX_*` names ([MATRIX-ALERTS.md](MATRIX-ALERTS.md)), or `BREVO_API_KEY`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` and/or `ALERT_WEBHOOK_URL` | Where alerts go is still an open question for the owner. |
 
 ## 5. If something goes wrong
 
