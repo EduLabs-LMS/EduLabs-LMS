@@ -14,7 +14,6 @@
 !server/**
 !shared/**
 !public/**
-!prisma/schema.prisma
 !scripts/check-boundaries.cjs
 !scripts/windows-filesystem.cjs
 !scripts/notification-dispatch.cjs

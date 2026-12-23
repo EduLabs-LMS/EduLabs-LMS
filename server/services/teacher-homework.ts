@@ -95,7 +95,7 @@ export async function homeworkLifecycle(userId: string, id: string, input: Homew
  * returns their paths; then the objects are removed through the Storage API with the same signed-in client, which the storage policy
  * allows for a 'deleted' submission photo and a manager of that homework. SQL never deletes an object. If the removal fails, or removes
  * fewer objects than listed, the rows stay 'deleted' (grades, marks, notes and answers are untouched either way), private.expired_homework_uploads
- * still lists them, and `node scripts/lms-storage-maintenance.cjs` removes them on its next run. A path outside this homework is never sent.
+ * still lists them, and the worker's storage sweep (scripts/notification-dispatch.cjs, WORKER_STORAGE_MODE=apply) removes them on its next run. A path outside this homework is never sent.
  */
 export async function deleteHomeworkImages(id: string): Promise<HomeworkResult> {
   const client = await getSupabaseServerClient();

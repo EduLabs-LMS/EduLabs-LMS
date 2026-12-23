@@ -135,10 +135,10 @@ createRoot(document.getElementById('root')).render(
  process.env.NEXT_PUBLIC_AUTH_BACKEND = 'firebase-staging'; // read by shared/auth-config at request time
  const middlewareRefusals = [];
  const realMiddleware = (() => {
-  const bundled = esbuild.buildSync({ entryPoints: ['middleware.ts'], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', external: ['@clerk/nextjs/server', 'next/server'], alias: { '@': process.cwd() } }).outputFiles[0].text;
+  const bundled = esbuild.buildSync({ entryPoints: ['middleware.ts'], bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', external: ['next/server'], alias: { '@': process.cwd() } }).outputFiles[0].text;
   class NextResponse { constructor(kind, status) { this.kind = kind; this.status = status; this.headers = new Map(); } static next() { return new NextResponse('next', 200); } static json(_, o) { return new NextResponse('json', o.status); } static redirect() { return new NextResponse('redirect', 307); } }
   const module_ = { exports: {} };
-  new Function('module', 'exports', 'require', bundled)(module_, module_.exports, name => name === 'next/server' ? { NextResponse } : { clerkMiddleware: () => () => { throw new Error('the legacy handler must not run'); }, createRouteMatcher: () => () => false });
+  new Function('module', 'exports', 'require', bundled)(module_, module_.exports, () => ({ NextResponse }));
   return module_.exports.default;
  })();
  const server = http.createServer((req, res) => {

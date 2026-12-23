@@ -16,19 +16,15 @@ import {
 	Download,
 	FileText,
 	Layers,
-	PlayCircle,
 	Video,
 } from 'lucide-react';
 
 import { Preview } from '@/frontend/components/preview';
 import { Button } from '@/frontend/components/ui/button';
 import { cn } from '@/shared/utils';
-import { getEmbeddableVideoUrl } from '@/shared/video-embed';
 import { resolveSegmentContentType, type SegmentContentType } from '@/shared/segment';
 import { TextbookWaveTopRight } from '@/frontend/components/textbook-accent';
 
-import type { HomeworkQuestion } from '@/shared/contracts/courses';
-import VideoPlayer from '@/frontend/features/courses/lesson/video-player';
 import { SecureLessonPlayer, type SecurePlayerData } from './secure-player';
 
 export interface LessonSegmentItem {
@@ -47,7 +43,7 @@ interface LessonTabsProps {
  lessonBlocks?:LessonBlockView[];
  previousLesson?:{title:string;href:string};
  nextLesson?:{title:string;href:string};
- secure?: SecurePlayerData;
+ secure: SecurePlayerData;
 	courseId: string;
 	chapterId: string;
 	title: string;
@@ -55,20 +51,10 @@ interface LessonTabsProps {
 	chapterType?: string | null;
 	courseTitle?: string;
 	description: string | null;
-	playbackId: string | null | undefined;
 	videoUrl: string | null;
 	solutionVideoUrl: string | null;
 	contentType?: string | null;
-	nextChapterId?: string;
-	completeOnEnd: boolean;
 	isCompleted: boolean;
-	isWatched: boolean;
-	userId: string;
-	hasSubmission: boolean;
-	reviewNote?: string | null;
-	submissionStatus?: string | null;
-	homeworkMode?: string | null;
-	homeworkQuestions?: HomeworkQuestion[];
 	attachments: { id: string; name: string; url: string }[];
 	segments: LessonSegmentItem[];
 }
@@ -84,19 +70,14 @@ const LessonTabs = ({
 	chapterType,
 	courseTitle,
 	description,
-	playbackId,
 	videoUrl,
 	solutionVideoUrl,
 	contentType,
-	nextChapterId,
-	completeOnEnd,
 	isCompleted,
-	isWatched,
-	userId,
 	attachments,
 	segments,
 }: LessonTabsProps) => {
- const segmentHref=(id:string)=>segments.find(s=>s.id===id)?.href??`/courses/${courseId}/chapters/${id}${secure?'?offering='+secure.offeringId:''}`;
+ const segmentHref=(id:string)=>segments.find(s=>s.id===id)?.href??`/courses/${courseId}/chapters/${id}?offering=${secure.offeringId}`;
 	const [isMobilePlaylistOpen, setIsMobilePlaylistOpen] = useState(false);
 
 	// Resolve the active segment content type
@@ -106,8 +87,6 @@ const LessonTabs = ({
 		videoUrl,
 		title,
 	});
-
-	const embedUrl = getEmbeddableVideoUrl(videoUrl);
 
 	// Find currentIndex in segments playlist
 	const currentSegmentIndex = segments.findIndex((s) => s.id === chapterId);
@@ -241,38 +220,7 @@ const LessonTabs = ({
 						{activeContentType === 'VIDEO_EXPLANATION' && (
 							<div className="space-y-6">
 								{/* Video Player */}
-								{secure ? <SecureLessonPlayer courseId={courseId} segmentId={chapterId} url={videoUrl} data={secure}/> : <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-200 shadow-sm">
-									{playbackId ? (
-										<VideoPlayer
-											chapterId={chapterId}
-											completeOnEnd={completeOnEnd}
-											courseId={courseId}
-											hasWatched={isWatched}
-											nextChapterId={nextChapterId}
-											playbackId={playbackId}
-											title={title}
-										/>
-									) : embedUrl ? (
-										<iframe
-											allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-											allowFullScreen
-											className="aspect-video w-full rounded-xl bg-black"
-											src={embedUrl}
-											title={`${title} explanation video`}
-										/>
-									) : videoUrl ? (
-										<video
-											controls
-											className="aspect-video w-full rounded-xl bg-black"
-											src={videoUrl}
-										/>
-									) : (
-										<div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl bg-slate-900 text-slate-400">
-											<PlayCircle className="h-12 w-12 text-slate-600" />
-											<p className="text-sm font-medium"><L id="common.the_explanation_video_for_this"/></p>
-										</div>
-									)}
-								</div>}
+								<SecureLessonPlayer courseId={courseId} segmentId={chapterId} url={videoUrl} data={secure}/>
 
 {/* Segment Text Explanation / Description */}
         <LessonBlocks blocks={lessonBlocks}/>

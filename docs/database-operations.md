@@ -38,19 +38,14 @@ The private schema must remain excluded from Data API schemas.
 
 No Supabase UI upload flow is activated. Once enabled, register asset metadata,
 upload without overwrite, call completion RPC, and abandon failed uploads. Pending
-uploads expire after 24 hours. Regularly run the operator-only maintenance script,
-initially in dry-run, and alert on pending age/queue growth. No scheduled job was
+uploads expire after 24 hours. The worker's storage sweep
+(`scripts/notification-dispatch.cjs`) does this; alert on pending age/queue growth. No scheduled job was
 installed, and no actual files were deleted during this task.
 
-`scripts/lms-storage-maintenance.cjs` requires explicit development-only variables:
-`LMS_MAINTENANCE_ENV=development`, `LMS_MAINTENANCE_PROJECT_REF`, and
-`LMS_MAINTENANCE_DATABASE_URL`. Apply additionally requires operator-only
-`LMS_MAINTENANCE_SECRET_KEY` and `--apply`; these are never NEXT_PUBLIC variables or
-application request credentials. The script validates project matching, bounds each
-batch to 100, archives eligible unreferenced metadata before calling the Storage
-deletion API, retains metadata and retries failures idempotently. It never deletes
-ready media, unregistered objects, academic references or database rows. A production
-retention job needs separately reviewed targeting/credentials and authorization.
+The worker runs the sweep once a day. `WORKER_STORAGE_MODE=report` (the default) only
+counts; `apply` removes expired, unreferenced files; `off` skips it. It never deletes ready
+media, unregistered objects, academic references or database rows. The older operator script
+`scripts/lms-storage-maintenance.cjs` was removed with Prisma (it is in Git history).
 
 ## Controlled HTTP performance tests
 
@@ -146,7 +141,7 @@ purchase or hosting configuration change was introduced.
 
 ## Troubleshooting
 
-- RLS denial with Clerk login: expected; only native Supabase or mapped Firebase
+- RLS denial with another sign-in system: expected; only native Supabase or mapped Firebase
   staging identities authorize this database. Verify the selected backend;
   do not enable a service-role browser proxy to bypass it.
 - Empty lists: inspect contextual role, organization/profile status, active

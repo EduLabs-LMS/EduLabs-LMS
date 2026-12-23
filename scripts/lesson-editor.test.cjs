@@ -76,7 +76,6 @@ class NextResponse {
 }
 const middleware = load('middleware.ts', {
   '@/shared/public-website': load('shared/public-website.ts', { zod }), '@/shared/website-routes': load('shared/website-routes.ts'),
-  '@clerk/nextjs/server': { clerkMiddleware: () => () => assert.fail('the legacy handler must not run in Firebase staging'), createRouteMatcher: () => () => false },
   '@/shared/auth-config': { isFirebaseStaging: () => true }, 'next/server': { NextResponse },
 }).default;
 const run = path => middleware({ nextUrl: new URL('https://platform.example' + path), url: 'https://platform.example' + path }, {});

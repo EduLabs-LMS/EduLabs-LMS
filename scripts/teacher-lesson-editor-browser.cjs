@@ -25,7 +25,6 @@ function loadTs(file, deps = {}) {
 }
 const middleware = loadTs('middleware.ts', {
   '@/shared/public-website': loadTs('shared/public-website.ts'), '@/shared/website-routes': loadTs('shared/website-routes.ts'),
-  '@clerk/nextjs/server': { clerkMiddleware: () => () => { throw Error('the legacy handler must not run in Firebase staging'); }, createRouteMatcher: () => () => false },
   '@/shared/auth-config': { isFirebaseStaging: () => true }, 'next/server': { NextResponse },
 }).default;
 const gate = p => middleware({ nextUrl: new URL('https://platform.example' + p), url: 'https://platform.example' + p }, {});
@@ -151,7 +150,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     '@/frontend/lib/supabase': 'export const getSupabaseBrowserClient = () => ({ storage: { from: bucket => ({ upload: async (path, file, o) => { const r = await fetch("/__storage/" + bucket + "/" + path, { method: "PUT", headers: { "Content-Type": o.contentType }, body: file }); return r.ok ? { data: { path }, error: null } : { data: null, error: { message: "failed" } }; } }) } });',
     // Parts of the student page that are not about a part's video, notes and files.
     '@/frontend/components/preview': 'import React from "react"; export function Preview({ value }) { return React.createElement("div", { "data-preview": "" }, value); }',
-    '@/frontend/features/courses/lesson/video-player': 'export default function VideoPlayer() { return null; }',
   };
   const resolveAlias = p => { for (const c of [p + '.tsx', p + '.ts', path.join(p, 'index.tsx'), path.join(p, 'index.ts')]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c; return p; };
   await esbuild.build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: 'tsx' }, bundle: true, outfile: path.join(out, 'app.js'), platform: 'browser', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"development"' },

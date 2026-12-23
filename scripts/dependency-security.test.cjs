@@ -21,27 +21,14 @@ function load(file, dependencies, env = {}) {
   return module.exports;
 }
 
-test('middleware protects student, teacher and API routes, allowing only explicit public routes', async () => {
-  let protects = 0;
+test('a build without the Firebase sign-in serves nothing: the middleware fails closed', async () => {
   const { default: middleware } = load('middleware.ts', {
-    'next/server': {},
+    'next/server': { NextResponse: { next: () => 200, redirect: () => 307, json: (_, options) => options.status } },
     '@/shared/auth-config': { isFirebaseStaging: () => false },
     '@/shared/website-routes': load('shared/website-routes.ts', {}),
-    '@/shared/public-website': load('shared/public-website.ts', { zod: require('zod') }),
-    '@clerk/nextjs/server': {
-      clerkMiddleware: callback => request => callback({ protect: async () => { protects++; } }, request),
-      createRouteMatcher: patterns => request => patterns.some(pattern => new RegExp(`^${pattern}$`).test(new URL(request.url).pathname)),
-    },
   });
-  for (const route of ['/home', '/group', '/teacher/courses', '/admin/users', '/api/courses', '/api/admin/students', '/api/uploadthing-evil']) {
-    const before = protects;
-    await middleware({ url: `http://localhost${route}`, nextUrl: new URL(`http://localhost${route}`) }, {});
-    assert.equal(protects, before + 1, route);
-  }
-  for (const route of ['/sign-in', '/sign-in/factor-one', '/sign-up', '/test-page']) {
-    const before = protects;
-    await middleware({ url: `http://localhost${route}`, nextUrl: new URL(`http://localhost${route}`) }, {});
-    assert.equal(protects, before, route);
+  for (const route of ['/', '/home', '/sign-in', '/sign-up', '/test-page', '/lms-staging', '/teacher/courses', '/admin/users', '/api/courses', '/api/personalization', '/api/teacher/courses']) {
+    assert.equal(middleware({ url: `http://localhost${route}`, nextUrl: new URL(`http://localhost${route}`) }), 503, route);
   }
 });
 

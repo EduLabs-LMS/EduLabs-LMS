@@ -195,11 +195,3 @@ html[data-first-open="leaving"] [data-first-open-curtain] {
 .ql-container {
   font-size: 16px !important;
 }
-
-/* FIX: Clerk Profile Popover Touch Lock inside Radix Mobile Sheet */
-.cl-userButtonPopoverCard,
-.cl-popoverBox,
-.cl-userButtonPopoverMain {
-  pointer-events: auto !important;
-  z-index: 99999 !important;
-}

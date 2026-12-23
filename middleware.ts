@@ -1,19 +1,8 @@
 import { isPhaseOneRoute } from '@/shared/website-routes';
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
-import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { isFirebaseStaging } from '@/shared/auth-config';
 
-const isPublicRoute = createRouteMatcher([
-	'/sign-in(.*)',
-	'/sign-up(.*)',
-	'/test-page',
-]);
-
-const legacyMiddleware = clerkMiddleware(async (auth, request) => {
-	if (!isPublicRoute(request)) await auth.protect();
-});
-
-function route(request: NextRequest, event: NextFetchEvent) {
+function route(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // Teacher websites, custom domains and the student stage selector are OFF in V1 (owner, 2026-11-16; FIX_LIST A2b-10). Like the retired exam runner below,
   // these answer before any sign-in check, in every mode and for every method. The route files answer the same 404 themselves (a second lock), and
@@ -24,10 +13,8 @@ function route(request: NextRequest, event: NextFetchEvent) {
   // The legacy secure exam runner is retired (fix-01-direct-access): every method and path answers 410 Gone, in every mode, before any sign-in check.
   if (path === '/api/secure-exams' || path.startsWith('/api/secure-exams/')) return NextResponse.json({ error: 'This exam route has been retired.' }, { status: 410, headers: { 'Cache-Control': 'no-store' } });
   if (path.startsWith('/api/auth/firebase/')) return NextResponse.next();
-  if (!isFirebaseStaging()) {
-    if (path === '/lms-staging') return NextResponse.redirect(new URL('/sign-in', request.url));
-    return legacyMiddleware(request, event);
-  }
+  // Firebase is the only sign-in. A build without it serves nothing else: fail closed.
+  if (!isFirebaseStaging()) return NextResponse.json({ error: 'Sign-in is not configured.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   // Platform administration: handlers authorize in PostgreSQL; this only lets the paths reach them.
   if (path === '/platform-admin' || path.startsWith('/platform-admin/')) {const response=NextResponse.next();response.headers.set('X-Robots-Tag','noindex, nofollow');response.headers.set('Cache-Control','private, no-store');return response;}
   if (path === '/api/platform-admin/portals' || /^\/api\/platform-admin\/portals\/[0-9a-f-]{36}(?:\/demo)?$/.test(path) || path === '/api/teacher-invitations/accept' || path === '/api/teacher-invitations/preview') return NextResponse.next();
@@ -134,9 +121,8 @@ function withPolicy<T>(response: T, path: string): T {
   return response;
 }
 
-export default function middleware(request: NextRequest, event: NextFetchEvent) {
-  const response = route(request, event), path = request.nextUrl.pathname;
-  return response instanceof Promise ? response.then(answer => withPolicy(answer, path)) : withPolicy(response, path);
+export default function middleware(request: NextRequest) {
+  return withPolicy(route(request), request.nextUrl.pathname);
 }
 
 export const config = {

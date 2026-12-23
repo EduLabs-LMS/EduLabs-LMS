@@ -3,7 +3,6 @@ import { LanguageProvider } from '@/frontend/components/language-provider';
 import { isLanguage, languageCookieKey, languageDirection } from '@/shared/language';
 import { designCookieKey, designFromCookie } from '@/shared/design';
 import { ApplicationAuthProvider } from '@/frontend/components/providers/application-auth-provider';
-import { ClerkProvider } from '@clerk/nextjs';
 import './globals.css';
 import '@/frontend/styles/appearance.css';
 import '@/frontend/styles/language.css';
@@ -14,7 +13,6 @@ import type { Metadata } from 'next';
 import { Figtree, Caprasimo, Cairo, Lalezar } from 'next/font/google';
 import { ToastProvider } from '@/frontend/components/providers/toast-provider';
 import { ThemeProvider } from '@/frontend/components/theme-provider';
-import FacebookMessenger from '@/frontend/components/facebook-messenger';
 import { LoadingProvider } from '@/frontend/components/providers/loading-provider';
 import FirstOpenCurtain from '@/frontend/components/first-open-curtain';
 import { firstOpenScript } from '@/frontend/lib/first-load';
@@ -46,10 +44,9 @@ export default async function RootLayout({
 	const design = designFromCookie(cookieStore.get(designCookieKey)?.value);
  const language = isLanguage(savedLanguage) ? savedLanguage : 'en';
  const firebase = isFirebaseStaging();
-	const AuthProvider = firebase ? FirebaseAuthProvider : ClerkProvider;
 
 	return (
-		<AuthProvider {...(firebase ? {} : { afterSignOutUrl: '/', appearance: { options: { showOptionalFields: true } } })}>
+		<FirebaseAuthProvider>
 			<html lang={language} dir={languageDirection(language)} data-lms-appearance data-design={design} data-live-class={firebase && liveClassConfigured() ? 'on' : undefined} suppressHydrationWarning>
 				<head>
 					{/* Before anything paints: is this a fresh opening of the site in this tab? See frontend/lib/first-load.ts. A constant string: nothing from the request goes in it. */}
@@ -68,13 +65,11 @@ export default async function RootLayout({
 							<ToastProvider />
 
 							{children}
-
-							{!firebase && <FacebookMessenger />}
 						</LoadingProvider></ApplicationAuthProvider>
 					</ThemeProvider></LanguageProvider>
 					<FirstOpenCurtain />
 				</body>
 			</html>
-		</AuthProvider>
+		</FirebaseAuthProvider>
 	);
 }

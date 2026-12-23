@@ -83,7 +83,6 @@ class NextResponse {
 function middleware(firebaseStaging) {
   return load('middleware.ts', {
     '@/shared/website-routes': load('shared/website-routes.ts', {}),
-    '@clerk/nextjs/server': { clerkMiddleware: () => () => assert.fail('the sign-in check must not run for a closed route'), createRouteMatcher: () => () => false },
     '@/shared/auth-config': { isFirebaseStaging: () => firebaseStaging }, 'next/server': { NextResponse },
   }).default;
 }
@@ -136,7 +135,7 @@ test('the handler modules stay in the repository (A2b-10 closes the surface; the
   assert.match(read('app/api/teacher/website/route.ts'), /server\/http\/website-editor\.ts/); assert.match(read('app/api/student-academics/route.ts'), /server\/http\/student-academics\.ts/);
   const middlewareSource = read('middleware.ts');
   assert.ok(middlewareSource.indexOf("path === '/t'") < middlewareSource.indexOf('isFirebaseStaging()'), 'closed before the mode check');
-  assert.ok(middlewareSource.indexOf("path === '/api/student-academics'") < middlewareSource.indexOf('legacyMiddleware(request'), 'closed before the sign-in check');
+  assert.ok(middlewareSource.indexOf("path === '/api/student-academics'") < middlewareSource.indexOf('!isFirebaseStaging()'), 'closed before the sign-in check');
   assert.doesNotMatch(middlewareSource, /publicWebsiteRoute|\/api\/student-academics'\) return NextResponse\.next/, 'no pass-through left');
 });
 

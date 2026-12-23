@@ -62,7 +62,7 @@ test('anonymous SDK has no session/cookie/accessToken bridge and forces no-store
 });
 test('middleware allows only exact public paths and preserves private API gating and preview noindex',()=>{
  class NextResponse{constructor(body,options={}){this.status=options.status??200;this.headers=new Map(Object.entries(options.headers??{}));}static next(){return new NextResponse('');}static json(body,options){return new NextResponse('',options);}static redirect(){return new NextResponse('',{status:307});}}
- function middleware(mode){return load('middleware.ts',{'@/shared/public-website':c,'@/shared/website-routes':load('shared/website-routes.ts'),'@clerk/nextjs/server':{clerkMiddleware:()=>()=>new NextResponse('',{status:401}),createRouteMatcher:()=>()=>false},'@/shared/auth-config':{isFirebaseStaging:()=>mode},'next/server':{NextResponse}}).default;}
+ function middleware(mode){return load('middleware.ts',{'@/shared/public-website':c,'@/shared/website-routes':load('shared/website-routes.ts'),'@/shared/auth-config':{isFirebaseStaging:()=>mode},'next/server':{NextResponse}}).default;}
  const req=path=>({nextUrl:new URL('https://platform.example'+path),url:'https://platform.example'+path});
  // A2b-10 (claude/fix-11-website-off): the public pages are closed in V1, in every mode (scripts/website-off.test.cjs); before, these two answered 200 with Firebase staging on.
  assert.equal(middleware(true)(req('/t/fictional-academy'),{}).status,404);assert.equal(middleware(true)(req('/t/fictional-academy/sitemap.xml'),{}).status,404);

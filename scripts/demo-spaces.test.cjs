@@ -315,7 +315,6 @@ test('middleware: with Firebase staging on, the demo route is reachable for exac
  class NextResponse { constructor(body, options = {}) { this.status = options.status ?? 200; this.kind = options.kind ?? 'response'; } static next() { return new NextResponse('', { kind: 'next' }); } static json(body, options) { return new NextResponse('', { ...options, kind: 'json' }); } static redirect() { return new NextResponse('', { status: 307, kind: 'redirect' }); } }
  const middleware = load('middleware.ts', {
   '@/shared/public-website': load('shared/public-website.ts', { zod: require('zod') }), '@/shared/website-routes': load('shared/website-routes.ts'),
-  '@clerk/nextjs/server': { clerkMiddleware: () => () => assert.fail('the legacy handler must not run in Firebase staging'), createRouteMatcher: () => () => false },
   '@/shared/auth-config': { isFirebaseStaging: () => true }, 'next/server': { NextResponse },
  }).default;
  const run = path => middleware({ nextUrl: new URL('https://platform.example' + path), url: 'https://platform.example' + path }, {});
