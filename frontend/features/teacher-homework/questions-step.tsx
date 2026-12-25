@@ -7,7 +7,7 @@ import { Icon } from '@/frontend/components/design/icon';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import type { MessageKey } from '@/frontend/locales/messages';
-import { addOption, blankAnswers, choiceType, clampMarks, letter, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, moveQuestion, removeOption, toggleCorrect, type QuestionLike } from '@/shared/teacher-homework';
+import { addOption, choiceType, clampMarks, letter, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, moveQuestion, removeOption, toggleCorrect, type QuestionLike } from '@/shared/teacher-homework';
 import { countText } from './homework-words';
 
 /** A question of the step: Homework's (choice, essay), or an exam's, which adds Number (its right value and how far off still counts). */
@@ -37,8 +37,6 @@ export function QuestionsStep<Q extends StepQuestion>({ questions, kinds, change
   const lang = language === 'ar' ? 'ar' : 'en';
   const phone = usePhone();
   const [current, setCurrent] = useState(0);
-  // Questions whose blank answers the teacher chose to write out (a list instead of the row of letters).
-  const [writing, setWriting] = useState<Record<string, boolean>>({});
   const safeIndex = questions.length ? Math.min(current, questions.length - 1) : 0;
   useEffect(() => { onActiveChange?.(safeIndex); }, [onActiveChange, safeIndex]);
   if (!questions.length) return null;
@@ -61,7 +59,6 @@ export function QuestionsStep<Q extends StepQuestion>({ questions, kinds, change
     { key: 'remove', label: t('hw.w.q_remove'), destructive: questions.length > 1, unavailable: questions.length === 1, reason: questions.length === 1 ? t('hw.w.q_only') : undefined, data: { 'data-action': 'remove' }, onSelect: () => { change(list => list.filter(x => x.id !== q.id)); setCurrent(Math.max(0, qi - 1)); } },
   ]} />;
   const pictureAt = `picture-${q.id}`, modelAt = `model-${q.id}`;
-  const chips = q.kind === 'choice' && blankAnswers(q) && !writing[q.id];
   const pick = (at: string, purpose: 'question' | 'model', done: (row: { id: string }) => void) => (file: File) => {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { onUploadFailure(at); return; }
     onUpload(at, file, purpose, done);
@@ -93,30 +90,24 @@ export function QuestionsStep<Q extends StepQuestion>({ questions, kinds, change
           onFile={pick(pictureAt, 'question', row => setQ(x => ({ ...x, imageId: row.id })))} />}
         {uploadFailure?.at === pictureAt && <p role="alert" className="d-field-error">{uploadFailure.text}</p>}
       </div>
-      {q.kind === 'choice' && <fieldset className="d-stack-sm d-stretch" data-options={chips ? 'chips' : 'list'} data-choice-type={choiceType(q)}>
+      {q.kind === 'choice' && <fieldset className="d-stack-sm d-stretch" data-options="list" data-choice-type={choiceType(q)}>
         <legend className="d-field-label"><L id="hw.w.answers" /></legend>
         {/* Any number of answers may be right: one makes it single choice, more make it multiple choice. Students are told which. */}
-        <div role="group" aria-label={t('hw.w.answers')} aria-describedby="hw-choice-type" className={chips ? 'd-hw-chips' : 'd-stack-xs d-stretch'}>
+        <div role="group" aria-label={t('hw.w.answers')} aria-describedby="hw-choice-type" className="d-stack-xs d-stretch">
           {q.options.map((o, i) => {
             const right = q.correctIds.includes(o.id);
-            return chips
-              ? <button key={o.id} type="button" role="checkbox" aria-checked={right} aria-label={t('hw.w.mark_correct', { letter: letter(i, lang) })} data-option={letter(i)} data-correct={right ? '' : undefined} className="d-hw-mark d-focus" onClick={() => setQ(x => toggleCorrect(x, o.id))}>
-                <span aria-hidden="true">{letter(i, lang)}</span>
+            return <div key={o.id} className="d-hw-option" data-option={letter(i)} data-right={right ? 'true' : undefined}>
+              <button type="button" role="checkbox" aria-checked={right} aria-label={t('hw.w.mark_correct', { letter: letter(i, lang) })} data-correct={right ? '' : undefined} className="d-hw-mark d-focus" onClick={() => setQ(x => toggleCorrect(x, o.id))}>
+                <span aria-hidden="true">{right ? <Icon name="check" size={16} /> : letter(i, lang)}</span>
               </button>
-              : <div key={o.id} className="d-hw-option" data-option={letter(i)} data-right={right ? 'true' : undefined}>
-                <button type="button" role="checkbox" aria-checked={right} aria-label={t('hw.w.mark_correct', { letter: letter(i, lang) })} data-correct={right ? '' : undefined} className="d-hw-mark d-focus" onClick={() => setQ(x => toggleCorrect(x, o.id))}>
-                  <span aria-hidden="true">{right ? <Icon name="check" size={16} /> : letter(i, lang)}</span>
-                </button>
-                <input className="d-field-input" value={o.text} maxLength={2000} dir="auto" placeholder={t('hw.w.optional')} aria-label={t('hw.w.option_n', { letter: letter(i, lang) })} data-option-text={letter(i)} onChange={e => setQ(x => ({ ...x, options: x.options.map(y => y.id === o.id ? { ...y, text: e.target.value } : y) }))} />
-                <Button variant="icon" aria-label={t('hw.w.remove_option', { letter: letter(i, lang) })} aria-disabled={q.options.length <= MIN_OPTIONS || undefined} aria-describedby={q.options.length <= MIN_OPTIONS ? 'hw-min-options' : undefined} onClick={() => setQ(x => removeOption(x, o.id))} data-remove-option={letter(i)}><Icon name="close" size={18} /></Button>
-              </div>;
+              <input className="d-field-input" value={o.text} maxLength={2000} dir="auto" placeholder={t('hw.w.optional')} aria-label={t('hw.w.option_n', { letter: letter(i, lang) })} data-option-text={letter(i)} onChange={e => setQ(x => ({ ...x, options: x.options.map(y => y.id === o.id ? { ...y, text: e.target.value } : y) }))} />
+              <Button variant="icon" aria-label={t('hw.w.remove_option', { letter: letter(i, lang) })} aria-disabled={q.options.length <= MIN_OPTIONS || undefined} aria-describedby={q.options.length <= MIN_OPTIONS ? 'hw-min-options' : undefined} onClick={() => setQ(x => removeOption(x, o.id))} data-remove-option={letter(i)}><Icon name="close" size={18} /></Button>
+            </div>;
           })}
         </div>
         <p id="hw-choice-type" className="d-meta" data-choice-hint>{t(q.correctIds.length === 0 ? 'hw.w.type_none' : choiceType(q) === 'multiple_choice' ? 'hw.w.type_many' : 'hw.w.type_one')}</p>
         <div className="d-hw-option-actions">
           <Button variant="tertiary" data-add-option aria-disabled={q.options.length >= MAX_OPTIONS || undefined} aria-describedby={q.options.length >= MAX_OPTIONS ? 'hw-max-options' : undefined} onClick={() => setQ(x => addOption(x, () => crypto.randomUUID()))}><Icon name="plus" size={16} /><L id="hw.w.add_option" /></Button>
-          {chips && <Button variant="tertiary" data-remove-last aria-disabled={q.options.length <= MIN_OPTIONS || undefined} aria-describedby={q.options.length <= MIN_OPTIONS ? 'hw-min-options' : undefined} onClick={() => setQ(x => removeOption(x, x.options[x.options.length - 1].id))}><Icon name="close" size={16} />{t('hw.w.remove_option', { letter: letter(q.options.length - 1, lang) })}</Button>}
-          {chips && <Button variant="tertiary" data-write-answers onClick={() => setWriting(w => ({ ...w, [q.id]: true }))}><L id="hw.w.write_answers" /></Button>}
         </div>
         {q.options.length <= MIN_OPTIONS && <p id="hw-min-options" className="d-meta"><L id="hw.w.min_options" /></p>}
         {q.options.length >= MAX_OPTIONS && <p id="hw-max-options" className="d-meta"><L id="hw.w.max_options" /></p>}
@@ -169,7 +160,7 @@ export function Stepper({ value, min, max, label, less, more, shown, lessReason,
 
 /** A file chooser that looks like a button. The input is visually hidden and reached through its 44 px label. */
 export function FilePick({ at, accept, label, blocked, onFile }: { at: string; accept: string; label: string; blocked: string | null; onFile: (file: File) => void }) {
-  if (blocked) return <span className="d-stack-xs"><button type="button" className={buttonClass('tertiary')} aria-disabled="true" aria-describedby={`${at}-why`} data-file-pick={at}><Icon name="plus" size={16} />{label}</button><span id={`${at}-why`} className="d-meta">{blocked}</span></span>;
+  if (blocked) return <span className="d-stack-xs"><button type="button" className={`${buttonClass('tertiary')} d-self-start`} aria-disabled="true" aria-describedby={`${at}-why`} data-file-pick={at}><Icon name="plus" size={16} />{label}</button><span id={`${at}-why`} className="d-meta">{blocked}</span></span>;
   return <label className={`${buttonClass('tertiary')} d-self-start`} data-file-pick={at}>
     <Icon name="plus" size={16} />{label}
     <input type="file" accept={accept} className="sr-only" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onFile(file); }} />

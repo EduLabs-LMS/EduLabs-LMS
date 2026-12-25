@@ -218,7 +218,21 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
 
   const index = WIZARD_STEPS.indexOf(step);
   const go = (nextStep: WizardStep) => { setIssues([]); setStep(nextStep); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); };
-  const next = () => { const found = stepIssues(state, step, Date.now()); if (found.length) { setIssues(found); return; } go(WIZARD_STEPS[index + 1]); };
+  const tryGo = (target: WizardStep) => {
+    const targetIndex = WIZARD_STEPS.indexOf(target);
+    if (targetIndex <= index) { go(target); return; }
+    const at = Date.now();
+    for (let k = index; k < targetIndex; k++) {
+      const found = stepIssues(state, WIZARD_STEPS[k], at);
+      if (found.length) {
+        if (k !== index) setStep(WIZARD_STEPS[k]);
+        setIssues(found);
+        return;
+      }
+    }
+    go(target);
+  };
+  const next = () => tryGo(WIZARD_STEPS[index + 1]);
   // Course and lesson stay where they are once a student started or for a later version; a new or untouched homework may still move.
   const fixed = placeLocked(state);
   const fixedWhy = state.locked ? 'hw.w.fixed' : 'hw.w.fixed_version';
@@ -385,7 +399,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
       </dl>
       <div className="d-hw-checklist">
         {(['details', 'questions', 'rules', 'solutions'] as const).map(k => (
-          <button key={k} type="button" className="d-hw-check-row d-focus" aria-current={step === k ? 'step' : undefined} data-ready={readyByStep[k] ? '' : undefined} onClick={() => go(k)}>
+          <button key={k} type="button" className="d-hw-check-row d-focus" aria-current={step === k ? 'step' : undefined} data-ready={readyByStep[k] ? '' : undefined} onClick={() => tryGo(k)}>
             <span className="d-hw-check-dot" aria-hidden="true">{readyByStep[k] ? <Icon name="check" size={12} /> : null}</span>
             <span>{t(STEP_KEYS[k])}</span>
           </button>
@@ -394,7 +408,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
     </div>
   </aside>;
 
-  return <Frame title={step === 'review' ? <L id="hw.w.review_title" /> : state.title.trim() && step !== 'details' ? <bdi dir="auto">{state.title}</bdi> : <L id={homeworkId ? 'hw.w.edit' : 'hw.w.new'} />} status={status} phone={phone} step={index} readyByStep={readyByStep} onStep={i => go(WIZARD_STEPS[i])}>
+  return <Frame title={step === 'review' ? <L id="hw.w.review_title" /> : state.title.trim() && step !== 'details' ? <bdi dir="auto">{state.title}</bdi> : <L id={homeworkId ? 'hw.w.edit' : 'hw.w.new'} />} status={status} phone={phone} step={index} readyByStep={readyByStep} onStep={i => tryGo(WIZARD_STEPS[i])}>
     <div className={step === 'review' ? 'd-hw-studio d-hw-studio--single' : 'd-hw-studio'}>
       <div className="d-hw-main d-stack-lg d-stretch">
         {state.locked && step !== 'review' && <div className="d-notice" data-locked-note><p className="d-content-line"><Icon name="info" /><span><L id="hw.w.locked_body" /></span></p></div>}
