@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import { ActionMenu } from '@/frontend/components/design/action-menu';
 import { Button, buttonClass } from '@/frontend/components/design/button';
-import { ChoiceGroup, SegmentedControl, Select, Switch } from '@/frontend/components/design/controls';
+import { ChoiceGroup, Select, Switch } from '@/frontend/components/design/controls';
 import { DatePicker, TimePicker } from '@/frontend/components/design/pickers';
 import { Field } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
+import { StatusPill } from '@/frontend/components/design/status-pill';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
@@ -17,8 +18,8 @@ import { homeworkApi, uploadHomeworkFile } from '@/frontend/lib/homework';
 import type { MessageKey } from '@/frontend/locales/messages';
 import { buildTree, contentFailure, type CourseStructure, type TreeLesson } from '@/shared/course-content';
 import {
-  addOption, allIssues, blankAnswers, cairoDay, cairoTime, choiceType, chooseCourse, clampMarks, clampTries, draftSavable, fromView, letter, MAX_OPTIONS, MAX_QUESTIONS, MAX_TRIES, MIN_OPTIONS, MIN_TRIES, moveQuestion, newQuestion, newWizard,
-  placeCourses, placeLocked, removeOption, setKind, solutionsRule, stepIssues, toDefinition, toggleCorrect, totalMarks, wizardDeadline, WIZARD_STEPS,
+  allIssues, blankAnswers, cairoDay, cairoTime, chooseCourse, clampTries, draftSavable, fromView, letter, MAX_TRIES, MIN_TRIES, newQuestion, newWizard,
+  placeCourses, placeLocked, setKind, solutionsRule, stepIssues, toDefinition, totalMarks, wizardDeadline, WIZARD_STEPS,
   type HomeworkFailure, type HomeworkPageLoad, type Issue, type TeacherHomeworkView, type WizardQuestion, type WizardState, type WizardStep,
 } from '@/shared/teacher-homework';
 import { countText, failureWords, homeworkCall, triesText } from './homework-words';
@@ -48,6 +49,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   const [readFailure, setReadFailure] = useState<HomeworkFailure | null>(null);
   const [legacy, setLegacy] = useState(false);
   const [step, setStep] = useState<WizardStep>('details');
+  const [activeQ, setActiveQ] = useState(0);
   const [save, setSave] = useState<Save>('idle');
   const [failure, setFailure] = useState<HomeworkFailure | null>(null);
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -60,6 +62,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   const [uploadFailure, setUploadFailure] = useState<{ at: string; text: string } | null>(null);
   const [picture, setPicture] = useState<Record<string, string>>({});
   const [finishing, setFinishing] = useState(false);
+  const [dirtyCount, setDirtyCount] = useState(0);
   const [live, setLive] = useState('');
   const edits = useRef(0), saved = useRef(0), saving = useRef(false), latest = useRef<WizardState | null>(null);
   // Where the homework was when last read or saved, so a refused save can tell a move from an edit.
@@ -73,7 +76,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
     if (!read.ok) { setReadFailure(read.failure); return; }
     if (read.body.workflow !== 'questions' || read.body.definition.mode !== 'PLATFORM_QUESTIONS') { setLegacy(true); return; }
     const next = fromView(read.body, read.body.courseId ?? courses.find(c => c.offerings.some(o => o.id === read.body.offeringId))?.id ?? '');
-    edits.current = saved.current = 0;
+    edits.current = saved.current = 0; setDirtyCount(0);
     placed.current = { offeringId: next.offeringId, lessonId: next.lessonId }; setMoveRefused(false);
     setState(next); setReadFailure(null); setSave('idle'); setFailure(null);
     const named = await Promise.all([...(next.solutionVideoId ? [next.solutionVideoId] : []), ...next.solutionIds].map(async fileId => {
@@ -105,7 +108,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   const lesson = lessons.find(l => l.id === state?.lessonId) as (TreeLesson & { chapter: number }) | undefined;
 
   // ---- writing
-  const change = useCallback((fn: (s: WizardState) => WizardState) => { setState(s => s ? fn(s) : s); edits.current++; setIssues([]); }, []);
+  const change = useCallback((fn: (s: WizardState) => WizardState) => { setState(s => s ? fn(s) : s); edits.current++; setDirtyCount(edits.current - saved.current); setIssues([]); }, []);
   const send = useCallback(async (published: boolean): Promise<string | null> => {
     const s = latest.current;
     if (!s || saving.current) return null;
@@ -120,7 +123,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
         setSave(reply.failure.kind === 'changed' || refused ? 'stale' : 'failed');
         return null;
       }
-      saved.current = at; setFailure(null); placed.current = { offeringId: s.offeringId, lessonId: s.lessonId };
+      saved.current = at; setDirtyCount(edits.current - saved.current); setFailure(null); placed.current = { offeringId: s.offeringId, lessonId: s.lessonId };
       setState(cur => cur && { ...cur, id: reply.body.id, revision: reply.body.revision, status: published ? 'published' : 'draft' });
       if (!s.id) { try { window.history.replaceState(window.history.state, '', `/teacher/homework/${reply.body.id}`); } catch { /* the address is a convenience */ } }
       setSave(edits.current === at ? 'saved' : 'waiting');
@@ -150,18 +153,18 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   }
 
   /** Review: publish (everything complete, a deadline set) or keep as a draft. A started homework becomes a new version first. */
-  async function finish(published: boolean) {
+  async function finish(published: boolean, redirect = true): Promise<boolean> {
     const s = latest.current;
-    if (!s || finishing) return;
+    if (!s || finishing) return false;
     const blocking = published ? allIssues(s, Date.now()) : stepIssues(s, 'details', Date.now());
-    if (blocking.length || (!published && !draftSavable(s))) { setIssues(blocking.length ? blocking : allIssues(s, Date.now())); return; }
+    if (blocking.length || (!published && !draftSavable(s))) { setIssues(blocking.length ? blocking : allIssues(s, Date.now())); return false; }
     setFinishing(true); setFailure(null);
     try {
       if (s.locked && s.id && s.revision !== null) {
         const clone = await homeworkCall<{ id: string }>(`${API}/${s.id}/lifecycle`, { action: 'clone', revision: s.revision });
-        if (!clone.ok) { setFailure(clone.failure); return; }
+        if (!clone.ok) { setFailure(clone.failure); return false; }
         const fresh = await homeworkCall<TeacherHomeworkView>(`${API}/${clone.body.id}`);
-        if (!fresh.ok) { setFailure(fresh.failure); return; }
+        if (!fresh.ok) { setFailure(fresh.failure); return false; }
         // The new version has its own question and answer ids (the old version keeps its own): every row gets the copy's id at its place, or a fresh one.
         const copied = fresh.body.definition, renumber = (a: WizardQuestion[]) => a.map((q, i) => { const c = copied.questions[i]; const o = q.options.map((x, j) => ({ id: c?.options[j]?.id ?? ids(), text: x.text })); return { ...q, id: c?.id ?? ids(), options: o, modelImageId: q.modelImageId ? c?.modelImageId ?? null : null, correctIds: q.correctIds.map(id => o[q.options.findIndex(x => x.id === id)]?.id).filter((v): v is string => Boolean(v)) }; });
         // Solution files are copied with the version; ones the teacher removed stay removed.
@@ -169,11 +172,23 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
         setState(latest.current);
       }
       const id = await send(published);
-      if (!id) return;
+      if (!id) return false;
       actionToast(t(published ? 'hw.w.published_live' : 'hw.w.saved_live', { title: s.title.trim() }));
-      router.push('/teacher/homework');
+      if (redirect) router.push('/teacher/homework');
+      return true;
     } finally { setFinishing(false); }
   }
+
+  const hasUnsaved = Boolean(state && dirtyCount > 0 && !finishing);
+  const unsaved = useUnsavedChanges({
+    dirty: hasUnsaved,
+    onSave: async () => {
+      const s = latest.current;
+      if (!s) return true;
+      return await finish(s.status === 'published', false);
+    },
+    onDiscard: () => { saved.current = edits.current; setDirtyCount(0); },
+  });
 
   async function reload() { if (state?.id) { setSave('idle'); await readHomework(state.id); } }
 
@@ -202,7 +217,7 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   if (!homeworkId && !editable.length) return <Frame title={<L id="hw.w.new" />} status={null}><div data-state="empty" className="d-card d-card--pad"><p className="d-body"><L id="hw.w.no_courses" /></p></div></Frame>;
 
   const index = WIZARD_STEPS.indexOf(step);
-  const go = (next: WizardStep) => { setIssues([]); setStep(next); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); };
+  const go = (nextStep: WizardStep) => { setIssues([]); setStep(nextStep); if (typeof window !== 'undefined') window.scrollTo({ top: 0 }); };
   const next = () => { const found = stepIssues(state, step, Date.now()); if (found.length) { setIssues(found); return; } go(WIZARD_STEPS[index + 1]); };
   // Course and lesson stay where they are once a student started or for a later version; a new or untouched homework may still move.
   const fixed = placeLocked(state);
@@ -216,23 +231,34 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   const currentCourse = courses.find(c => c.id === state.courseId);
   if (currentCourse && !courseOptions.some(o => o.value === `${currentCourse.id}:${state.offeringId}`)) courseOptions.push({ value: `${currentCourse.id}:${state.offeringId}`, label: <bdi dir="auto">{currentCourse.title}</bdi> });
 
+  const now = Date.now();
+  const readyByStep: Record<WizardStep, boolean> = {
+    details: stepIssues(state, 'details', now).length === 0,
+    questions: stepIssues(state, 'questions', now).length === 0,
+    rules: stepIssues(state, 'rules', now).length === 0,
+    solutions: true,
+    review: allIssues(state, now).length === 0,
+  };
+
   const details = <Card title="hw.w.step.details">
     <Field label={<L id="hw.w.title" />} value={state.title} maxLength={200} dir="auto" autoComplete="off" onChange={e => change(s => ({ ...s, title: e.target.value }))} data-field="title" />
-    <label className="d-field" data-field="course"><span className="d-field-label"><L id="hw.w.course" /></span>
-      <Select value={state.courseId ? `${state.courseId}:${state.offeringId}` : ''} placeholder={t('hw.w.course_pick')} disabled={fixed} aria-describedby={fixed ? 'hw-fixed' : undefined} options={courseOptions}
-        onChange={v => { const [c, o] = v.split(':'); change(s => chooseCourse(s, c, o)); }} />
-    </label>
-    <label className="d-field" data-field="lesson"><span className="d-field-label"><L id="hw.w.lesson" /></span>
-      <Select value={state.lessonId} placeholder={t('hw.w.lesson_pick')} disabled={fixed || !structure} aria-describedby={fixed ? 'hw-fixed' : undefined}
-        options={lessons.map(l => ({ value: l.id, label: <>{t('tc.content.chapter_n', { n: l.chapter })} · <bdi dir="ltr">{l.label}</bdi> <bdi dir="auto">{l.title}</bdi>{l.status === 'draft' ? ` · ${t('tc.content.draft')}` : ''}</> }))}
-        onChange={v => change(s => ({ ...s, lessonId: v }))} />
-    </label>
+    <div className="d-field-pair">
+      <label className="d-field" data-field="course"><span className="d-field-label"><L id="hw.w.course" /></span>
+        <Select value={state.courseId ? `${state.courseId}:${state.offeringId}` : ''} placeholder={t('hw.w.course_pick')} disabled={fixed} aria-describedby={fixed ? 'hw-fixed' : undefined} options={courseOptions}
+          onChange={v => { const [c, o] = v.split(':'); change(s => chooseCourse(s, c, o)); }} />
+      </label>
+      <label className="d-field" data-field="lesson"><span className="d-field-label"><L id="hw.w.lesson" /></span>
+        <Select value={state.lessonId} placeholder={t('hw.w.lesson_pick')} disabled={fixed || !structure} aria-describedby={fixed ? 'hw-fixed' : undefined}
+          options={lessons.map(l => ({ value: l.id, label: <>{t('tc.content.chapter_n', { n: l.chapter })} · <bdi dir="ltr">{l.label}</bdi> <bdi dir="auto">{l.title}</bdi>{l.status === 'draft' ? ` · ${t('tc.content.draft')}` : ''}</> }))}
+          onChange={v => change(s => ({ ...s, lessonId: v }))} />
+      </label>
+    </div>
     {fixed && <p id="hw-fixed" className="d-meta" data-fixed={state.locked ? 'started' : 'versioned'}><L id={fixedWhy} /></p>}
     {structureFailed && <p role="alert" className="d-field-error"><L id="tc.content.failed" /></p>}
     {structure && !lessons.length && <p className="d-meta" data-no-lessons><L id="hw.w.no_lessons" /> <Link href={`/teacher/settings/courses/${state.courseId}`} className="d-inline-link"><L id="hw.w.course_page" /></Link></p>}
-    {lesson?.status === 'draft' && <div data-lesson-draft className="d-notice d-stack-xs">
+    {lesson?.status === 'draft' && <div data-lesson-draft className="d-part-block d-stack-sm">
       <p className="d-content-line"><Icon name="info" /><span><L id="hw.w.lesson_draft" /></span></p>
-      {structure?.canEdit && !structure.archived && <Button data-publish-lesson className="d-self-start" aria-disabled={lessonBusy || undefined} aria-busy={lessonBusy || undefined} onClick={() => void publishLesson()}>{lessonBusy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.w.publish_lesson" /></Button>}
+      {structure?.canEdit && !structure.archived && <Button variant="secondary" data-publish-lesson className="d-self-start" aria-disabled={lessonBusy || undefined} aria-busy={lessonBusy || undefined} onClick={() => void publishLesson()}>{lessonBusy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.w.publish_lesson" /></Button>}
       {lessonFailure && <p role="alert" className="d-field-error">{lessonFailure}</p>}
     </div>}
     <TextArea label={<><L id="hw.w.instructions" /> <span className="d-meta"><L id="hw.w.optional" /></span></>} value={state.instructions} maxLength={20000} rows={3} onChange={v => change(s => ({ ...s, instructions: v }))} data="instructions" />
@@ -242,38 +268,41 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
     create={kind => newQuestion(kind === 'essay' ? 'essay' : 'choice', ids)} setKind={(x, kind) => setKind(x, kind === 'essay' ? 'essay' : 'choice', ids)}
     picture={picture} upload={upload} uploadFailure={uploadFailure} uploadBlocked={!state.id ? t('hw.w.picture_wait') : null}
     onUploadFailure={at => setUploadFailure({ at, text: t('hw.w.picture_failed') })}
-    onUpload={(at, file, purpose, done) => void uploadTo(at, file, purpose === 'model' ? 'solution' : 'question', done)} />;
+    onUpload={(at, file, purpose, done) => void uploadTo(at, file, purpose === 'model' ? 'solution' : 'question', done)}
+    onActiveChange={setActiveQ} />;
 
   const deadline = wizardDeadline(state);
   const essayCount = state.questions.filter(x => x.kind === 'essay').length;
   const rules = <Card title="hw.w.step.rules">
     {state.locked && <p className="d-content-line" data-use-change-deadline><Icon name="info" /><span><L id="hw.w.locked_deadline" /> <Link href="/teacher/homework" className="d-inline-link"><L id="hw.action.deadline" /></Link></span></p>}
-    <fieldset className="d-stack-xs" data-deadline>
-      <legend className="d-field-label"><L id="hw.w.deadline" /></legend>
+    <fieldset className="d-part-block d-stack-sm" data-deadline>
+      <legend className="d-label"><L id="hw.w.deadline" /></legend>
       <div className="d-field-pair">
         <label className="d-field"><span className="d-field-label"><L id="hw.w.deadline_date" /></span>
           <DatePicker value={state.deadlineDate} allowClear onChange={v => change(s => ({ ...s, deadlineDate: v }))} data-field="deadline-date" /></label>
         <label className="d-field"><span className="d-field-label"><L id="hw.w.deadline_time" /></span>
           <TimePicker value={state.deadlineTime} onChange={v => change(s => ({ ...s, deadlineTime: v }))} data-field="deadline-time" /></label>
       </div>
-      {deadline && <p className="d-meta" data-deadline-shown>{t('hw.due', { day: cairoDay(deadline, lang), time: cairoTime(deadline, lang) })} · <L id="hw.w.cairo" /></p>}
+      {deadline && <p className="d-meta" data-deadline-shown>{t('hw.due', { day: cairoDay(deadline, lang), time: cairoTime(deadline, lang) })}</p>}
+      <Switch checked={state.lateAllowed} onChange={on => change(s => ({ ...s, lateAllowed: on }))} data-late="" label={<span className="d-stack-xs"><span><L id="hw.w.late" /></span><span className="d-meta"><L id="hw.w.late_hint" /></span></span>} />
     </fieldset>
-    <fieldset className="d-stack-xs" data-photos>
+    <fieldset className="d-part-block d-stack-sm" data-photos>
       <legend className="d-field-label"><L id="hw.w.answer_heading" /></legend>
       <Switch checked={state.photos} onChange={on => change(s => ({ ...s, photos: on }))} data-photos-switch="" label={<span className="d-stack-xs"><span><L id="hw.w.photos" /></span><span className="d-meta"><L id="hw.w.photos_hint" /></span></span>} />
       {/* Turning photo answers off makes every essay a text answer: one line says so. */}
       {!state.photos && <p className="d-meta" data-photos-off>{t(essayCount ? 'hw.w.photos_off' : 'hw.w.photos_off_none')}</p>}
     </fieldset>
-    <Switch checked={state.lateAllowed} onChange={on => change(s => ({ ...s, lateAllowed: on }))} data-late="" label={<span className="d-stack-xs"><span><L id="hw.w.late" /></span><span className="d-meta"><L id="hw.w.late_hint" /></span></span>} />
-    <ChoiceGroup label={t('hw.w.tries')} value={state.tries} onChange={tries => change(s => ({ ...s, tries }))} options={[
-      { value: 'one_time', label: t('hw.w.tries.one'), 'data-tries': 'one_time' },
-      { value: 'fix_mistakes', label: t('hw.w.tries.fix'), description: t('hw.w.tries.fix_hint'), 'data-tries': 'fix_mistakes' },
-      { value: 'from_zero', label: t('hw.w.tries.zero'), description: t('hw.w.tries.zero_hint'), 'data-tries': 'from_zero' },
-    ]} />
-    {state.tries !== 'one_time' && <div className="d-hw-qhead"><span className="d-label"><L id="hw.w.tries_number" /></span>
-      <Stepper value={state.maxTries} min={MIN_TRIES} max={MAX_TRIES} label={t('hw.w.tries_number')} less={t('hw.w.fewer_tries')} more={t('hw.w.more_tries')} shown={String(state.maxTries)} lessReason={t('hw.w.tries_min')} moreReason={t('hw.w.tries_max')} onChange={n => change(s => ({ ...s, maxTries: clampTries(n) }))} data="tries" />
-    </div>}
-    <p className="d-meta"><L id="hw.w.tries_note" /></p>
+    <div className="d-part-block d-stack-sm">
+      <ChoiceGroup label={t('hw.w.tries')} value={state.tries} onChange={tries => change(s => ({ ...s, tries }))} options={[
+        { value: 'one_time', label: t('hw.w.tries.one'), 'data-tries': 'one_time' },
+        { value: 'fix_mistakes', label: t('hw.w.tries.fix'), description: t('hw.w.tries.fix_hint'), 'data-tries': 'fix_mistakes' },
+        { value: 'from_zero', label: t('hw.w.tries.zero'), description: t('hw.w.tries.zero_hint'), 'data-tries': 'from_zero' },
+      ]} />
+      {state.tries !== 'one_time' && <div className="d-hw-qhead"><span className="d-label"><L id="hw.w.tries_number" /></span>
+        <Stepper value={state.maxTries} min={MIN_TRIES} max={MAX_TRIES} label={t('hw.w.tries_number')} less={t('hw.w.fewer_tries')} more={t('hw.w.more_tries')} shown={String(state.maxTries)} lessReason={t('hw.w.tries_min')} moreReason={t('hw.w.tries_max')} onChange={n => change(s => ({ ...s, maxTries: clampTries(n) }))} data="tries" />
+      </div>}
+      <p className="d-meta"><L id="hw.w.tries_note" /></p>
+    </div>
   </Card>;
 
   const ruleKey: Record<ReturnType<typeof solutionsRule>, MessageKey> = { after_hand_in: 'hw.w.rule.after_hand_in', after_last_try: 'hw.w.rule.after_last_try' };
@@ -281,9 +310,9 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
   const solutions = <Card title="hw.w.step.solutions">
     <p className="d-content-line" data-solutions-rule><Icon name="info" /><span>{t(ruleKey[solutionsRule(state)], { n: state.maxTries })}</span></p>
     <TextArea label={<><L id="hw.w.solution_text" /> <span className="d-meta"><L id="hw.w.optional" /></span></>} value={state.solutionText} maxLength={20000} rows={3} onChange={v => change(s => ({ ...s, solutionText: v }))} data="solution-text" />
-    <div className="d-stack-xs" data-solution-files>
+    <div className="d-part-block d-stack-sm" data-solution-files>
       <span className="d-field-label"><L id="hw.w.files" /> <span className="d-meta"><L id="hw.w.optional" /></span></span>
-      {files.map(f => <div key={f.id} className="d-hw-file" data-solution-file={f.kind}><Icon name={f.kind === 'video' ? 'video' : 'courses'} />
+      {files.map(f => <div key={f.id} className="d-part-file-row" data-solution-file={f.kind}><Icon name={f.kind === 'video' ? 'video' : 'courses'} size={16} />
         <span className="d-row-body"><span className="d-label"><bdi dir="auto">{f.name}</bdi></span><span className="d-meta"><L id="hw.w.file_ready" /></span></span>
         <Button variant="tertiary" data-file-remove onClick={() => { setFiles(all => all.filter(x => x.id !== f.id)); change(s => ({ ...s, solutionVideoId: s.solutionVideoId === f.id ? null : s.solutionVideoId, solutionIds: s.solutionIds.filter(x => x !== f.id) })); }}><L id="hw.w.remove" /></Button>
       </div>)}
@@ -301,8 +330,8 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
 
   const choices = state.questions.filter(x => x.kind === 'choice').length, essays = state.questions.length - choices;
   const courseName = currentCourse?.title ?? '';
-  const review = <div className="d-stack-sm">
-    <dl className="d-card d-card--pad d-hw-review" data-review>
+  const review = <div className="d-stack">
+    <dl className="d-hw-card d-hw-review" data-review>
       <ReviewRow k="details" go={go}><span className="d-label"><bdi dir="auto">{state.title || '–'}</bdi></span><span className="d-meta"><bdi dir="auto">{courseName}</bdi>{lesson && <> · {t('tc.content.chapter_n', { n: lesson.chapter })} · <bdi dir="ltr">{lesson.label}</bdi> <bdi dir="auto">{lesson.title}</bdi></>}</span></ReviewRow>
       <ReviewRow k="questions" go={go}><span className="d-label">{countText(t, 'question', state.questions.length)} · {countText(t, 'mark', totalMarks(state))}</span>
         <span className="d-meta">{[choices ? t('hw.w.r.choice', { n: countText(t, 'choice', choices) }) : '', essays ? countText(t, 'essay', essays) : '', t(state.photos ? 'hw.w.r.photos_on' : 'hw.w.r.photos_off')].filter(Boolean).join(' · ')}</span></ReviewRow>
@@ -317,29 +346,124 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
 
   const body: Record<WizardStep, ReactNode> = { details, questions, rules, solutions, review };
   const published = state.status === 'published';
-  return <Frame title={step === 'review' ? <L id="hw.w.review_title" /> : state.title.trim() && step !== 'details' ? <bdi dir="auto">{state.title}</bdi> : <L id={homeworkId ? 'hw.w.edit' : 'hw.w.new'} />} status={status} phone={phone} step={index} onStep={i => go(WIZARD_STEPS[i])}>
-    {state.locked && step !== 'review' && <div className="d-notice" data-locked-note><p className="d-content-line"><Icon name="info" /><span><L id="hw.w.locked_body" /></span></p></div>}
-    {(save === 'stale' || (save === 'failed' && failure)) && <div role="alert" data-save-failure={save} className="d-alert">
-      <p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span>{save === 'stale' ? t(moveRefused ? (failure && 'reason' in failure && failure.reason === 'versioned' ? 'hw.w.move_versioned' : failure && 'reason' in failure && failure.reason === 'other_space' ? 'hw.w.move_other_space' : 'hw.w.move_started') : 'hw.w.stale') : failureWords(t, failure!)}</span></p>
-      {save === 'stale' ? <Button data-reload onClick={() => void reload()}><L id="tc.reload" /></Button> : <Button data-retry-save onClick={() => void send(false)}><L id="th.state.retry" /></Button>}
-    </div>}
-    {failure && save !== 'stale' && save !== 'failed' && <div role="alert" className="d-alert"><p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span>{failureWords(t, failure)}</span></p></div>}
-    {body[step]}
-    {issueList}
-    <div className="d-hw-bar" data-wizard-bar>
-      {index > 0 ? <Button data-step-back aria-label={phone ? t('hw.w.back') : undefined} onClick={() => go(WIZARD_STEPS[index - 1])}><Icon name="back" size={16} />{!phone && <L id="hw.w.back" />}</Button> : <span />}
-      {!phone && step !== 'review' && <span className="d-meta">{t('hw.w.step_of', { n: index + 1 })}</span>}
-      {step === 'review' ? <span className="d-hw-finish">
-        {!published && <Button data-keep-draft aria-disabled={finishing || undefined} onClick={() => void finish(false)}><L id={state.locked ? 'hw.w.new_version_draft' : 'hw.w.keep_draft'} /></Button>}
-        <Button variant="primary" data-publish aria-disabled={finishing || undefined} aria-busy={finishing || undefined} onClick={() => void finish(true)}>{finishing && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id={state.locked ? 'hw.w.new_version_publish' : published ? 'hw.w.save_published' : 'hw.w.publish'} /></Button>
-      </span> : <Button variant="primary" data-step-next onClick={next}>{t(index === 3 ? 'hw.w.to_review' : 'hw.w.next', { step: t(STEP_KEYS[WIZARD_STEPS[index + 1]]) })}<Icon name="chevron" size={16} /></Button>}
+  const activeQuestion = state.questions[Math.min(activeQ, Math.max(0, state.questions.length - 1))];
+
+  const rail = !phone && step !== 'review' && <aside className="d-hw-rail d-stack">
+    {step === 'questions' && activeQuestion && (
+      <StudentPreviewCard
+        question={activeQuestion}
+        index={Math.min(activeQ, Math.max(0, state.questions.length - 1))}
+        picture={picture}
+        photos={state.photos}
+        lang={lang}
+      />
+    )}
+    <div className="d-course-rail-card d-stack-sm" data-hw-summary>
+      <div className="d-hw-summary-head">
+        <h2 className="d-label"><L id="hw.w.summary" /></h2>
+        <StatusPill tone={readyByStep.review ? 'success' : 'neutral'}>
+          <L id={readyByStep.review ? 'hw.w.ready' : 'hw.w.incomplete'} />
+        </StatusPill>
+      </div>
+      <div className="d-stack-xs">
+        <p className="d-label d-wrap"><bdi dir="auto">{state.title.trim() || t(homeworkId ? 'hw.w.edit' : 'hw.w.new')}</bdi></p>
+        {(courseName || lesson) && <p className="d-meta d-wrap"><bdi dir="auto">{courseName}</bdi>{lesson && <> · <bdi dir="ltr">{lesson.label}</bdi> <bdi dir="auto">{lesson.title}</bdi></>}</p>}
+      </div>
+      <dl className="d-hw-summary-list">
+        <div className="d-hw-summary-item">
+          <dt className="d-meta"><L id="hw.w.step.questions" /></dt>
+          <dd className="d-label">{countText(t, 'question', state.questions.length)} · {countText(t, 'mark', totalMarks(state))}</dd>
+        </div>
+        <div className="d-hw-summary-item">
+          <dt className="d-meta"><L id="hw.w.deadline" /></dt>
+          <dd className="d-label">{deadline ? `${cairoDay(deadline, lang)} · ${cairoTime(deadline, lang)}` : t('hw.no_deadline')}</dd>
+        </div>
+        <div className="d-hw-summary-item">
+          <dt className="d-meta"><L id="hw.w.tries" /></dt>
+          <dd className="d-label">{triesText(t, state.tries, state.maxTries)}</dd>
+        </div>
+      </dl>
+      <div className="d-hw-checklist">
+        {(['details', 'questions', 'rules', 'solutions'] as const).map(k => (
+          <button key={k} type="button" className="d-hw-check-row d-focus" aria-current={step === k ? 'step' : undefined} data-ready={readyByStep[k] ? '' : undefined} onClick={() => go(k)}>
+            <span className="d-hw-check-dot" aria-hidden="true">{readyByStep[k] ? <Icon name="check" size={12} /> : null}</span>
+            <span>{t(STEP_KEYS[k])}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  </aside>;
+
+  return <Frame title={step === 'review' ? <L id="hw.w.review_title" /> : state.title.trim() && step !== 'details' ? <bdi dir="auto">{state.title}</bdi> : <L id={homeworkId ? 'hw.w.edit' : 'hw.w.new'} />} status={status} phone={phone} step={index} readyByStep={readyByStep} onStep={i => go(WIZARD_STEPS[i])}>
+    <div className={step === 'review' ? 'd-hw-studio d-hw-studio--single' : 'd-hw-studio'}>
+      <div className="d-hw-main d-stack-lg d-stretch">
+        {state.locked && step !== 'review' && <div className="d-notice" data-locked-note><p className="d-content-line"><Icon name="info" /><span><L id="hw.w.locked_body" /></span></p></div>}
+        {(save === 'stale' || (save === 'failed' && failure)) && <div role="alert" data-save-failure={save} className="d-alert">
+          <p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span>{save === 'stale' ? t(moveRefused ? (failure && 'reason' in failure && failure.reason === 'versioned' ? 'hw.w.move_versioned' : failure && 'reason' in failure && failure.reason === 'other_space' ? 'hw.w.move_other_space' : 'hw.w.move_started') : 'hw.w.stale') : failureWords(t, failure!)}</span></p>
+          {save === 'stale' ? <Button data-reload onClick={() => void reload()}><L id="tc.reload" /></Button> : <Button data-retry-save onClick={() => void send(false)}><L id="th.state.retry" /></Button>}
+        </div>}
+        {failure && save !== 'stale' && save !== 'failed' && <div role="alert" className="d-alert"><p className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" /><span>{failureWords(t, failure)}</span></p></div>}
+        <div key={step} className="d-view-swap d-stretch">{body[step]}</div>
+        {issueList}
+        <div className="d-hw-bar" data-wizard-bar>
+          {index > 0 ? <Button data-step-back aria-label={phone ? t('hw.w.back') : undefined} onClick={() => go(WIZARD_STEPS[index - 1])}><Icon name="back" size={16} />{!phone && <L id="hw.w.back" />}</Button> : <span />}
+          {!phone && step !== 'review' && <span className="d-meta">{t('hw.w.step_of', { n: index + 1 })}</span>}
+          {step === 'review' ? <span className="d-hw-finish">
+            {!published && <Button data-keep-draft aria-disabled={finishing || undefined} onClick={() => void finish(false)}><L id={state.locked ? 'hw.w.new_version_draft' : 'hw.w.keep_draft'} /></Button>}
+            <Button variant="primary" data-publish aria-disabled={finishing || undefined} aria-busy={finishing || undefined} onClick={() => void finish(true)}>{finishing && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id={state.locked ? 'hw.w.new_version_publish' : published ? 'hw.w.save_published' : 'hw.w.publish'} /></Button>
+          </span> : <Button variant="primary" data-step-next onClick={next}>{t(index === 3 ? 'hw.w.to_review' : 'hw.w.next', { step: t(STEP_KEYS[WIZARD_STEPS[index + 1]]) })}<Icon name="chevron" size={16} /></Button>}
+        </div>
+      </div>
+      {rail}
     </div>
     <p role="status" data-wizard-live className="sr-only">{live}</p>
+    {unsaved.dialog}
   </Frame>;
 }
 
+/** Live student view of the active question while editing (inspired by Quizizz & Typeform). */
+function StudentPreviewCard({ question, index, picture, photos, lang }: {
+  question: WizardQuestion; index: number; picture: Record<string, string>; photos: boolean; lang: 'en' | 'ar';
+}) {
+  const { t } = useLanguage();
+  const hasContent = Boolean(question.text.trim() || question.imageId || (question.kind === 'choice' && !blankAnswers(question)));
+  return <div className="d-course-rail-card d-hw-preview-card d-stack-sm" data-student-preview>
+    <div className="d-hw-summary-head">
+      <h2 className="d-label"><L id="hw.w.preview" /></h2>
+      <StatusPill tone="neutral">{countText(t, 'mark', question.points)}</StatusPill>
+    </div>
+    <div className="d-hw-preview-body d-stack-sm">
+      <span className="d-content-eyebrow">{t('hw.w.question_n', { n: index + 1 })}</span>
+      {question.text.trim()
+        ? <p className="d-body d-pre d-wrap"><bdi dir="auto">{question.text}</bdi></p>
+        : !hasContent && <p className="d-meta"><L id="hw.w.preview_empty" /></p>}
+      {question.imageId && picture[question.imageId] && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={picture[question.imageId]} alt={t('hw.w.picture_alt', { n: index + 1 })} className="d-hw-preview-img" />
+      )}
+      {question.kind === 'choice' ? (
+        <ul className="d-hw-preview-opts">
+          {question.options.map((o, i) => (
+            <li key={o.id} className="d-hw-preview-opt">
+              <span className="d-hw-preview-letter">{letter(i, lang)}</span>
+              {o.text.trim() ? <span className="d-wrap"><bdi dir="auto">{o.text}</bdi></span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="d-hw-preview-essay">
+          <span className="d-meta"><L id="hw.w.preview_essay" /></span>
+          {photos && <span className="d-hw-preview-photo-chip"><Icon name="plus" size={14} /><L id="hw.w.preview_photo" /></span>}
+        </div>
+      )}
+    </div>
+  </div>;
+}
+
 /** The wizard's frame: back to Homework, the save state, the title and where the teacher is among the steps. */
-function Frame({ title, status, phone = false, step, onStep, children }: { title: ReactNode; status: MessageKey | null; phone?: boolean; step?: number; onStep?: (i: number) => void; children: ReactNode }) {
+function Frame({ title, status, phone = false, step, readyByStep, onStep, children }: {
+  title: ReactNode; status: MessageKey | null; phone?: boolean; step?: number; readyByStep?: Record<WizardStep, boolean>; onStep?: (i: number) => void; children: ReactNode;
+}) {
   const { t } = useLanguage();
   return <div data-homework-wizard data-step={step === undefined ? undefined : WIZARD_STEPS[step]} className="d-stack-lg d-hw-wizard">
     <div className="d-hw-top">
@@ -349,20 +473,34 @@ function Frame({ title, status, phone = false, step, onStep, children }: { title
     {step !== undefined && phone && <div className="d-stack-xs" data-steps-phone>
       <span className="d-meta d-hw-eyebrow">{step < 4 ? t('hw.w.step_eyebrow', { n: step + 1, step: t(STEP_KEYS[WIZARD_STEPS[step]]) }) : t(STEP_KEYS.review)}</span>
       <div aria-hidden="true" className="d-hw-progress">{[0, 1, 2, 3].map(i => <i key={i} data-done={i <= step ? '' : undefined} />)}</div>
+      {onStep && <div className="d-hw-phone-pills">
+        {WIZARD_STEPS.map((key, i) => (
+          <button key={key} type="button" className="d-hw-phone-pill d-focus" aria-current={i === step ? 'step' : undefined} data-done={i < step ? '' : undefined} onClick={() => onStep(i)}>
+            {t(STEP_KEYS[key])}
+          </button>
+        ))}
+      </div>}
     </div>}
     <h1 className="d-title">{title}</h1>
     {step !== undefined && !phone && <nav aria-label={t('hw.w.steps')} data-steps className="d-hw-steps">
-      {WIZARD_STEPS.map((key, i) => <span key={key} aria-current={i === step ? 'step' : undefined} data-done={i < step ? '' : undefined} className="d-hw-step">
-        <i aria-hidden="true">{i < step || key === 'review' ? <Icon name="check" size={14} /> : i + 1}</i>{t(STEP_KEYS[key])}{i < step && <span className="sr-only"> ({t('hw.w.done')})</span>}
-        {i < 4 && onStep && <span aria-hidden="true" className="d-hw-step-line" />}
-      </span>)}
+      {WIZARD_STEPS.map((key, i) => {
+        const done = i < step || (readyByStep?.[key] && key !== 'review' && key !== 'solutions' && i !== step);
+        return <span key={key} className="d-hw-step-wrap">
+          <button type="button" aria-current={i === step ? 'step' : undefined} data-done={done ? '' : undefined} data-step-nav={key} className="d-hw-step d-hw-step--btn d-focus" onClick={() => onStep?.(i)}>
+            <i aria-hidden="true">{i < step || key === 'review' ? <Icon name="check" size={14} /> : i + 1}</i>
+            <span>{t(STEP_KEYS[key])}</span>
+            {i < step && <span className="sr-only"> ({t('hw.w.done')})</span>}
+          </button>
+          {i < 4 && onStep && <span aria-hidden="true" className="d-hw-step-line" />}
+        </span>;
+      })}
     </nav>}
     {children}
   </div>;
 }
 
 function Card({ title, hint, children }: { title: MessageKey; hint?: MessageKey; children: ReactNode }) {
-  return <section aria-labelledby="hw-card" className="d-stack d-stretch" data-wizard-card>
+  return <section aria-labelledby="hw-card" className="d-hw-card d-stack d-stretch" data-wizard-card>
     <div className="d-stack-xs"><h2 id="hw-card" className="d-section"><L id={title} /></h2>{hint && <p className="d-meta"><L id={hint} /></p>}</div>
     {children}
   </section>;

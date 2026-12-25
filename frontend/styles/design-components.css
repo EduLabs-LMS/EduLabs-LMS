@@ -2365,10 +2365,18 @@ html[data-design="new"] .d-content-lessons > .d-content-form { padding: 14px 18p
 }
 .d-part-block {
   background: var(--d-sc-lo);
+  border: 0;
+  margin: 0;
   border-radius: 18px;
   padding: 16px 18px;
   width: 100%;
   align-items: stretch;
+}
+.d-part-block > legend {
+  float: inline-start;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 4px;
 }
 .d-part-block-head {
   display: flex;
@@ -2464,6 +2472,229 @@ html[data-design="new"] .d-btn.d-btn--danger-text, .d-btn--danger-text { color: 
   .d-part-row { padding: 12px 14px; flex-wrap: wrap; }
   .d-part-body { padding: 16px 14px 18px; }
   .d-part-block { padding: 14px; }
+}
+
+/* Homework & Exam Studio: 2-column M3E authoring layout, clickable step pills, live student preview */
+html[data-design="new"] .d-hw-wizard { max-width: 1120px; width: 100%; }
+.d-hw-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  width: 100%;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .d-hw-studio { grid-template-columns: minmax(0, 1fr) 320px; }
+  .d-hw-studio--single { grid-template-columns: minmax(0, 760px); }
+  .d-hw-rail { position: sticky; top: 20px; }
+}
+.d-hw-main { min-width: 0; width: 100%; }
+.d-hw-rail { min-width: 0; width: 100%; }
+.d-hw-card {
+  background: var(--d-raised);
+  border-radius: 24px;
+  padding: 24px 26px;
+  width: 100%;
+  align-items: stretch;
+}
+.d-hw-card .d-field { width: 100%; }
+.d-hw-step-wrap { display: inline-flex; align-items: center; gap: 10px; }
+.d-hw-step--btn {
+  background: transparent;
+  border: 0;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--d-label-size);
+  cursor: pointer;
+}
+html[data-design="new"] .d-hw-step--btn:hover { background: var(--d-hover); }
+html[data-design="new"] .d-hw-step--btn[aria-current="step"] { background: var(--d-secc); color: var(--d-ink); }
+.d-hw-phone-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.d-hw-phone-pills::-webkit-scrollbar { display: none; }
+.d-hw-phone-pill {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--d-sc-hi);
+  color: var(--d-text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.d-hw-phone-pill[aria-current="step"] {
+  background: var(--d-deep);
+  color: var(--d-on-deep);
+}
+.d-hw-phone-pill[data-done] {
+  background: var(--d-secc);
+  color: var(--d-ink);
+}
+html[data-design="new"] .d-hw-qtab {
+  border: 0;
+  background: var(--d-raised);
+  border-radius: 999px;
+  padding-inline: 14px;
+  min-height: 40px;
+}
+html[data-design="new"] .d-hw-qtab:hover { background: var(--d-hover); }
+html[data-design="new"] .d-hw-qtab[aria-selected="true"] {
+  background: var(--d-deep);
+  color: var(--d-on-deep);
+}
+html[data-design="new"] .d-hw-qtab[data-ready]:not([aria-selected="true"])::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 999px;
+  background: var(--d-logo-tree);
+}
+html[data-design="new"] .d-hw-option {
+  padding: 6px 8px;
+  border-radius: 16px;
+  width: 100%;
+}
+html[data-design="new"] .d-hw-option[data-right="true"] {
+  background: var(--d-secc);
+}
+html[data-design="new"] .d-hw-option[data-right="true"] .d-field-input {
+  background: var(--d-raised);
+}
+.d-hw-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.d-hw-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--d-divider);
+}
+.d-hw-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.d-hw-summary-item dt, .d-hw-summary-item dd { margin: 0; }
+.d-hw-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.d-hw-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--d-text-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+.d-hw-check-row:hover { background: var(--d-hover); }
+.d-hw-check-row[aria-current="step"] { background: var(--d-sc-lo); color: var(--d-ink); font-weight: 600; }
+.d-hw-check-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 999px;
+  border: 1.5px solid var(--d-divider);
+  color: var(--d-pill-success);
+  flex: none;
+}
+.d-hw-check-row[data-ready] .d-hw-check-dot {
+  background: var(--d-pill-success-bg);
+  border-color: transparent;
+}
+.d-hw-preview-body {
+  background: var(--d-sc-lo);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.d-hw-preview-img {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.d-hw-preview-opts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.d-hw-preview-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--d-raised);
+  font-size: 13px;
+  color: var(--d-ink);
+}
+.d-hw-preview-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 999px;
+  background: var(--d-sc-hi);
+  color: var(--d-text-2);
+  font-size: 12px;
+  font-weight: 700;
+  flex: none;
+}
+.d-hw-preview-essay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 72px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--d-raised);
+  border: 1px dashed var(--d-divider);
+}
+.d-hw-preview-photo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--d-sc-hi);
+  color: var(--d-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .d-hw-card { padding: 18px 16px; }
 }
 
 /* ---- Wave 6: Classwork (Homework & Exams), Wizards, Hand-ins, Correcting, Paper marks (1-to-1 with reference/{homework*,exam*}/*.png) ---- */
