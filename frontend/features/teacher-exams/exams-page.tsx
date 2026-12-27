@@ -182,7 +182,7 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
         </div>
       </div>
       {phone && filter}
-      <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
+      <div key={tab} role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab} className="d-view-swap">
         {portal.tab === tab && portal.rows.length === 0 && <p data-state="empty" className="d-body d-homework-empty"><L id={`ex.empty.${tab}` as MessageKey} /></p>}
         {portal.tab === tab && portal.rows.length > 0 && <ul className="d-list">{portal.rows.map(row => examRow(row))}</ul>}
       </div>

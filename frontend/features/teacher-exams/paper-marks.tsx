@@ -136,12 +136,13 @@ export function PaperMarks({ examId }: { examId: string }) {
         <label className="d-field d-ex-group-pick" data-group-pick><span className="d-field-label sr-only"><L id="ex.m.group" /></span>
           <Select value={group} onChange={setGroup} options={groupOptions} aria-label={t('ex.m.group')} /></label>
       </div>
-      <p className="d-meta"><L id="ex.m.hint" /></p>
-      {shown.length === 0 ? <p data-state="empty" className="d-body"><L id="ex.m.empty" /></p>
-        : <ul className="d-list">{shown.map((r, i) => markRow(r, i))}</ul>}
+      <div key={group} className="d-view-swap">
+        {shown.length === 0 ? <p data-state="empty" className="d-body"><L id="ex.m.empty" /></p>
+          : <ul className="d-list">{shown.map((r, i) => markRow(r, i))}</ul>}
+      </div>
     </section>}
 
-    {sheet && <div className="d-hw-bar" data-release-bar>
+    {sheet && <div className="d-hw-bar d-release-bar" data-release-bar>
       <span className="d-label">{t(`ex.m.ready.${countForm(releasable.length)}` as MessageKey, { n: number(releasable.length) })}</span>
       <span className="d-stack-xs">
         <Button variant="primary" data-release-marks aria-disabled={!releasable.length || Boolean(releaseWhy) || undefined} aria-describedby={releaseWhy ? 'ex-m-why' : undefined} onClick={() => { if (releasable.length && !releaseWhy) setConfirm(true); }}><L id="ex.m.release" /></Button>

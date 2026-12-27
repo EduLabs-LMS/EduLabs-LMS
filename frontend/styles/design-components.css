@@ -2682,6 +2682,15 @@ html[data-design="new"] .d-hw-option[data-right="true"] .d-field-input {
   background: var(--d-raised);
   border: 1px dashed var(--d-divider);
 }
+.d-hw-preview-number {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--d-raised);
+  border: 1px solid var(--d-divider);
+}
 .d-hw-preview-photo-chip {
   display: inline-flex;
   align-items: center;
@@ -2696,6 +2705,9 @@ html[data-design="new"] .d-hw-option[data-right="true"] .d-field-input {
 }
 @media (max-width: 767px) {
   .d-hw-card { padding: 18px 16px; }
+}
+@media (max-width: 639px) {
+  .d-hw-card .d-field-pair { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- Wave 6: Classwork (Homework & Exams), Wizards, Hand-ins, Correcting, Paper marks (1-to-1 with reference/{homework*,exam*}/*.png) ---- */
@@ -3026,6 +3038,61 @@ html[data-design="new"] .d-menu[data-side="top"] {
     grid-template-columns: repeat(2, 62px);
     gap: 8px;
   }
+}
+
+/* Support page */
+.d-support-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--d-space-3);
+  align-items: center;
+  width: 100%;
+}
+.d-support-toolbar .d-search { width: 100%; }
+[data-support-list] { width: 100%; }
+[data-support-list] .d-row-link { width: 100%; text-align: start; }
+.d-support-filter { min-inline-size: 10.5rem; }
+@media (max-width: 639px) {
+  .d-support-toolbar { grid-template-columns: minmax(0, 1fr); }
+}
+.d-support-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--d-space-2);
+  padding-block: var(--d-space-6);
+  text-align: center;
+}
+.d-support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-space-2);
+}
+.d-support-assign { max-inline-size: 20rem; }
+.d-support-due { color: var(--d-pill-warning); }
+.d-support-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-space-3);
+}
+.d-support-msg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-space-2);
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--d-sc-lo);
+}
+.d-support-msg--mine {
+  background: var(--d-secc);
+}
+.d-support-msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--d-space-2);
 }
 
 /* ---------------------------------------------------------------- The Helper (TEACHER_UI_SPEC.md, "Helper animation": soft, never harsh)
