@@ -184,7 +184,7 @@ export function CorrectScreen({ homeworkId, start }: { homeworkId: string; start
       {showList && queue && <section aria-labelledby="hw-c-list" data-correct-students className="d-correct-rail d-stack-sm">
         <h2 id="hw-c-list" className="sr-only"><L id="hw.c.students" /></h2>
         <Tabs label={t('hw.c.students')} active={tab} onSelect={key => { if (key !== tab) requestGuardedAction(() => { setTab(key as QueueTab); setPage(0); }); }} items={QUEUE_TABS.map(key => ({ key, label: t(`hw.c.tab.${key}`, { n: countOf(queue, key) }), 'data-tab': key }))} />
-        <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
+        <div key={tab} role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab} className="d-view-swap">
           {queue.tab === tab && listRows.length === 0 && <p data-state="empty" className="d-body"><L id={`hw.c.empty.${tab}`} /></p>}
           {queue.tab === tab && listRows.length > 0 && <ul className="d-list">{listRows.map(r => studentRow(r))}</ul>}
         </div>

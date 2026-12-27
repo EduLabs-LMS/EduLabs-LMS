@@ -188,7 +188,7 @@ export function ExamCorrectScreen({ examId, start }: { examId: string; start: st
       {showList && queue && <section aria-labelledby="ex-c-list" data-correct-students className="d-correct-rail d-stack-sm">
         <h2 id="ex-c-list" className="sr-only"><L id="hw.c.students" /></h2>
         <Tabs label={t('hw.c.students')} active={tab} onSelect={key => { if (key !== tab) requestGuardedAction(() => { setTab(key as QueueTab); setPage(0); }); }} items={EXAM_QUEUE_TABS.map(key => ({ key, label: t(`ex.c.tab.${key}` as MessageKey, { n: number(queue.counts[key]) }), 'data-tab': key }))} />
-        <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
+        <div key={tab} role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab} className="d-view-swap">
           {queue.tab === tab && listRows.length === 0 && <p data-state="empty" className="d-body"><L id={`ex.c.empty.${tab}` as MessageKey} /></p>}
           {queue.tab === tab && listRows.length > 0 && <ul className="d-list">{listRows.map(r => studentRow(r))}</ul>}
         </div>
