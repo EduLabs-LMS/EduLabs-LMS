@@ -182,7 +182,7 @@ function Attendance({ studentId, groups }: { studentId: string; groups: { id: st
     {state.state === 'ready' && (state.value.entries.length === 0
       ? <p data-state="empty" className="d-body"><L id="ts.student.no_attendance" /></p>
       : <>
-        <ul className="d-list">{state.value.entries.map(e => <li key={e.sessionId} data-attendance-row className="d-row">
+        <ul className="d-list">{state.value.entries.map((e, i) => <li key={`${e.sessionId}-${e.groupName}-${i}`} data-attendance-row className="d-row">
           <span className="d-row-body"><span className="d-label"><LocalDate value={e.startsAt} options={{ day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' }} /></span><span className="d-meta d-wrap"><bdi dir="auto">{e.groupName}</bdi></span></span>
           <Pill tone={e.status === 'attended' ? 'success' : 'danger'} data-attendance-status={e.status}><L id={e.status === 'attended' ? 'ts.student.present' : 'ts.student.absent'} /></Pill>
         </li>)}</ul>

@@ -164,8 +164,8 @@ function DesktopProfileDock({ pathname }: { pathname: string }) {
             className="d-profile">
             <Avatar id={id} name={name} imageUrl={imageUrl} tone={1} />
             <span className="d-profile-text">
-              <span className="d-label" data-profile-name><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
-              <span className="d-meta" data-profile-space><bdi dir="auto">{space || <L id="th.nav.staff" />}</bdi></span>
+              <span className="d-label" dir="auto" data-profile-name><bdi dir="auto">{name || <L id="th.profile.no_name" />}</bdi></span>
+              <span className="d-meta" dir="auto" data-profile-space><bdi dir="auto">{space || <L id="th.nav.staff" />}</bdi></span>
             </span>
           </button>
           <Link href={NOTIFICATIONS} data-nav="notifications" data-teacher-bell aria-current={notificationsActive ? 'page' : undefined}

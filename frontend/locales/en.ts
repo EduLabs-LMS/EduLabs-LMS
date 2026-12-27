@@ -2353,6 +2353,7 @@ export const en = {
   "ex.w.new": "New exam",
   "ex.w.edit": "Edit exam",
   "ex.w.review_title": "Check and publish",
+  "ex.w.summary": "Summary",
   "ex.w.not_found": "This exam is not there, or you cannot open it.",
   "ex.w.no_courses": "You can make exams in the courses you edit. None of yours has a run for students yet.",
   "ex.w.read_only": "You can see this exam. Only a course editor changes it.",

@@ -142,7 +142,7 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
 
     {portal && showList && !(nothing && !listOpen) && <section aria-labelledby="hw-list" data-homework-list data-tour="homework-list" className="d-stack-sm">
       <div className="d-cw-head">
-        <h2 id="hw-list" className="d-section"><L id="hw.all" /></h2>
+        <h2 id="hw-list" className={phone && listOpen ? 'sr-only' : 'd-section'}><L id="hw.all" /></h2>
         <div className="d-cw-tabs">
           <Tabs label={t('hw.all')} active={tab} onSelect={key => { setTab(key as PortalTab); setPage(0); }} items={PORTAL_TABS.map(key => ({ key, label: t(`hw.tab.${key}`, { n: portal.counts[key] }), 'data-tab': key }))} />
         </div>

@@ -166,7 +166,7 @@ export function SupabaseSupportView() {
               <TicketStatusPill status={detail.ticket.status} />
             </div>
             <p className="d-meta">
-              <L id="support.opened" /> {date(detail.ticket.created_at)} · <L id="support.updated" /> {date(detail.ticket.updated_at)}
+              <L id="support.opened" /> {date(detail.ticket.created_at)} <L id="support.updated" /> {date(detail.ticket.updated_at)}
             </p>
             {detail.ticket.response_due_at && detail.ticket.status !== 'RESOLVED' && (
               <p className="d-meta d-support-due">
@@ -304,7 +304,7 @@ export function SupabaseSupportView() {
                     <span className="d-row-body d-stack-xs">
                       <span className="d-label d-wrap"><bdi dir="auto">{ticket.subject}</bdi></span>
                       <span className="d-meta">
-                        <L id="support.opened" /> {date(ticket.created_at)} · <L id="support.last_message" /> {date(ticket.last_message_at)}
+                        <L id="support.opened" /> {date(ticket.created_at)} <L id="support.last_message" /> {date(ticket.last_message_at)}
                       </span>
                       {ticket.response_due_at && ticket.status !== 'RESOLVED' && (
                         <span className="d-meta d-support-due">
@@ -377,7 +377,7 @@ export function SupabaseSupportView() {
               ]}
             />
           </label>
-          <label className="d-field">
+          <label className="d-field d-capitalize">
             <span className="d-field-label"><L id="support.issue_category" /></span>
             <Select
               value={category}

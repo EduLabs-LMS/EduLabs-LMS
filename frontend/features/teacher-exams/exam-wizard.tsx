@@ -380,7 +380,7 @@ export function ExamWizard({ load, examId, initialCourse, initialKind }: { load:
     )}
     <div className="d-course-rail-card d-stack-sm" data-ex-summary>
       <div className="d-hw-summary-head">
-        <h2 className="d-label"><L id="hw.w.summary" /></h2>
+        <h2 className="d-label"><L id="ex.w.summary" /></h2>
         <StatusPill tone={readyByStep.review ? 'success' : 'neutral'}>
           <L id={readyByStep.review ? 'hw.w.ready' : 'hw.w.incomplete'} />
         </StatusPill>
@@ -607,7 +607,7 @@ function Frame({ title, status, phone = false, steps, step, kind, readyByStep, o
       {status && <span role="status" data-save-state={status} className="d-meta">{t(status)}</span>}
     </div>
     {steps && step !== undefined && phone && <div className="d-stack-xs" data-steps-phone>
-      <span className="d-meta d-hw-eyebrow">{step < last ? t('ex.w.step_eyebrow', { n: step + 1, total: last, step: t(STEP_KEYS[steps[step]]) }) : t(STEP_KEYS.review)}</span>
+      <span className="d-meta d-hw-eyebrow">{step < last ? t('ex.w.step_eyebrow', { n: step + 1, total: steps.length, step: t(STEP_KEYS[steps[step]]) }) : t(STEP_KEYS.review)}</span>
       <div role="progressbar" aria-label={t('hw.w.steps')} aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1} className="d-hw-progress">{steps.map((key, i) => <i key={key} data-done={i <= step ? '' : undefined} />)}</div>
       {onStep && <div className="d-hw-phone-pills">
         {steps.map((key, i) => (

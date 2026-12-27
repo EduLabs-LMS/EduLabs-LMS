@@ -180,10 +180,10 @@ html.dark, html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth
   --d-phone-bar: #1D201B;
   --d-field: #323630;
   --d-raised: #282B26;
-  --d-hover: #282B26;
+  --d-hover: #30352D;
   --d-sc-lo: #191C17;
-  --d-sc-hi: #282B26;
-  --d-sc-max: #323630;
+  --d-sc-hi: #343931;
+  --d-sc-max: #3E443A;
   --d-ink: #DFE4DD;
   --d-text-2: #C0C9BA;
   --d-meta: #A5AE9F;
