@@ -4,10 +4,7 @@
 
 **Material You 3 Expressive redesign of the entire teacher, assistant & auth experience.**
 
-![Scope](https://img.shields.io/badge/Scope-Teacher%20%2F%20Staff%20UI%20Only-356A20)
-![Tests](https://img.shields.io/badge/npm%20run%20check-955%2F955%20Passing-7FD959)
-![Locales](https://img.shields.io/badge/Languages-EN%20%2B%20AR%20(RTL)-256866)
-![Themes](https://img.shields.io/badge/Themes-Light%20%2B%20Dark-191C17)
+**Scope:** Teacher / Staff UI Only &nbsp;·&nbsp; **Checks:** `955/955` Passing &nbsp;·&nbsp; **Locales:** EN + AR (RTL) &nbsp;·&nbsp; **Themes:** Light + Dark
 
 *Branch: `teacher-ui-redesign` · Base: `ui-base` · Zero backend or database changes*
 
