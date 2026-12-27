@@ -298,24 +298,23 @@ export function HomeworkWizard({ load, homeworkId, initialCourse }: { load: Home
           <TimePicker value={state.deadlineTime} onChange={v => change(s => ({ ...s, deadlineTime: v }))} data-field="deadline-time" /></label>
       </div>
       {deadline && <p className="d-meta" data-deadline-shown>{t('hw.due', { day: cairoDay(deadline, lang), time: cairoTime(deadline, lang) })}</p>}
-      <Switch checked={state.lateAllowed} onChange={on => change(s => ({ ...s, lateAllowed: on }))} data-late="" label={<span className="d-stack-xs"><span><L id="hw.w.late" /></span><span className="d-meta"><L id="hw.w.late_hint" /></span></span>} />
+      <Switch checked={state.lateAllowed} onChange={on => change(s => ({ ...s, lateAllowed: on }))} data-late="" label={<L id="hw.w.late" />} />
     </fieldset>
     <fieldset className="d-part-block d-stack-sm" data-photos>
       <legend className="d-field-label"><L id="hw.w.answer_heading" /></legend>
-      <Switch checked={state.photos} onChange={on => change(s => ({ ...s, photos: on }))} data-photos-switch="" label={<span className="d-stack-xs"><span><L id="hw.w.photos" /></span><span className="d-meta"><L id="hw.w.photos_hint" /></span></span>} />
+      <Switch checked={state.photos} onChange={on => change(s => ({ ...s, photos: on }))} data-photos-switch="" label={<L id="hw.w.photos" />} />
       {/* Turning photo answers off makes every essay a text answer: one line says so. */}
       {!state.photos && <p className="d-meta" data-photos-off>{t(essayCount ? 'hw.w.photos_off' : 'hw.w.photos_off_none')}</p>}
     </fieldset>
     <div className="d-part-block d-stack-sm">
       <ChoiceGroup label={t('hw.w.tries')} value={state.tries} onChange={tries => change(s => ({ ...s, tries }))} options={[
         { value: 'one_time', label: t('hw.w.tries.one'), 'data-tries': 'one_time' },
-        { value: 'fix_mistakes', label: t('hw.w.tries.fix'), description: t('hw.w.tries.fix_hint'), 'data-tries': 'fix_mistakes' },
-        { value: 'from_zero', label: t('hw.w.tries.zero'), description: t('hw.w.tries.zero_hint'), 'data-tries': 'from_zero' },
+        { value: 'fix_mistakes', label: t('hw.w.tries.fix'), 'data-tries': 'fix_mistakes' },
+        { value: 'from_zero', label: t('hw.w.tries.zero'), 'data-tries': 'from_zero' },
       ]} />
       {state.tries !== 'one_time' && <div className="d-hw-qhead"><span className="d-label"><L id="hw.w.tries_number" /></span>
         <Stepper value={state.maxTries} min={MIN_TRIES} max={MAX_TRIES} label={t('hw.w.tries_number')} less={t('hw.w.fewer_tries')} more={t('hw.w.more_tries')} shown={String(state.maxTries)} lessReason={t('hw.w.tries_min')} moreReason={t('hw.w.tries_max')} onChange={n => change(s => ({ ...s, maxTries: clampTries(n) }))} data="tries" />
       </div>}
-      <p className="d-meta"><L id="hw.w.tries_note" /></p>
     </div>
   </Card>;
 

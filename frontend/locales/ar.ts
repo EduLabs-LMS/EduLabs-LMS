@@ -1998,6 +1998,7 @@ export const ar: Record<keyof typeof en, string> = {
   "hw.average_none": "لا درجات بعد",
   "hw.students_link": "الطلاب",
   "hw.s.title": "الطلاب",
+  "hw.s.average": "المتوسط",
   "hw.s.summary": "سلّم {handed} من {total} · {late} متأخر",
   "hw.s.state.handed_in": "سلّم",
   "hw.s.state.late": "متأخر",

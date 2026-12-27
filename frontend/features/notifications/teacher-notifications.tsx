@@ -29,24 +29,26 @@ export function TeacherNotifications({ rows, unread, labels, filter, page, loadi
       { value: 'unread', label: <L id="notifications.filterUnread" /> },
       { value: 'read', label: <L id="notifications.filterRead" /> },
     ]} /></div>
-    {loading
-      ? <div role="status" data-state="loading" className="d-list d-card d-card--pad"><div aria-hidden="true" className="d-stack-sm">{[0, 1, 2].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}</div><span className="sr-only"><L id="th.state.loading" /></span></div>
-      : !error && rows?.length === 0
-        ? <div data-state="empty" className="d-card d-card--pad"><p className="d-body"><L id={filter === 'all' ? 'notifications.empty' : filter === 'unread' ? 'notifications.emptyUnread' : 'notifications.emptyRead'} /></p></div>
-        : rows && rows.length > 0 && <ul data-notification-list className="d-list">{rows.map(n => <li key={n.id} data-notification={n.id} className="d-row d-row--action">
-          <span aria-hidden className={n.read_at ? 'd-note-dot' : 'd-note-dot d-note-dot--unread'} />
-          <span className="d-row-body"><span className="d-label"><L text={labels[n.event_type]} /></span><time className="d-meta" dateTime={n.created_at}>{new Date(n.created_at).toLocaleString(language)}</time>
-            {!n.link && n.event_type !== 'account_approved' && <span className="d-meta"><L id="notifications.resource_currently_unavailable" /></span>}</span>
-          <span className="d-row-trailing">
-            {n.link && <Link className={buttonClass('tertiary')} href={n.link}><L id="notifications.open" /></Link>}
-            <Button type="button" disabled={busy} onClick={() => onAction(n.read_at ? 'unread' : 'read', { id: n.id })}><L text={n.read_at ? 'Mark unread' : 'Mark read'} /></Button>
-          </span>
-        </li>)}</ul>}
-    <div className="d-pager">
+    <div key={filter} className="d-view-swap">
+      {loading
+        ? <div role="status" data-state="loading" className="d-list d-card d-card--pad"><div aria-hidden="true" className="d-stack-sm">{[0, 1, 2].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}</div><span className="sr-only"><L id="th.state.loading" /></span></div>
+        : !error && rows?.length === 0
+          ? <div data-state="empty" className="d-card d-card--pad"><p className="d-body"><L id={filter === 'all' ? 'notifications.empty' : filter === 'unread' ? 'notifications.emptyUnread' : 'notifications.emptyRead'} /></p></div>
+          : rows && rows.length > 0 && <ul data-notification-list className="d-list">{rows.map(n => <li key={n.id} data-notification={n.id} className="d-row d-row--action">
+            <span aria-hidden className={n.read_at ? 'd-note-dot' : 'd-note-dot d-note-dot--unread'} />
+            <span className="d-row-body"><span className="d-label"><L text={labels[n.event_type]} /></span><time className="d-meta" dateTime={n.created_at}>{new Date(n.created_at).toLocaleString(language)}</time>
+              {!n.link && n.event_type !== 'account_approved' && <span className="d-meta"><L id="notifications.resource_currently_unavailable" /></span>}</span>
+            <span className="d-row-trailing">
+              {n.link && <Link className={buttonClass('tertiary')} href={n.link}><L id="notifications.open" /></Link>}
+              <Button type="button" disabled={busy} onClick={() => onAction(n.read_at ? 'unread' : 'read', { id: n.id })}><L text={n.read_at ? 'Mark unread' : 'Mark read'} /></Button>
+            </span>
+          </li>)}</ul>}
+    </div>
+    {(page > 0 || (rows && rows.length >= 25)) && <div className="d-pager">
       <Button type="button" disabled={page === 0 || loading} onClick={() => onPage(page - 1)}><L id="notifications.previous" /></Button>
       <span className="d-meta"><L id="notifications.page" />{' '}{page + 1}</span>
       <Button type="button" disabled={loading || !rows || rows.length < 25} onClick={() => onPage(page + 1)}><L id="notifications.next" /></Button>
-    </div>
+    </div>}
     <div className="d-notif-browser">
       <div className="d-row-body">
         <span className="d-label"><L id="notifications.preferences" /></span>

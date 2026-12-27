@@ -50,11 +50,31 @@ export function HomeworkStudentsScreen({ homeworkId }: { homeworkId: string }) {
     <header className="d-stack-xs" data-students-header>
       {hw ? <h1 className="d-title"><bdi dir="auto">{hw.title}</bdi></h1> : <DesignSkeleton className="h-7 w-48" />}
       {hw?.deadline && data && <p className="d-meta">{t(Date.parse(hw.deadline) <= Date.parse(data.serverNow) ? 'hw.closed_on' : 'hw.due_short', { day: cairoDay(hw.deadline, lang) })}</p>}
-      {counts && <p className="d-meta" data-students-summary>
-        {t('hw.s.summary', { handed: number(counts.handedIn), total: number(counts.total), late: number(counts.late) })}
-        {hw?.usesMarks && <> · {counts.averageScore === null ? t('hw.average_none') : t('hw.average', { score: number(counts.averageScore), max: number(hw.totalMarks) })}</>}
-      </p>}
     </header>
+    {counts && (
+      <div className="d-tiles" style={{ ['--d-tile-count' as string]: hw?.usesMarks ? 3 : 2 }} data-students-summary>
+        <div className="d-card d-kpi">
+          <div className="d-stack-xs">
+            <span className="d-kpi-value">{number(counts.handedIn)} / {number(counts.total)}</span>
+            <span className="d-meta"><L id="hw.s.state.handed_in" /></span>
+          </div>
+        </div>
+        <div className="d-card d-kpi">
+          <div className="d-stack-xs">
+            <span className="d-kpi-value">{number(counts.late)}</span>
+            <span className="d-meta"><L id="hw.s.state.late" /></span>
+          </div>
+        </div>
+        {hw?.usesMarks && (
+          <div className="d-card d-kpi">
+            <div className="d-stack-xs">
+              <span className="d-kpi-value">{counts.averageScore === null ? '–' : `${number(counts.averageScore)} / ${number(hw.totalMarks)}`}</span>
+              <span className="d-meta"><L id="hw.s.average" /></span>
+            </div>
+          </div>
+        )}
+      </div>
+    )}
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
     {!data && !failure && <div role="status" data-state="loading" className="d-card d-card--pad d-stack-sm">{[0, 1, 2].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}<span className="sr-only"><L id="th.state.loading" /></span></div>}
     {data && data.rows.length === 0 && <p data-state="empty" className="d-card d-card--pad d-body"><L id="hw.s.empty" /></p>}

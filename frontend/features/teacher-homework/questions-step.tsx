@@ -125,7 +125,7 @@ export function QuestionsStep<Q extends StepQuestion>({ questions, kinds, change
       </fieldset>}
       {/* Every question: an essay's model answer, a choice's explanation, each with an optional picture. Students see both when the solutions open. */}
       <div className="d-part-block d-stack-sm" data-model={q.kind}>
-        <TextArea label={<><L id={q.kind === 'essay' ? 'hw.w.model_answer' : 'hw.w.explanation'} /> <span className="d-meta"><L id="hw.w.model_answer_hint" /></span></>} value={q.modelAnswer} maxLength={10000} rows={2} onChange={v => setQ(x => ({ ...x, modelAnswer: v }))} data="model-answer" />
+        <TextArea label={<><L id={q.kind === 'essay' ? 'hw.w.model_answer' : 'hw.w.explanation'} /> <span className="d-meta"><L id="hw.w.optional" /></span></>} value={q.modelAnswer} maxLength={10000} rows={2} onChange={v => setQ(x => ({ ...x, modelAnswer: v }))} data="model-answer" />
         {/* The model answer picture: images only, the same limit as a question picture; students see it when the solutions open. */}
         {q.modelImageId ? <div className="d-hw-file" data-model-picture>
           {/* eslint-disable-next-line @next/next/no-img-element */}
