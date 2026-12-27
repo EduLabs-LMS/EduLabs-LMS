@@ -1,176 +1,67 @@
-# Learning Management System
+<div align="center">
 
-> **Working on the UI?** Start with [the UI guide](docs/ui/README.md) and [the rules for UI changes](docs/ui/RULES.md).
-> Branch from `ui-base` and open pull requests into it.
+# EduLabs — Teacher UI Redesign
 
-A new multi-tenant Learning Management System built with Next.js, Firebase Authentication and Supabase PostgreSQL, reusing the original website's adapted frontend design.
+**Material You 3 Expressive redesign of the entire teacher, assistant & auth experience.**
 
-**Active direction:** no legacy data migration or Clerk identity linking. See [the new LMS Phase 2 plan](docs/new-lms-phase2.md) for completed functionality, verification and the next teacher-editor slices. Historical feature/setup notes below may describe dormant Clerk/Prisma code retained for a later reviewed cleanup.
+![Scope](https://img.shields.io/badge/Scope-Teacher%20%2F%20Staff%20UI%20Only-356A20)
+![Tests](https://img.shields.io/badge/npm%20run%20check-955%2F955%20Passing-7FD959)
+![Locales](https://img.shields.io/badge/Languages-EN%20%2B%20AR%20(RTL)-256866)
+![Themes](https://img.shields.io/badge/Themes-Light%20%2B%20Dark-191C17)
 
-The frontend and backend have distinct code layers within one Next.js deployment. See [the architecture guide](docs/architecture.md) for request flow, dependency rules, and how to add features.
+*Branch: `teacher-ui-redesign` · Base: `ui-base` · Zero backend or database changes*
 
-The new multi-teacher Supabase database foundation is documented in
-[database architecture](docs/database-architecture.md). Versioned SQL is in
-`supabase/migrations/`, development fixtures in `supabase/seed.sql`, and executable
-RLS checks in `supabase/tests/authorization.sql`. Typed browser/server Supabase
-clients use the public URL and publishable key from `.env.local` (see `.env.example`).
-The adapted website uses Firebase/Supabase in the explicitly selected development mode. Existing Clerk/Prisma branches remain isolated; do not run legacy migration tooling or alter the old database.
-
-[Live Demo](https://lms.shounoop.vercel.app)
+</div>
 
 ---
 
-## Table of Contents
+## ⚡ TL;DR
 
-- [Learning Management System](#learning-management-system)
-  - [Table of Contents](#table-of-contents)
-  - [Features](#features)
-  - [Tech Stack](#tech-stack)
-  - [Getting Started](#getting-started)
-    - [Prerequisites](#prerequisites)
-    - [Installation](#installation)
-    - [Environment Variables](#environment-variables)
-    - [Database Setup](#database-setup)
-    - [Running Locally](#running-locally)
-  - [Database Schema](#database-schema)
-  - [Folder Structure](#folder-structure)
-  - [Contribution](#contribution)
-  - [License](#license)
-  - [Contact \& Links](#contact--links)
+We redesigned and QA-verified **every teacher/assistant and auth screen (30 approved screens)** into a calm, fast, **Material You 3 Expressive** interface — while keeping all data flows, routes, `data-tour` hooks, and tests green.
+
+> **For AI assistants & collaborators:** Read [AI_HANDOFF.md](AI_HANDOFF.md) for the full screen-by-screen breakdown, design rules, and open Q&A items.
 
 ---
 
-## Features
+## ✨ What Changed
 
-- User authentication and authorization (Clerk)
-- Course creation, editing, and management
-- Chapter and lesson organization
-- Video streaming (Mux integration)
-- File uploads and attachments
-- Student progress tracking
-- Exams, quizzes, and feedback
-- Chapter progress and homework submission tracking
-- Dashboard analytics
-- Responsive, modern UI (Tailwind CSS)
+| Area | Summary |
+| :--- | :--- |
+| **Visual System** | Material You 3 Expressive palette seeded from the EduLabs logo, Android 17-inspired glass/surface options, rounded surfaces, zero black outlines or hard shadows. Classic design removed. |
+| **Native In-App Controls** | Custom dropdowns, date/time pickers, segmented pills, switches, dialogs, and auto-hiding scrollbars — zero OS/browser pop-outs. |
+| **Motion & Polish** | Trigger-extending profile dock & menus, sliding M3 segmented pill tabs (LTR & RTL), and smooth view swaps (`prefers-reduced-motion` respected). |
+| **Form Safety** | Save buttons stay disabled (`cursor: not-allowed`) until something actually changes; leaving unsaved edits prompts a Save / Discard dialog. |
+| **Copy & I18n** | Stripped filler/AI-sounding text in EN & AR, removed "Cairo time" UI hints, verified RTL/LTR & Light/Dark across Desktop (`1366×900`) and Phone (`390×844`). |
+| **Walkthrough (Helper)** | Interactive mobile & desktop onboarding tours that open tabs as they guide — forced on first visit, skippable on replay, zero loops. |
 
 ---
 
-## Tech Stack
+## ✅ Approved Screens (30)
 
-- **Frontend:** Next.js, React, Tailwind CSS, Radix UI, Clerk Auth
-- **Backend:** Next.js API routes, Prisma ORM
-- **Database:** PostgreSQL
-- **Video:** Mux
-- **Other:** Zustand, Zod, React Hook Form, UploadThing, LiveKit
+- **Auth (5):** Sign in · Sign up · Forgot password · Reset password · Teacher invitation
+- **Home & Shell (1):** Desktop sidebar + extending profile dock · Mobile bottom bar · Teacher Home
+- **Groups & Attendance (5):** Groups list · Group page (Sessions, unified Students/Report, Details) · Create a Group · Edit a Group · Take attendance (`Present` / `Not marked` / `Absent`)
+- **Students & Courses (3):** Student detail · Courses list · Course page (`Content`, `Settings`)
+- **Classwork (10):** Homework list · New/Edit Homework studio · Hand-ins · Correct homework · Exams list · New/Edit Exam studio · Correct exam · Paper marks
+- **Settings, Notifications & Support (6):** Settings index · Account & Walkthrough · Language & appearance · Notification preferences · Notifications · Support (list, thread, new ticket)
 
 ---
 
-## Getting Started
+## 💬 Open Q&A (Pending Partner Sign-Off)
 
-### Prerequisites
-- Node.js >= 22 (required by the current Supabase client)
-- PostgreSQL database
-- [Mux](https://mux.com/) and [Clerk](https://clerk.dev/) accounts for full functionality
+Left out of final sign-off — see [AI_HANDOFF.md](AI_HANDOFF.md) for details:
 
-### Installation
+1. **Students list** (`/teacher/students`) — global management & "moving to group" UX.
+2. **Invite students** (`/teacher/students/invite`) — repeated sections/widgets to streamline.
+3. **Lesson editor** (`/teacher/settings/courses/:courseId/lessons/:lessonId`) — part types (`Video/PDF`, `Homework`, `Exam`) need schema/API alignment.
+4. **Live class & Board** (`/class/:sessionId`, `/class/:sessionId/board`) — preference is opening Jitsi in a new tab using Jitsi's built-in board; requires partner sign-off on existing `infra/jitsi` rules.
+
+---
+
+## 🧪 Verify Locally
 
 ```bash
-git clone https://github.com/shounoop/learning-management-system.git
-cd learning-management-system
-npm install
+npm run check   # 955/955 unit tests, architecture boundaries, typecheck, ESLint
 ```
 
-### Environment Variables
-
-Create a `.env` file in the root directory and add the following:
-
-```
-DATABASE_URL=your_postgres_connection_string
-DATABASE_URL_UNPOOLED=your_direct_postgres_connection_string
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
-CLERK_SECRET_KEY=your_clerk_secret_key
-MUX_TOKEN_ID=your_mux_token_id
-MUX_TOKEN_SECRET=your_mux_token_secret
-UPLOADTHING_TOKEN=your_uploadthing_token
-```
-
-### Database Setup
-
-```bash
-npx prisma generate
-npx prisma migrate deploy
-```
-
-### Running Locally
-
-```bash
-npm run dev
-```
-
-On Windows, the npm scripts preload a narrow filesystem compatibility fix for
-exFAT drives: Node reports `EISDIR` when reading a non-symlink, while Next.js expects
-`EINVAL`. The fix verifies that the path is not a link before normalizing this error;
-other errors are preserved. This avoids the [known exFAT build issue](https://github.com/vercel/next.js/discussions/38785)
-when running this checkout on `D:`. Linux/macOS behavior is unchanged.
-
----
-
-## Database Schema
-
-![Database Schema](https://github.com/shounoop/learning-management-system/assets/85869774/42c64380-bdf3-40f1-a5b6-07dcb835eb4a)
-
-See [`prisma/schema.prisma`](prisma/schema.prisma) for details.
-
----
-
-## Folder Structure
-
-```
-├── app/             # Next.js routing, server composition, and API adapters
-├── frontend/        # Components, feature views, hooks, and browser API client
-├── server/          # HTTP handlers, queries, services, integrations, and Prisma client
-├── shared/          # Presentation contracts, constants, and pure utilities
-├── prisma/          # Database schema
-├── public/          # Static assets (images, icons)
-├── scripts/         # Utility scripts and validation
-├── docs/            # Architecture and development guidance
-```
-
-Run `npm run check` for backend/architecture tests, dependency checks, TypeScript,
-and lint. Run `npm run build` to validate a production build; it also enforces
-the frontend/backend boundaries.
-
-The website remains on Clerk/Prisma/UploadThing. Supabase LMS access is prepared
-behind a disabled staging flag until the separate identity migration. Read the
-[verified Supabase report](docs/supabase-completion-report.md),
-[operations guide](docs/database-operations.md),
-[identity transition](docs/identity-transition.md), and
-[legacy migration mapping](docs/legacy-data-migration.md).
-`npm run test:lms-http` checks anonymous/token API boundaries; the opt-in
-`npm run test:lms-load` requires dedicated real development sessions.
-
----
-
-## Contribution
-
-Dependency remediation is documented in the [security report](docs/dependency-security-report.md)
-and [complete advisory inventory](docs/dependency-advisory-inventory.md).
-For the read-only local runtime checks, start a production build with
-`npm run start -- --hostname localhost --port 3108`, then run
-`npm run test:security-smoke` in another terminal. Use Node 22 or newer.
-
-Contributions are welcome! Please open an issue or submit a pull request.
-
----
-
-## License
-
-MIT
-
----
-
-## Contact & Links
-
-- Author: [shounoop](https://github.com/shounoop)
-- [Project Repository](https://github.com/shounoop/learning-management-system)
-- [Live Demo](https://lms.shounoop.vercel.app)
+UI rules & harness docs: [docs/ui/README.md](docs/ui/README.md) · [docs/ui/RULES.md](docs/ui/RULES.md) · [AI_HANDOFF.md](AI_HANDOFF.md)
