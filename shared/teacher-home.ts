@@ -228,24 +228,22 @@ export function courseSlug(title: string, random: () => string): string {
   return base ? `${base}-${suffix}` : `course-${suffix}`;
 }
 
-export type TeacherNavItem = { key: 'home' | 'groups' | 'students' | 'courses' | 'homework' | 'exams'; href: string; match: (path: string) => boolean };
+export type TeacherNavItem = { key: 'home' | 'groups' | 'students' | 'classwork' | 'courses'; href: string; match: (path: string) => boolean };
 /** Where the whole logo and the Home menu item go. */
 export const teacherHomeHref = '/home';
 /** A course's own page keeps its address under Settings (/teacher/settings/courses/<id>) but belongs to the Courses menu item. */
 export const teacherCoursesActive = (p: string) => p === '/teacher/courses' || p.startsWith('/teacher/courses/') || p.startsWith('/teacher/settings/courses/');
 export const teacherHomeworkActive = (p: string) => p === '/teacher/homework' || p.startsWith('/teacher/homework/');
 export const teacherExamsActive = (p: string) => p === '/teacher/exams' || p.startsWith('/teacher/exams/');
+export const teacherClassworkActive = (p: string) => teacherHomeworkActive(p) || teacherExamsActive(p);
 export const teacherSettingsActive = (p: string) => (p === '/teacher/settings' || p.startsWith('/teacher/settings/')) && !teacherCoursesActive(p);
-/** The main teacher menu. Notifications and Settings sit at the bottom of the frame. */
+/** The main teacher menu, identical in order on desktop and phone: Home, Groups, Students, Classwork (Homework + Exams), Courses. */
 export const teacherNav: readonly TeacherNavItem[] = [
   { key: 'home', href: teacherHomeHref, match: p => p === '/' || p === '/home' },
   { key: 'groups', href: '/teacher/groups', match: p => p === '/teacher/groups' || p.startsWith('/teacher/groups/') },
   { key: 'students', href: '/teacher/students', match: p => p === '/teacher/students' || p.startsWith('/teacher/students/') },
+  { key: 'classwork', href: '/teacher/homework', match: teacherClassworkActive },
   { key: 'courses', href: '/teacher/courses', match: teacherCoursesActive },
-  // Built on claude/homework-ui: the Homework page and New homework. It keeps the place its Soon item had.
-  { key: 'homework', href: '/teacher/homework', match: teacherHomeworkActive },
-  // Built on claude/exams-ui: the Exams page, New exam, correcting and paper marks. It keeps the place its Soon item had.
-  { key: 'exams', href: '/teacher/exams', match: teacherExamsActive },
 ];
 
 /** Visible but not usable yet: a "Soon" tag and no link (owner decision, DECISIONS.md). Nothing is left: Reports was removed from the menu (its content is spread into the Groups, Students and Course pages; DECISIONS.md, "Reports"). The mechanism stays for a future item. */

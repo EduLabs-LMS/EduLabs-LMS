@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { cn } from '@/shared/utils';
+import { Avatar } from '@/frontend/components/design/avatar';
 import { Button } from '@/frontend/components/design/button';
 import { SearchField } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
@@ -349,7 +350,7 @@ export function TeacherAttendanceView({ groupId, sessionId }: { groupId: string;
         ? <div data-state="empty"><p className="d-body"><L id="ta.empty" /></p></div>
         : shown.length === 0
           ? <p data-search-empty className="d-body"><L id="ta.search_none" /></p>
-          : <ul data-tour="student-rows" data-student-list className="d-list d-card d-card--pad">
+          : <ul data-tour="student-rows" data-student-list className="d-list">
             {shown.map(r => <StudentRow key={r.user_id} row={r} joined={joined.has(r.user_id)} mark={marks[r.user_id] ?? 'not_marked'} editable={editable} onMark={m => mark({ ...marksRef.current, [r.user_id]: m })} />)}
           </ul>}
       <div data-tour="save-actions" data-actions className={locked ? (canEdit && phone ? 'd-float-bar' : 'd-attendance-actions') : 'd-attendance-actions d-attendance-bar'}>
@@ -375,13 +376,13 @@ export function TeacherAttendanceView({ groupId, sessionId }: { groupId: string;
         </div>}
         {!confirming && editable && instructor && <Button type="button" variant="primary" size="lg" data-finalize disabled={finishBlocked} onClick={() => { setFailure(null); setConfirming('finalize'); }}><L id="ta.finish" /></Button>}
         {!confirming && canEdit && phone && <Button ref={editRef} type="button" size="lg" block data-reopen disabled={Boolean(busy)} onClick={openReopen}><L id="ta.edit" /></Button>}
-        {!confirming && (!locked || (canEdit && phone)) && <div data-save-line role="status" aria-live="polite" className="d-attendance-save">
+        {!confirming && (!locked || (canEdit && phone)) && <div data-save-line role="status" aria-live="polite" className={cn('d-attendance-save', !locked && saving === 'idle' && 'd-attendance-save--quiet')}>
           {locked ? <span><L id="ta.edit_needs_reason" /></span>
             : saveFailed ? <><span data-save-state="error" className="d-field-error"><L id="ta.save_failed" /></span><Button type="button" variant="tertiary" data-save-retry onClick={() => void retry()}><L id="ta.save_retry" /></Button></>
             : saving === 'retrying' ? <span data-save-state="retrying" className="d-attendance-saving d-label"><Loader2 aria-hidden className="h-3 w-3 animate-spin" /><L id="ta.retrying" /></span>
             : saving === 'saving' ? <span data-save-state="saving" className="d-attendance-saving"><Loader2 aria-hidden className="h-3 w-3 animate-spin" /><L id="ta.saving" /></span>
-            : saving === 'saved' ? <span data-save-state="saved"><L id="ta.saved_now" /></span>
-            : <span data-save-state="idle"><L id="ta.saved_as_you_tap" /></span>}
+            : saving === 'saved' ? <span data-save-state="saved" className="d-att-saved-pill"><Icon name="check" size={14} /><L id="ta.saved_now" /></span>
+            : <span data-save-state="idle" className="sr-only"><L id="ta.saved_as_you_tap" /></span>}
         </div>}
         {!confirming && group && !instructor && (editable || locked) && <p data-only-instructor className="d-meta"><L id="ta.only_instructor" /></p>}
       </div>
@@ -391,10 +392,12 @@ export function TeacherAttendanceView({ groupId, sessionId }: { groupId: string;
 
 function StudentRow({ row, mark, editable, onMark, joined = false }: { row: GroupRow; mark: Mark; editable: boolean; onMark: (m: Mark) => void; joined?: boolean }) {
   return <li data-student={row.user_id} data-mark={mark} data-joined-online={joined ? 'true' : undefined} className="d-row">
+    <Avatar id={row.user_id} name={row.display_name} />
     <p className="d-row-body d-label d-wrap"><span><bdi dir="auto">{row.display_name}</bdi></span>{joined && <span data-joined-tag className="d-joined-tag"><Icon name="video" size={14} /><L id="lc.joined_online" /></span>}</p>
     {editable
       ? <div role="group" aria-label={row.display_name} className="d-seg d-seg--marks">
         <button type="button" data-mark-button="attended" aria-pressed={mark === 'attended'} onClick={() => onMark(toggled(mark, 'attended'))} className="d-seg-option"><L id="ta.present" /></button>
+        <button type="button" data-mark-button="not_marked" aria-pressed={mark === 'not_marked'} onClick={() => onMark('not_marked')} className="d-seg-option"><L id="ta.not_marked" /></button>
         <button type="button" data-mark-button="absent" aria-pressed={mark === 'absent'} onClick={() => onMark(toggled(mark, 'absent'))} className="d-seg-option"><L id="ta.absent" /></button>
       </div>
       /* Finished: a flat label, a coloured dot and plain text. No button shape, border or shadow, so it cannot be mistaken for something to press. */

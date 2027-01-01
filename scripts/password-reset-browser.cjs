@@ -167,7 +167,7 @@ function loadEmail() {
       assert.deepEqual(await page.evaluate(() => window.__calls.verify), [CODE]);
       const pw = page.getByLabel('New password', { exact: true }), again = page.getByLabel('Confirm new password', { exact: true });
       assert.equal(await page.locator('.d-strength').count(), 0);
-      await pw.fill('short'); await page.getByText('Strength: too short').waitFor(); await page.getByText('(5/12)').waitFor();
+      await pw.fill('short'); await page.getByText('Strength: too short').waitFor(); await page.getByText('(5/8)').waitFor();
       await pw.fill('aaaaaaaaaaaa'); await page.getByText('Strength: weak').waitFor();
       await pw.fill('kdhfjrutyeoq'); await page.getByText('Strength: okay').waitFor();
       await pw.fill('kdhfjrutyeoqpwmz'); await page.getByText('Strength: good').waitFor();
@@ -186,13 +186,13 @@ function loadEmail() {
       await heading(page, 'Choose a new password').waitFor();
       const pw = page.getByLabel('New password', { exact: true }), again = page.getByLabel('Confirm new password', { exact: true }), save = page.getByRole('button', { name: 'Save new password', exact: true });
       await pw.fill('short'); await again.fill('short'); await save.click();
-      await page.getByText('Use at least 12 characters.').waitFor();
-      await pw.fill('a-long-enough-password'); await again.fill('a-long-enough-passwore'); await save.click();
+      await page.getByText('Use at least 8 characters with a number.').waitFor();
+      await pw.fill('a-long-enough-passw0rd'); await again.fill('a-long-enough-passw0re'); await save.click();
       await page.getByText('The two passwords must match.').waitFor();
       assert.deepEqual(await page.evaluate(() => window.__calls.confirm), [], 'nothing reached Firebase');
-      await again.fill('a-long-enough-password'); await save.click();
+      await again.fill('a-long-enough-passw0rd'); await save.click();
       await heading(page, 'Password changed').first().waitFor();
-      assert.deepEqual(await page.evaluate(() => window.__calls.confirm), [{ code: CODE, length: 'a-long-enough-password'.length }]);
+      assert.deepEqual(await page.evaluate(() => window.__calls.confirm), [{ code: CODE, length: 'a-long-enough-passw0rd'.length }]);
       assert.equal(await page.evaluate(() => location.search), '', 'the spent code is out of the address bar');
       assert.equal(await page.getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href'), '/sign-in');
       assert.equal(await page.locator('input').count(), 0, 'no password stays in the page');
@@ -223,10 +223,10 @@ function loadEmail() {
       const { page, context } = await open({ target: resetUrl(CODE) });
       await heading(page, 'Choose a new password').waitFor();
       const pw = page.getByLabel('New password', { exact: true }), again = page.getByLabel('Confirm new password', { exact: true }), save = page.getByRole('button', { name: 'Save new password', exact: true });
-      await pw.fill('a-long-enough-password'); await again.fill('a-long-enough-password');
+      await pw.fill('a-long-enough-passw0rd'); await again.fill('a-long-enough-passw0rd');
       await page.evaluate(() => { window.__confirmFail = 'auth/weak-password'; }); await save.click();
-      await page.getByText('Choose a stronger password, at least 12 characters.').waitFor();
-      assert.equal(await pw.inputValue(), 'a-long-enough-password');
+      await page.getByText('Choose a stronger password (at least 8 characters with a number).').waitFor();
+      assert.equal(await pw.inputValue(), 'a-long-enough-passw0rd');
       await page.evaluate(() => { window.__confirmFail = 'auth/network-request-failed'; }); await save.click();
       await page.getByText('Check your connection and try again.').waitFor(); assert.equal(await save.isEnabled(), true);
       await page.evaluate(() => { window.__confirmFail = 'auth/invalid-action-code'; }); await save.click();
@@ -238,7 +238,7 @@ function loadEmail() {
       assert.ok(posts.length > 0);
       for (const p of posts) assert.deepEqual(Object.keys(p.body).sort().filter(k => !['email', 'language'].includes(k)), [], 'only an email and a language are ever posted');
       const joined = consoleLines.join('\n');
-      for (const secret of [CODE, 'a-long-enough-password', 'Kdhfjr7tyeo', EMAIL, 'someone@example.invalid']) assert.ok(!joined.includes(secret), 'console shows ' + secret);
+      for (const secret of [CODE, 'a-long-enough-passw0rd', 'Kdhfjr7tyeo', EMAIL, 'someone@example.invalid']) assert.ok(!joined.includes(secret), 'console shows ' + secret);
     });
 
     // ------------------------------------------------------------------------------------------------------------------------------------

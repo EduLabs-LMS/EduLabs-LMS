@@ -1,4 +1,5 @@
 import { GroupCallError } from '@/frontend/features/teacher-groups/api';
+import type { GroupReport } from '@/shared/contracts/teacher-reports';
 
 /** One read of a report. A failure is never "nothing found": the status says why (no reply = null) and the screen shows it with Retry. */
 export async function reportGet<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -13,3 +14,7 @@ export async function reportGet<T>(url: string, signal?: AbortSignal): Promise<T
 
 /** A month of a report ('YYYY-MM' or 'all'); null is this month and sends nothing. */
 export const monthQuery = (month: string | null) => month ? `?month=${month}` : '';
+
+/** Reads one Group's summary report for all students (used by the Group Report tab and Students TL;DR). */
+export const readGroupReport = (groupId: string, month: string | null, signal?: AbortSignal) =>
+  reportGet<GroupReport>(`/api/teacher/reports/groups/${groupId}${monthQuery(month)}`, signal);

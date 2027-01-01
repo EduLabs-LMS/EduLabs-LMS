@@ -2,6 +2,9 @@
 
 A new multi-tenant Learning Management System built with Next.js, Firebase Authentication and Supabase PostgreSQL, reusing the original website's adapted frontend design.
 
+> **Working on the UI?** Start with [the UI guide](docs/ui/README.md) and [the rules for UI changes](docs/ui/RULES.md).
+> Bringing in a new version of the teacher UI: [docs/ui/UPDATING.md](docs/ui/UPDATING.md).
+
 **Active direction:** no legacy data migration or Clerk identity linking. See [the new LMS Phase 2 plan](docs/new-lms-phase2.md) for completed functionality, verification and the next teacher-editor slices.
 
 The frontend and backend have distinct code layers within one Next.js deployment. See [the architecture guide](docs/architecture.md) for request flow, dependency rules, and how to add features.

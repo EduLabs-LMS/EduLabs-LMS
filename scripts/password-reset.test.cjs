@@ -53,23 +53,24 @@ test('codes: the code is taken from the Firebase link and the link points at Edu
  assert.equal(shared.resetCodeFromSearch('?oobCode=' + CODE + '&mode=resetPassword'), CODE);
  assert.equal(shared.resetCodeFromSearch(''), null); assert.equal(shared.resetCodeFromSearch('?oobCode=x'), null);
 });
-test('password: the app rule is 12 characters typed twice; the strength is a hint that never refuses', () => {
- assert.equal(shared.passwordMinLength, 12);
+test('password: the app rule is 8 characters with a number typed twice; the strength is a hint that never refuses', () => {
+ assert.equal(shared.passwordMinLength, 8);
  assert.equal(shared.passwordProblem('short', 'short'), 'too_short');
- assert.equal(shared.passwordProblem('a'.repeat(11), 'a'.repeat(11)), 'too_short');
- assert.equal(shared.passwordProblem('a'.repeat(12), 'a'.repeat(12)), null);
- assert.equal(shared.passwordProblem('a'.repeat(12), 'a'.repeat(11)), 'mismatch');
- assert.equal(shared.passwordProblem('a'.repeat(12), ''), 'mismatch');
- assert.equal(shared.passwordProblem('a'.repeat(5000), 'a'.repeat(5000)), 'too_long');
+ assert.equal(shared.passwordProblem('a1'.repeat(3) + 'a', 'a1'.repeat(3) + 'a'), 'too_short');
+ assert.equal(shared.passwordProblem('abcdefgh', 'abcdefgh'), 'no_number');
+ assert.equal(shared.passwordProblem('abcdefg1', 'abcdefg1'), null);
+ assert.equal(shared.passwordProblem('abcdefg1', 'abcdefg2'), 'mismatch');
+ assert.equal(shared.passwordProblem('abcdefg1', ''), 'mismatch');
+ assert.equal(shared.passwordProblem('a1'.repeat(2500), 'a1'.repeat(2500)), 'too_long');
  assert.equal(shared.passwordStrength(''), 0); assert.equal(shared.passwordStrength('a1B!'), 0);
- assert.equal(shared.passwordStrength('aaaaaaaaaaaa'), 1, 'one repeated character');
- assert.equal(shared.passwordStrength('abcdefghijkl'), 1, 'one plain run');
- assert.equal(shared.passwordStrength('123456789012'), 1);
- assert.equal(shared.passwordStrength('kdhfjrutyeoq'), 2, 'twelve letters, one class');
+ assert.equal(shared.passwordStrength('aaaaaaaa'), 1, 'one repeated character');
+ assert.equal(shared.passwordStrength('abcdefgh'), 1, 'one plain run');
+ assert.equal(shared.passwordStrength('12345678'), 1);
+ assert.equal(shared.passwordStrength('kdhfjrut'), 2, 'eight letters, one class');
  assert.equal(shared.passwordStrength('kdhfjrutyeoqpwmz'), 3, 'sixteen letters');
  assert.equal(shared.passwordStrength('Kdhfjr7tyeo!'), 3, 'twelve with three classes');
  assert.equal(shared.passwordStrength('Kdhfjr7tyeo!pwmzx'), 4);
- for (const p of ['', 'x', 'aaaaaaaaaaaa', 'Correct horse battery staple 7!']) assert.ok([0, 1, 2, 3, 4].includes(shared.passwordStrength(p)));
+ for (const p of ['', 'x', 'aaaaaaaa', 'Correct horse battery staple 7!']) assert.ok([0, 1, 2, 3, 4].includes(shared.passwordStrength(p)));
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -526,7 +527,7 @@ test('screens: every state shows its own words in English and in Arabic, never a
   ['forgot rate limited', () => forgot({ error: 'wait' }), ['pr.forgot.wait']],
   ['forgot bad email', () => forgot({ error: 'bad_email', email: 'x' }), ['pr.forgot.bad_email']],
   ['reset checking', () => resetView(S('checking')), ['pr.reset.title', 'pr.reset.checking']],
-  ['reset ready', () => resetView(S('ready'), { password: 'a-long-enough-password', confirm: 'a-long-enough-password' }), ['pr.reset.new', 'pr.reset.confirm', 'pr.reset.save', 'pr.reset.rule', 'pr.reset.match', 'pr.reset.strength_tip']],
+  ['reset ready', () => resetView(S('ready'), { password: 'a-long-enough-1', confirm: 'a-long-enough-1' }), ['pr.reset.new', 'pr.reset.confirm', 'pr.reset.save', 'pr.reset.rule', 'pr.reset.match']],
   ['reset saving', () => resetView(S('saving')), ['pr.reset.saving']],
   ['reset done', () => resetView(S('done')), ['pr.reset.done_title', 'pr.reset.done', 'pr.reset.signin']],
   ['reset expired', () => resetView(S('expired')), ['pr.reset.expired_title', 'pr.reset.expired', 'pr.reset.new_link']],
@@ -557,15 +558,18 @@ test('screens: the reset form shows the email it is for, a show/hide control, th
  const ready = (o) => render(resetView(S('ready'), o), 'en');
  assert.ok(decode(ready({})).includes('For') && ready({}).includes('student@example.test'));
  assert.match(ready({}), /aria-label="Show passwords"[^>]*aria-pressed="false"/); assert.match(ready({ show: true }), /aria-label="Hide passwords"[^>]*aria-pressed="true"/);
+ assert.match(ready({}), /aria-label="Show confirm password"[^>]*aria-pressed="false"/); assert.match(ready({ show: false, showConfirm: true }), /aria-label="Hide confirm password"[^>]*aria-pressed="true"/);
  assert.match(ready({}), /type="password"[^>]*autoComplete|autoComplete="new-password"/i); assert.equal((ready({}).match(/type="password"/g) || []).length, 2);
+ assert.equal((ready({ show: true, showConfirm: false }).match(/type="password"/g) || []).length, 1);
  assert.equal((ready({ show: true }).match(/type="password"/g) || []).length, 0);
  assert.ok(!ready({}).includes('d-strength"'), 'no strength line before typing');
- assert.match(ready({ password: 'short' }), /data-level="0"/); assert.ok(decode(ready({ password: 'short' })).includes('Strength: too short') && decode(ready({ password: 'short' })).includes('(5/12)'));
+ assert.match(ready({ password: 'short' }), /data-level="0"/); assert.ok(decode(ready({ password: 'short' })).includes('Strength: too short') && decode(ready({ password: 'short' })).includes('(5/8)'));
  assert.match(ready({ password: 'Kdhfjr7tyeo!pwmzx' }), /data-level="4"/);
- assert.ok(decode(ready({ password: 'a'.repeat(12), confirm: 'b' })).includes('The passwords do not match.'));
- assert.ok(decode(ready({ password: 'short', confirm: 'short', problem: 'too_short', showProblem: true })).includes('Use at least 12 characters.'));
- assert.ok(decode(ready({ password: 'a'.repeat(12), confirm: 'b'.repeat(12), problem: 'mismatch', showProblem: true })).includes('The two passwords must match.'));
- assert.ok(!decode(ready({ password: 'short', problem: 'too_short', showProblem: false })).includes('Use at least 12 characters.'), 'no error before the first try');
+ assert.ok(decode(ready({ password: 'a'.repeat(7) + '1', confirm: 'b' })).includes('The passwords do not match.'));
+ assert.ok(decode(ready({ password: 'short', confirm: 'short', problem: 'too_short', showProblem: true })).includes('Use at least 8 characters with a number.'));
+ assert.ok(decode(ready({ password: 'abcdefgh', confirm: 'abcdefgh', problem: 'no_number', showProblem: true })).includes('Include at least one number.'));
+ assert.ok(decode(ready({ password: 'a'.repeat(7) + '1', confirm: 'b'.repeat(7) + '1', problem: 'mismatch', showProblem: true })).includes('The two passwords must match.'));
+ assert.ok(!decode(ready({ password: 'short', problem: 'too_short', showProblem: false })).includes('Use at least 8 characters with a number.'), 'no error before the first try');
  assert.match(render(resetView(S('saving')), 'en'), /<fieldset disabled=""/);
 });
 test('locales: every password-reset string exists in both languages with the same placeholders, and Arabic is Arabic', () => {

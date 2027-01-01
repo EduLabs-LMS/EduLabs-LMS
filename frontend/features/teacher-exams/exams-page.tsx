@@ -123,21 +123,25 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
   </label>;
 
   return <div data-exams-page className="d-stack-lg">
+    <nav aria-label={t('th.nav.classwork')} className="d-seg d-classwork-switch">
+      <Link href="/teacher/homework" className="d-seg-option d-focus"><L id="hw.title" /></Link>
+      <Link href="/teacher/exams" aria-current="page" className="d-seg-option d-focus"><L id="ex.title" /></Link>
+    </nav>
     <PageHeader data-exams-header title={<L id="ex.title" />}
       primary={editable.length ? { key: 'new', label: <><Icon name="plus" size={18} /><L id="ex.new" /></>, href: newHref, data: { 'data-new-exam': '', 'data-tour': 'new-exam' } } : undefined} />
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
     {!portal && !failure && <Loading />}
 
-    {portal && liveCards.length > 0 && <section aria-labelledby="ex-live" data-live-now className="d-card d-card--pad d-stack-sm">
-      <div className="d-hw-qhead"><span aria-hidden="true" className="d-live-dot" /><h2 id="ex-live" className="d-section"><L id="ex.live_now" /></h2></div>
-      <ul className="d-list">{liveCards.map(c => {
+    {portal && liveCards.length > 0 && <section aria-labelledby="ex-live" data-live-now className="d-hero d-exams-live-hero">
+      <div className="d-hero-eyebrow"><span aria-hidden="true" className="d-hero-live-dot" /><h2 id="ex-live" className="d-exams-live-h"><L id="ex.live_now" /></h2></div>
+      <ul className="d-exams-live-list">{liveCards.map(c => {
         const left = c.secondsLeft === null ? null : timeLeft(Math.max(0, c.secondsLeft - elapsed));
-        return <li key={`${c.examId}:${c.groupId}`} data-live-card={c.examId} data-live-group={c.groupId ?? 'none'} className="d-row d-row--action">
+        return <li key={`${c.examId}:${c.groupId}`} data-live-card={c.examId} data-live-group={c.groupId ?? 'none'} className="d-exams-live-item">
           <span className="d-row-body">
-            <span className="d-label"><bdi dir="auto">{c.title}</bdi></span>
-            <span className="d-meta"><bdi dir="auto">{c.name ?? t('ex.no_group')}</bdi> · <bdi dir="auto">{c.courseTitle}</bdi></span>
-            <span className="d-meta d-bar-wrap" data-live-started={`${c.started}/${c.total}`}>
-              <span className="d-bar" aria-hidden="true"><span className="d-bar-fill" style={{ width: `${c.total ? Math.min(100, Math.round(100 * c.started / c.total)) : 0}%` }} /></span>
+            <span className="d-hero-title"><bdi dir="auto">{c.title}</bdi></span>
+            <span className="d-hero-sub"><bdi dir="auto">{c.name ?? t('ex.no_group')}</bdi> · <bdi dir="auto">{c.courseTitle}</bdi></span>
+            <span className="d-hero-progress" data-live-started={`${c.started}/${c.total}`}>
+              <span className="d-bar" aria-hidden="true"><i style={{ width: `${c.total ? Math.min(100, Math.round(100 * c.started / c.total)) : 0}%` }} /></span>
               {t('ex.started_of', { n: number(c.started), total: number(c.total) })}
             </span>
           </span>
@@ -150,7 +154,7 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
 
     {portal && !phone && filter}
 
-    {portal && <section aria-labelledby="ex-correct" data-to-correct data-tour="exams-to-correct" className="d-card d-card--pad d-stack-sm">
+    {portal && <section aria-labelledby="ex-correct" data-to-correct data-tour="exams-to-correct" className="d-stack-sm">
       <h2 id="ex-correct" className="d-section"><L id="ex.to_correct" /></h2>
       {correctCards.length === 0 ? <p data-state="empty" className="d-body"><L id="ex.to_correct_empty" /></p>
         : <ul className="d-list">{correctCards.map(c => <li key={c.examId} data-correct-row={c.examId} data-kind={c.kind} className="d-row d-row--action">
@@ -160,7 +164,7 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
           </span>
           <span className="d-row-trailing">
             <StatusPill tone="warning" data-waiting={c.waiting}>{c.kind === 'online' ? t(`ex.waiting.${countForm(c.waiting)}` as MessageKey, { n: number(c.waiting) }) : t('ex.entered_of', { n: number(c.entered), total: number(c.total) })}</StatusPill>
-            <Link href={`/teacher/exams/${c.examId}/${c.kind === 'paper' ? 'marks' : 'correct'}`} className={buttonClass(phone ? 'secondary' : 'primary')} data-correct={c.examId}><L id={c.kind === 'paper' ? 'ex.enter_marks' : 'ex.correct'} /></Link>
+            <Link href={`/teacher/exams/${c.examId}/${c.kind === 'paper' ? 'marks' : 'correct'}`} className={buttonClass('secondary')} data-correct={c.examId}><L id={c.kind === 'paper' ? 'ex.enter_marks' : 'ex.correct'} /></Link>
           </span>
         </li>)}</ul>}
     </section>}
@@ -170,11 +174,15 @@ export function TeacherExamsPage({ load }: { load: ExamPageLoad }) {
       <p className="d-body"><L id={editable.length ? 'ex.empty.body' : 'ex.empty.read_only'} /></p>
     </div>}
 
-    {portal && !nothing && <section aria-labelledby="ex-list" data-exams-list data-tour="exams-list" className="d-card d-card--pad d-stack-sm">
-      <h2 id="ex-list" className="d-section"><L id="ex.all" /></h2>
+    {portal && !nothing && <section aria-labelledby="ex-list" data-exams-list data-tour="exams-list" className="d-stack-sm">
+      <div className="d-cw-head">
+        <h2 id="ex-list" className="d-section"><L id="ex.all" /></h2>
+        <div className="d-cw-tabs">
+          <Tabs label={t('ex.all')} active={tab} onSelect={key => { setTab(key as ExamTab); setPage(0); }} items={EXAM_PORTAL_TABS.map(key => ({ key, label: t(`ex.tab.${key}` as MessageKey, { n: number(portal.counts[key]) }), 'data-tab': key }))} />
+        </div>
+      </div>
       {phone && filter}
-      <Tabs label={t('ex.all')} active={tab} onSelect={key => { setTab(key as ExamTab); setPage(0); }} items={EXAM_PORTAL_TABS.map(key => ({ key, label: t(`ex.tab.${key}` as MessageKey, { n: number(portal.counts[key]) }), 'data-tab': key }))} />
-      <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
+      <div key={tab} role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab} className="d-view-swap">
         {portal.tab === tab && portal.rows.length === 0 && <p data-state="empty" className="d-body d-homework-empty"><L id={`ex.empty.${tab}` as MessageKey} /></p>}
         {portal.tab === tab && portal.rows.length > 0 && <ul className="d-list">{portal.rows.map(row => examRow(row))}</ul>}
       </div>

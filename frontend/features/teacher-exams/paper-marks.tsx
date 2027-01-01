@@ -130,18 +130,19 @@ export function PaperMarks({ examId }: { examId: string }) {
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
     {!sheet && !failure && <div role="status" data-state="loading" className="d-card d-card--pad d-stack-sm">{[0, 1, 2, 3].map(i => <DesignSkeleton key={i} className="h-11 w-full" />)}<span className="sr-only"><L id="th.state.loading" /></span></div>}
 
-    {sheet && <section aria-labelledby="ex-m-sheet" data-mark-sheet className="d-card d-card--pad d-stack-sm">
+    {sheet && <section aria-labelledby="ex-m-sheet" data-mark-sheet className="d-stack-sm">
       <div className="d-hw-qhead">
         <h2 id="ex-m-sheet" className="d-section"><L id="ex.m.title" /></h2>
         <label className="d-field d-ex-group-pick" data-group-pick><span className="d-field-label sr-only"><L id="ex.m.group" /></span>
           <Select value={group} onChange={setGroup} options={groupOptions} aria-label={t('ex.m.group')} /></label>
       </div>
-      <p className="d-meta"><L id="ex.m.hint" /></p>
-      {shown.length === 0 ? <p data-state="empty" className="d-body"><L id="ex.m.empty" /></p>
-        : <ul className="d-list">{shown.map((r, i) => markRow(r, i))}</ul>}
+      <div key={group} className="d-view-swap">
+        {shown.length === 0 ? <p data-state="empty" className="d-body"><L id="ex.m.empty" /></p>
+          : <ul className="d-list">{shown.map((r, i) => markRow(r, i))}</ul>}
+      </div>
     </section>}
 
-    {sheet && <div className="d-hw-bar" data-release-bar>
+    {sheet && <div className="d-hw-bar d-release-bar" data-release-bar>
       <span className="d-label">{t(`ex.m.ready.${countForm(releasable.length)}` as MessageKey, { n: number(releasable.length) })}</span>
       <span className="d-stack-xs">
         <Button variant="primary" data-release-marks aria-disabled={!releasable.length || Boolean(releaseWhy) || undefined} aria-describedby={releaseWhy ? 'ex-m-why' : undefined} onClick={() => { if (releasable.length && !releaseWhy) setConfirm(true); }}><L id="ex.m.release" /></Button>

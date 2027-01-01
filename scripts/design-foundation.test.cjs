@@ -12,10 +12,8 @@ function block(selector) {
   const body = tokens.slice(tokens.indexOf('{', at) + 1, tokens.indexOf('\n}', at)).replace(/\/\*[\s\S]*?\*\//g, '');
   return Object.fromEntries([...body.matchAll(/(--d-[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
 }
-const classicLight = block(':root, html[data-design="classic"]');
-const classicDark = { ...classicLight, ...block('html.dark:not([data-design="new"]), html.dark:not(:has(:is([data-teacher-shell], [data-auth-surface])))') };
-const newLight = block('html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))');
-const newDark = { ...newLight, ...block('html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))') };
+const light = block(':root, html[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))');
+const dark = { ...light, ...block('html.dark, html.dark[data-design="new"]:has(:is([data-teacher-shell], [data-auth-surface]))') };
 
 function parse(value, over) {
   value = value.trim();
@@ -34,7 +32,7 @@ function colour(set, name) {
 const luminance = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-const sets = { 'Classic light': classicLight, 'Classic dark': classicDark, 'New light': newLight, 'New dark': newDark };
+const sets = { 'Light': light, 'Dark': dark };
 const pairs = [
   ['ink', 'canvas'], ['ink', 'surface'], ['ink', 'sidebar'], ['ink', 'phone-bar'], ['ink', 'field'], ['ink', 'raised'],
   ['text-2', 'surface'], ['text-2', 'raised'], ['meta', 'surface'], ['meta', 'canvas'], ['meta', 'sidebar'], ['meta', 'phone-bar'], ['nav-text', 'sidebar'], ['link', 'surface'], ['link', 'canvas'],
@@ -62,43 +60,29 @@ test('contrast: the focus ring and the tab colours stand out at 3:1 (non-text) o
   assert.deepEqual(low, []);
 });
 
-test('New tokens are the owner\'s values', () => {
-  const expected = { canvas: '#EDF1E8', surface: '#FBFDF8', sidebar: '#F3F7EE', ink: '#1D2518', 'text-2': '#44523D', meta: '#5C6E51', line: '#D3DEC9', 'field-line': '#B7C6AA', primary: '#7FD959', 'on-primary': '#14301A', tint: '#E3F3DA', deep: '#2B6416', 'primary-shadow': '3px 3px 0 #2B6416', 'pill-success': '#2B6416', 'pill-success-bg': '#E3F3DA', 'pill-info': '#1F5A6B', 'pill-info-bg': '#E0F0F3', 'pill-warning': '#7A4F00', 'pill-warning-bg': '#FEF3C7', 'pill-danger': '#A61B1B', 'pill-danger-bg': '#FBE9E9', 'pill-neutral': '#44523D', 'pill-neutral-bg': '#E3E9DC' };
-  for (const [name, value] of Object.entries(expected)) assert.equal(newLight['--d-' + name].toUpperCase(), value.toUpperCase(), name);
-  assert.match(newLight['--d-card-shadow'], /0 3px 0 #D3DEC9/i); assert.match(newLight['--d-card-shadow'], /0 14px 28px -18px rgba\(29,\s*37,\s*24,\s*0?\.28\)/i);
-  for (const [name, value] of Object.entries({ canvas: '#111813', surface: '#1C2620', ink: '#EDF2E9', line: '#33423A' })) assert.equal(newDark['--d-' + name].toUpperCase(), value, 'dark ' + name);
-  assert.equal(newLight['--d-pill-height'], '24px'); assert.equal(newLight['--d-pill-size'], '13px'); assert.equal(newLight['--d-pill-weight'], '600');
-  assert.equal(newLight['--d-title-md'], '28px'); assert.equal(newLight['--d-title-phone'], '24px');
-  assert.equal(newLight['--d-section-size'], '18px'); assert.equal(newLight['--d-section-weight'], '700'); assert.equal(newLight['--d-body-size'], '15px'); assert.equal(newLight['--d-label-size'], '14px'); assert.equal(newLight['--d-meta-size'], '13px'); assert.equal(newLight['--d-data-size'], '14px');
-  assert.equal(newLight['--d-radius-hero'], '24px'); assert.equal(newLight['--d-radius-control'], '16px');
-  assert.match(tokens, /html\[data-design="new"\]\[lang="ar"\]:has\(:is\(\[data-teacher-shell\], \[data-auth-surface\]\)\) \{\s*--d-body-lh: 1\.6;/);
+test('tokens are the Material You & M3 Expressive redesign values (GUIDE.md, tokens.css)', () => {
+  const expected = { canvas: '#EBEFE8', surface: '#F6FBF3', sidebar: '#EBEFE8', ink: '#191C17', 'text-2': '#41493C', meta: '#586153', line: '#DCE5D6', 'field-line': '#C0C9BA', primary: '#7FD959', 'on-primary': '#14301A', tint: '#BAF29D', deep: '#356A20', secc: '#D5E9C9', ter: '#256866', terc: '#ACEFEB', 'primary-shadow': '3px 3px 0 #2B6416', 'pill-success': '#356A20', 'pill-success-bg': '#BAF29D', 'pill-info': '#256866', 'pill-info-bg': '#ACEFEB', 'pill-warning': '#7A4F00', 'pill-warning-bg': '#FEF3C7', 'pill-danger': '#93000A', 'pill-danger-bg': '#FFDAD6', 'pill-neutral': '#41493C', 'pill-neutral-bg': '#DFE4DD' };
+  for (const [name, value] of Object.entries(expected)) assert.equal(light['--d-' + name].toUpperCase(), value.toUpperCase(), name);
+  for (const [name, value] of Object.entries({ canvas: '#11140E', surface: '#1D201B', raised: '#282B26', ink: '#DFE4DD', line: '#2F372B', secc: '#3B4B32' })) assert.equal(dark['--d-' + name].toUpperCase(), value, 'dark ' + name);
+  assert.equal(light['--d-pill-height'], '24px'); assert.equal(light['--d-pill-size'], '13px'); assert.equal(light['--d-pill-weight'], '600');
+  assert.equal(light['--d-title-md'], '34px'); assert.equal(light['--d-title-phone'], '28px');
+  assert.equal(light['--d-section-size'], '17px'); assert.equal(light['--d-section-weight'], '700'); assert.equal(light['--d-body-size'], '15px'); assert.equal(light['--d-label-size'], '15px'); assert.equal(light['--d-meta-size'], '14px'); assert.equal(light['--d-data-size'], '15px');
+  assert.equal(light['--d-radius-panel'], '28px'); assert.equal(light['--d-radius-card'], '20px'); assert.equal(light['--d-radius-field'], '16px'); assert.equal(light['--d-radius-chip'], '8px'); assert.equal(light['--d-radius-control'], '999px');
+  assert.match(tokens, /html\[lang="ar"\]:has\(:is\(\[data-teacher-shell\], \[data-auth-surface\]\)\) \{\s*--d-body-lh: 1\.6;/);
 });
 
-test('New has no black outline and no hard black shadow, in the tokens or in the bridge to the existing screens', () => {
-  for (const [name, set] of [['New light', newLight], ['New dark', newDark]]) for (const [key, value] of Object.entries(set)) {
+test('no black outline and no hard black shadow, in the tokens or in the bridge to the existing screens', () => {
+  for (const [name, set] of [['Light', light], ['Dark', dark]]) for (const [key, value] of Object.entries(set)) {
     if (/border|line|shadow/.test(key)) assert.doesNotMatch(value, /#000(000)?\b|\bblack\b/i, `${name} ${key}`);
   }
   assert.doesNotMatch(bridge.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.[\w\\:.\-/[\]!]*black[\w\\:.\-/[\]!]*/g, ''), /#000|\bblack\b/i, 'the bridge sets no black itself');
 });
 
-test('Classic is today\'s look: its tokens are what the existing utilities resolve to', () => {
-  const tailwind = read('tailwind.config.js'), globals = read('app/globals.css');
-  assert.equal(classicLight['--d-ink'], 'hsl(100 20% 12%)', 'the text colour the old pages inherited from <body>'); assert.match(globals, /--foreground: 100 20% 12%;/);
-  assert.equal(classicLight['--d-primary'], '#000000', 'the dark primary button of today'); assert.equal(classicLight['--d-primary-border'], '#000000');
-  assert.equal(classicLight['--d-card-border-width'], '2.5px'); assert.equal(classicLight['--d-radius-card'], '24px'); assert.equal(classicLight['--d-card-shadow'].replace(/\s+/g, ' '), '4px 4px 0 #000');
-  assert.equal(classicLight['--d-hero-bg'], 'hsl(102 63% 60% / 0.3)', 'bg-primary/30'); assert.equal(classicLight['--d-attention-bg'], '#fcd34d', 'bg-amber-300');
-  assert.equal(classicLight['--d-canvas'].toLowerCase(), '#e9eee4', 'bg-slate-50 of the customised palette'); assert.equal(classicLight['--d-surface'].toLowerCase(), '#f6f9f2', 'bg-white of the customised palette');
-  assert.match(tailwind, /#e9eee4/i); assert.match(tailwind, /#f6f9f2/i); assert.ok(globals.length > 0);
-  assert.match(tokens, /^:root, html\[data-design="classic"\] \{/m, 'Classic is also the default with no attribute at all');
-});
-
-test('tokens: every variable the components and the bridge read is defined, in both looks', () => {
+test('tokens: every variable the components and the bridge read is defined', () => {
   const defined = new Set([...tokens.matchAll(/(--d-[\w-]+):/g)].map(m => m[1]));
   defined.add('--d-tabs-offset'); defined.add('--d-tile-count'); defined.add('--d-i');
   const used = new Set([...(components + bridge).matchAll(/var\((--d-[\w-]+)/g)].map(m => m[1]));
   assert.deepEqual([...used].filter(u => !defined.has(u)), []);
-  const onlyNew = [...Object.keys(newLight)].filter(k => !(k in classicLight)), onlyClassic = [...Object.keys(classicLight)].filter(k => !(k in newLight));
-  assert.deepEqual(onlyNew, [], 'New defines nothing Classic lacks'); assert.deepEqual(onlyClassic, [], 'Classic defines nothing New lacks');
   // next/font declares its variables on <body>: a token that reads one on <html> would resolve to nothing.
   const onRoot = tokens.slice(0, tokens.indexOf('\nbody {'));
   assert.doesNotMatch(onRoot.replace(/\/\*[\s\S]*?\*\//g, ''), /var\(--font-/);
@@ -112,21 +96,15 @@ test('components use logical properties only, so the layout mirrors in Arabic by
   assert.match(components, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
-test('the switch cookie: known values only, default Classic, no user data, not a security setting', () => {
-  assert.equal(design.defaultDesign, 'new'); assert.equal(design.designCookieKey, 'edulabs_design');
-  assert.equal(design.designFromCookie('new'), 'new'); assert.equal(design.designFromCookie('classic'), 'classic');
-  for (const bad of [undefined, null, '', 'NEW', 'new;', '"><script>', 'admin', 42, {}]) assert.equal(design.designFromCookie(bad), 'new', String(bad));
-  assert.equal(design.designCookie('new', true), 'edulabs_design=new; Path=/; Max-Age=31536000; SameSite=Lax; Secure');
-  assert.equal(design.designCookie('classic', false), 'edulabs_design=classic; Path=/; Max-Age=31536000; SameSite=Lax');
+test('single design: Classic is retired, New is always active, and nothing about access reads it', () => {
+  assert.equal(design.defaultDesign, 'new'); assert.deepEqual([...design.designs], ['new']);
+  for (const val of ['new', 'classic', undefined, null, '', 'NEW', 'admin', 42, {}]) assert.equal(design.designFromCookie(val), 'new', String(val));
   const layout = read('app/layout.tsx');
-  assert.match(layout, /designFromCookie\(cookieStore\.get\(designCookieKey\)\?\.value\)/); assert.match(layout, /data-design=\{design\}/, 'the server sets it on <html>, so there is no flash');
+  assert.match(layout, /data-design=\{design\}/, 'the server sets data-design on <html>, so there is no flash');
   for (const css of ['design-tokens', 'design-components', 'design-bridge']) assert.match(layout, new RegExp(`^import '@/frontend/styles/${css}\\.css';`, 'm'));
   for (const file of ['middleware.ts', 'server/services/website.ts', 'server/services/teacher-home.ts']) assert.doesNotMatch(read(file), /edulabs_design|designCookieKey|data-design/, 'nothing about access reads it: ' + file);
-  const settings = read('frontend/features/teacher-settings/design-settings.tsx');
-  assert.match(settings, /document\.cookie = designCookie\(next, window\.location\.protocol === 'https:'\)/); assert.match(settings, /documentElement\.dataset\.design = next/);
-  assert.match(read('app/(dashboard)/(routes)/teacher/settings/language/page.tsx'), /<DesignSettings initial=/);
-  assert.equal(messages.en['ds.design.title'], 'Design'); assert.equal(messages.en['ds.design.classic'], 'Classic'); assert.equal(messages.en['ds.design.new'], 'New');
-  assert.equal(messages.ar['ds.design.title'], 'التصميم'); assert.equal(messages.ar['ds.design.classic'], 'الكلاسيكي'); assert.equal(messages.ar['ds.design.new'], 'الجديد');
+  assert.match(read('app/(dashboard)/(routes)/teacher/settings/language/page.tsx'), /<FrameSettings \/>/);
+  assert.equal(fs.existsSync('frontend/features/teacher-settings/design-settings.tsx'), false, 'retired Classic switch is removed');
 });
 
 test('the bridge can only ever touch a teacher page in the New look', () => {

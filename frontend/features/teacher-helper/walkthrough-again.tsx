@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/frontend/components/design/button';
 import { L } from '@/frontend/components/language-provider';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
-import { clearFirstRunInTab } from './helper';
+import { clearFirstRunInTab, markFirstRunReplay } from './helper';
 
 /**
  * Settings > My account: "Show the walkthrough again". Clears the caller's first-run outcome (walkthrough_set with null), then opens Home,
@@ -20,6 +20,7 @@ export function WalkthroughAgain() {
     try {
       const response = await fetch('/api/teacher/walkthrough', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome: null }) });
       if (!response.ok) throw Object.assign(new Error('walkthrough'), { status: response.status });
+      markFirstRunReplay();
       clearFirstRunInTab();
       router.push('/home');
     } catch (failure) {
@@ -29,7 +30,6 @@ export function WalkthroughAgain() {
   }
   return <section aria-labelledby="ts-walkthrough-h" data-walkthrough-again data-tour="walkthrough-again" className="d-card d-card--pad d-stack">
     <h2 id="ts-walkthrough-h" className="d-section"><L id="helper.again.title" /></h2>
-    <p className="d-meta"><L id="helper.again.body" /></p>
     <Button type="button" data-walkthrough-again-button className="d-self-start" disabled={busy} onClick={() => void again()}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="helper.again.button" /></Button>
     {error && <p role="alert" data-walkthrough-again-error className="d-field-error"><L id={error} /></p>}
   </section>;

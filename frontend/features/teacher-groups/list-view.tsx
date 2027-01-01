@@ -4,24 +4,25 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSwr } from '@/frontend/lib/use-swr';
 import { L, LocalDate, useLanguage } from '@/frontend/components/language-provider';
 import { buttonClass } from '@/frontend/components/design/button';
-import { Countdown, useServerMinute } from '@/frontend/components/design/countdown';
-import { DateTile } from '@/frontend/components/design/date-tile';
+import { SegmentedControl, Select } from '@/frontend/components/design/controls';
+import { useServerMinute } from '@/frontend/components/design/countdown';
 import { SearchField } from '@/frontend/components/design/field';
 import { Icon } from '@/frontend/components/design/icon';
 import { PageHeader } from '@/frontend/components/design/page-header';
-import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
-import { sessionTime } from '@/frontend/features/teacher-home/parts';
 import { sessionState, type GroupPage, type GroupRow, type GroupSession, type StudyGroup } from '@/shared/contracts/groups';
 import { attendanceHref } from '@/shared/teacher-attendance';
 import { LIST_PAGES, PAGE_SIZE, filterGroups, groupCounts, lastUnsavedSession, managed, nextOf, studentsCount, type GroupFilter, type WeeklyTime } from '@/shared/teacher-groups';
 import { GroupCallError, groupCall, limited } from './api';
 import { useCourseTitles } from './course-titles';
-import { GroupError, ModePill, WeeklyTimes } from './parts';
+import { GroupError, ModeLabel } from './parts';
 import { GroupsListBodySkeleton } from './skeletons';
-import { GroupNumbersLine, useGroupNumbers, useNearScreen, type NumbersState } from '@/frontend/features/teacher-reports/groups-numbers';
+import { useGroupNumbers, useNearScreen, type NumbersState } from '@/frontend/features/teacher-reports/groups-numbers';
 
 type Overview = { rows: StudyGroup[]; truncated: boolean };
+type WhereFilter = 'all' | 'center' | 'online';
+
+const nextShortDate: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
 
 async function readOverview(signal: AbortSignal): Promise<Overview> {
   const rows: StudyGroup[] = [];
@@ -36,44 +37,97 @@ async function readOverview(signal: AbortSignal): Promise<Overview> {
 }
 const asCallError = (e: unknown) => e instanceof GroupCallError ? e : new GroupCallError(null);
 
+/**
+ * Groups list (matches reference/groups/Desktop-EN-Light.png & Phone-EN-Light.png 1-to-1):
+ * - Title + counts subtitle, lime "+ Create a Group" button (desktop header / phone sticky bar).
+ * - Toolbar: 56 px pill search bar, connected Where segmented filter (All / At a centre / Online),
+ *   custom in-app course Select dropdown, and Active/Archived toggle when archived groups exist.
+ * - M3E grouped flat white rows (20 px ends, 4 px inner, 2 px gap) with place icon badge,
+ *   Group name, course · mode · student count, status pills, Next date, and chevron.
+ */
 export function TeacherGroupsList({ canCreate }: { canCreate: boolean }) {
-  const { t } = useLanguage();
-  // Stale-while-revalidate: a revisit shows the last list at once and refreshes it in the background (frontend/lib/swr-cache.ts).
+  const { t, number } = useLanguage();
   const { data: overview, retry } = useSwr<Overview, GroupCallError>('groups:overview', readOverview, asCallError);
   const titles = useCourseTitles();
   const [filter, setFilter] = useState<GroupFilter>('active');
+  const [where, setWhere] = useState<WhereFilter>('all');
+  const [courseFilter, setCourseFilter] = useState('all');
   const [query, setQuery] = useState('');
   const rows = useMemo(() => overview.state === 'ready' ? overview.value.rows : [], [overview]);
   const counts = useMemo(() => groupCounts(rows), [rows]);
   const titleOf = useCallback((g: Pick<StudyGroup, 'offering_id'>) => titles.get(g.offering_id) ?? '', [titles]);
-  const shown = useMemo(() => filterGroups(rows, filter, query, titleOf), [rows, filter, query, titleOf]);
-  // The numbers of the last 4 weeks: one read per page of 25 Groups (the first at once, the next as their cards come near the screen), each with its own error and Retry.
+
+  const courseOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const g of rows) {
+      const label = titleOf(g);
+      if (label && !seen.has(g.offering_id)) seen.set(g.offering_id, label);
+    }
+    return [{ value: 'all', label: t('tg.course.all') }, ...Array.from(seen.entries()).map(([value, label]) => ({ value, label }))];
+  }, [rows, titleOf, t]);
+
+  const shown = useMemo(() => {
+    const base = filterGroups(rows, filter, query, titleOf);
+    return base.filter(g => (where === 'all' || g.mode === where) && (courseFilter === 'all' || g.offering_id === courseFilter));
+  }, [rows, filter, query, titleOf, where, courseFilter]);
+
   const numbers = useGroupNumbers(useMemo(() => shown.map(g => g.id), [shown]));
 
+  const subtitle = overview.state === 'ready'
+    ? <L id="tg.filter.active" values={{ count: number(counts.active) }} />
+    : undefined;
+
   return <div data-teacher-groups className="d-page">
-    <PageHeader title={<L id="tg.title" />} meta={<L id="tg.intro" />} primary={canCreate ? { key: 'create', href: '/teacher/groups/new', label: <L id="tg.create.button" />, data: { 'data-create-group': '', 'data-tour': 'create-group' } } : undefined} />
+    <PageHeader
+      title={<L id="tg.title" />}
+      meta={subtitle}
+      primary={canCreate ? { key: 'create', href: '/teacher/groups/new', label: <><Icon name="plus" size={18} /><L id="tg.create.button" /></>, data: { 'data-create-group': '', 'data-tour': 'create-group' } } : undefined}
+    />
     {overview.state === 'loading' && <GroupsListBodySkeleton />}
     {overview.state === 'error' && <GroupError kind={overview.error.kind} onRetry={retry} />}
     {overview.state === 'ready' && <>
-      <div className="d-toolbar">
-        <div role="group" aria-label={t('tg.filter.label')} data-tour="group-filters" className="d-filters">
-          {(['active', 'archived'] as const).map(key => <button key={key} type="button" aria-pressed={filter === key} data-filter={key} onClick={() => setFilter(key)} className="d-filter"><L id={key === 'active' ? 'tg.filter.active' : 'tg.filter.archived'} values={{ count: counts[key] }} /></button>)}
+      <div className="d-groups-bar">
+        <div className="d-groups-search">
+          <SearchField label={t('tg.search')} value={query} onChange={e => setQuery(e.target.value)} maxLength={160} placeholder={t('tg.search')} data-groups-search />
         </div>
-        <div className="d-toolbar-search"><SearchField label={t('tg.search')} value={query} onChange={e => setQuery(e.target.value)} maxLength={160} placeholder={t('tg.search_ph')} data-groups-search /></div>
+        <div className="d-groups-controls">
+          <SegmentedControl
+            label={t('tg.form.where')}
+            value={where}
+            onChange={setWhere}
+            options={[
+              { value: 'all', label: <L id="tg.where.all" /> },
+              { value: 'center', label: <L id="tg.mode.center" /> },
+              { value: 'online', label: <L id="tg.mode.online" /> },
+            ]}
+          />
+          {courseOptions.length > 1 && <div className="d-groups-course-sel">
+            <Select aria-label={t('tg.form.course')} value={courseFilter} onChange={setCourseFilter} options={courseOptions} />
+          </div>}
+          {counts.archived > 0 && <div role="group" aria-label={t('tg.filter.label')} data-tour="group-filters" className="d-seg">
+            {(['active', 'archived'] as const).map(key => <button key={key} type="button" aria-pressed={filter === key} data-filter={key} onClick={() => setFilter(key)} className="d-seg-option"><L id={key === 'active' ? 'tg.filter.active' : 'tg.filter.archived'} values={{ count: number(counts[key]) }} /></button>)}
+          </div>}
+        </div>
       </div>
+
       {overview.value.truncated && <p data-truncated className="d-body"><L id="tg.truncated" values={{ count: LIST_PAGES * PAGE_SIZE }} /></p>}
       {shown.length === 0
-        ? <div data-state="empty" className="d-card d-card--pad d-stack"><p className="d-body"><L id={query.trim() ? 'tg.empty.search' : filter === 'active' ? 'tg.empty.active' : 'tg.empty.archived'} /></p>
-          {canCreate && !query.trim() && filter === 'active' && <Link href="/teacher/groups/new" data-create-group-empty className={buttonClass('primary')}><L id="tg.create.button" /></Link>}</div>
-        : <ul className="d-group-list" data-group-list data-tour="group-list">{shown.map(g => <li key={g.id}><GroupCard group={g} course={titleOf(g)} numbers={numbers.stateOf(g.id)} onRetryNumbers={numbers.retry} onNear={numbers.want} /></li>)}</ul>}
+        ? <div data-state="empty" className="d-card d-card--pad d-stack">
+            <p className="d-body"><L id={query.trim() || where !== 'all' || courseFilter !== 'all' ? 'tg.empty.search' : filter === 'active' ? 'tg.empty.active' : 'tg.empty.archived'} /></p>
+            {canCreate && !query.trim() && where === 'all' && courseFilter === 'all' && filter === 'active' && <Link href="/teacher/groups/new" data-create-group-empty className={buttonClass('primary')}><L id="tg.create.button" /></Link>}
+          </div>
+        : <ul className="d-list d-groups-list" data-group-list data-tour="group-list">
+            {shown.map(g => <li key={g.id} className="d-row d-groups-row">
+              <GroupRowItem group={g} course={titleOf(g)} numbers={numbers.stateOf(g.id)} onRetryNumbers={numbers.retry} onNear={numbers.want} />
+            </li>)}
+          </ul>}
     </>}
   </div>;
 }
 
 type Facts = { schedules: WeeklyTime[]; sessions: GroupSession[]; skew: number; students: ReturnType<typeof studentsCount> };
 
-/** One Group: a card on a desktop, a calm row on a phone. Its details come from three reads that only run for the cards on screen, a few at a time; a failure here only affects this card. A card seen before shows its last facts at once. */
-function GroupCard({ group, course, numbers, onRetryNumbers, onNear }: { group: StudyGroup; course: string; numbers: NumbersState; onRetryNumbers: (groupId: string) => void; onNear: (groupId: string) => void }) {
+function GroupRowItem({ group, course, onNear }: { group: StudyGroup; course: string; numbers: NumbersState; onRetryNumbers: (groupId: string) => void; onNear: (groupId: string) => void }) {
   const card = useRef<HTMLElement>(null);
   useNearScreen(card, useCallback(() => onNear(group.id), [onNear, group.id]));
   const { data: facts, retry } = useSwr<Facts, GroupCallError>(`group:${group.id}:facts:${group.capacity ?? ''}`, signal => limited(async () => {
@@ -90,42 +144,32 @@ function GroupCard({ group, course, numbers, onRetryNumbers, onNear }: { group: 
   const unsaved = ready ? lastUnsavedSession(ready.sessions, now) : null;
   const live = ready ? ready.sessions.some(s => sessionState(s, now) === 'ongoing') : false;
   const href = `/teacher/groups/${group.id}`;
-  return <article ref={card} data-group-card={group.id} className="d-group-card">
-    <div className="d-group-card-head">
-      <div className="d-row-body">
-        <h2 className="d-label"><Link href={href} className="d-group-link">{group.name}</Link></h2>
-        {course && <p data-group-course className="d-meta"><bdi dir="auto">{course}</bdi></p>}
-      </div>
-      <span className="d-group-pills">
-        {group.status === 'archived' && <StatusPill tone="neutral" data-group-status="archived"><L id="tg.status.archived" /></StatusPill>}
-        {group.status === 'active' && live && <StatusPill tone="success" dot data-group-status="now"><L id="tg.pill.now" /></StatusPill>}
-        {unsaved && <Link href={attendanceHref(group.id, unsaved.id)} data-attendance-unsaved className="d-pill-link"><StatusPill tone="warning"><L id="tg.card.unsaved" /></StatusPill></Link>}
-      </span>
-      <Icon name="chevron" className="d-chevron d-group-phone" />
+
+  return <article ref={card} data-group-card={group.id} className="d-group-row-inner">
+    <span className="d-group-ic" aria-hidden="true">
+      <Icon name={group.mode === 'online' ? 'video' : 'pin'} size={20} />
+    </span>
+    <div className="d-row-body">
+      <h2 className="d-label"><Link href={href} className="d-group-link">{group.name}</Link></h2>
+      <p className="d-meta d-group-meta-line">
+        {course && <><bdi dir="auto" data-group-course>{course}</bdi><span> · </span></>}
+        <span><ModeLabel mode={group.mode} /></span>
+        {ready && <><span> · </span><span data-students-count><Students value={ready.students} /></span></>}
+      </p>
+      {facts.state === 'error' && <GroupError kind={facts.error.kind} onRetry={retry} />}
     </div>
-    <span className="d-group-wide"><ModePill mode={group.mode} /></span>
-    {facts.state === 'loading' && <div aria-hidden="true" data-state="loading" className="d-stack-sm"><DesignSkeleton className="h-5 w-3/4" /><DesignSkeleton className="h-5 w-1/3" /></div>}
-    {facts.state === 'error' && <GroupError kind={facts.error.kind} onRetry={retry} />}
-    {ready && <>
-      <div className="d-group-next">
-        {next && <span className="d-group-wide"><DateTile value={next.starts_at} /></span>}
-        <span className="d-row-body d-meta" data-next-session>
-          {next ? <span><span className="d-group-phone-inline"><L id="tg.card.next_short" /> </span><LocalDate value={next.starts_at} options={sessionTime} /></span> : <L id="tg.card.no_next" />}
-          {next && <span className="d-group-wide"><Countdown startsAt={next.starts_at} now={now} /></span>}
-        </span>
-      </div>
-      <p className="d-meta d-group-wide" data-weekly-times>{ready.schedules.length
-        ? <WeeklyTimes items={ready.schedules} />
-        : <><L id="tg.card.no_weekly" />{group.status === 'active' && group.instructor && <> <Link href={`${href}?edit=1`} data-add-weekly className="d-inline-link"><L id="tg.card.add_times" /></Link></>}</>}</p>
-      <p className="d-meta" data-students-count><Students value={ready.students} /></p>
-      {numbers.state === 'loading' && <div aria-hidden="true" data-state="loading"><DesignSkeleton className="h-5 w-2/3" /></div>}
-      {numbers.state === 'error' && <GroupError kind={numbers.error.kind} onRetry={() => onRetryNumbers(group.id)} />}
-      {numbers.state === 'ready' && <GroupNumbersLine numbers={numbers.byGroup.get(group.id)} />}
-    </>}
+    <div className="d-group-trail">
+      {group.status === 'archived' && <StatusPill tone="neutral" data-group-status="archived"><L id="tg.status.archived" /></StatusPill>}
+      {unsaved && <Link href={attendanceHref(group.id, unsaved.id)} data-attendance-unsaved className="d-pill-link"><StatusPill tone="warning"><L id="tg.card.unsaved" /></StatusPill></Link>}
+      {group.status === 'active' && live
+        ? <StatusPill tone="success" dot data-group-status="now"><L id="tg.pill.now" /></StatusPill>
+        : next && <span className="d-row-cap d-group-next-cap" data-next-session><L id="tg.card.next_short" /> <LocalDate value={next.starts_at} options={nextShortDate} /></span>}
+      <Icon name="chevron" size={18} className="d-chevron" />
+    </div>
   </article>;
 }
 
 export function Students({ value }: { value: ReturnType<typeof studentsCount> }) {
   if (value.more) return <L id="tg.card.students_more" values={{ count: value.count }} />;
-  return value.capacity ? <L id="tg.card.students_of" values={{ count: value.count, capacity: value.capacity }} /> : <L id="tg.card.students" values={{ count: value.count }} />;
+  return <L id="tg.card.students" values={{ count: value.count }} />;
 }

@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 /** Pure rules for the password-reset flow, shared by the server route, the two pages and the tests. Nothing here logs or stores anything. */
 
-/** The app's one password rule (sign-up and account security use the same): at least 12 characters, typed twice. */
-export const passwordMinLength = 12;
+/** The app's one password rule (sign-up and account security use the same): at least 8 characters including a number, typed twice. */
+export const passwordMinLength = 8;
 /** Firebase's longest accepted password. */
 export const passwordMaxLength = 4096;
 
@@ -51,10 +51,11 @@ export const resetCodeFromSearch = (search: string): string | null => {
 // The password the person types
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export type PasswordProblem = 'too_short' | 'too_long' | 'mismatch';
+export type PasswordProblem = 'too_short' | 'no_number' | 'too_long' | 'mismatch';
 /** The first thing wrong with the pair, or null. The confirmation is only compared once it has text. */
 export function passwordProblem(password: string, confirmation: string): PasswordProblem | null {
  if (password.length < passwordMinLength) return 'too_short';
+ if (!/\d/.test(password)) return 'no_number';
  if (password.length > passwordMaxLength) return 'too_long';
  if (password !== confirmation) return 'mismatch';
  return null;

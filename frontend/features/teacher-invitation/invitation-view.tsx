@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Globe } from 'lucide-react';
+import EduLabsMark from '@/frontend/components/edulabs-mark';
+import { Avatar } from '@/frontend/components/design/avatar';
+import { Button as DButton, buttonClass } from '@/frontend/components/design/button';
+import { Field as DField } from '@/frontend/components/design/field';
 import { useLanguage } from '@/frontend/components/language-provider';
 import { useFirebaseAuth } from '@/frontend/components/providers/firebase-auth-provider';
-import { Banner, Brand, Button, ButtonLink, Card, CardBody, CardHead, Field, Input, Page, PageHeader } from '@/frontend/design-system';
 import { api } from '@/frontend/features/platform-admin/common';
 import { accountRequest } from '@/frontend/lib/account';
 import { clearInvitationToken, readInvitationToken, saveInvitationToken } from '@/frontend/lib/teacher-invitation-storage';
@@ -33,7 +37,7 @@ const isolate = (value: string) => `\u2066${value}\u2069`;
  * server: this component only displays what the preview endpoint says and sends an explicit accept.
  */
 export function TeacherInvitationView() {
- const { t } = useLanguage();
+ const { t, language, setLanguage } = useLanguage();
  const { user, loading, error, refresh, logout } = useFirebaseAuth();
  const [token, setToken] = useState<string | null>(null);
  const [storageNote, setStorageNote] = useState(false);
@@ -124,37 +128,34 @@ export function TeacherInvitationView() {
  }
 
  function Notice({ title, text, tone = 'info', working = false, action }: { title: MessageKey; text: MessageKey; tone?: 'info' | 'warn' | 'error'; working?: boolean; action?: React.ReactNode }) {
-  return <Card emphasis labelledBy="ti-title" data-invitation-state={title}>
-   <CardHead id="ti-title" title={t(title)} />
-   <CardBody>
-    <Banner tone={tone} role={tone === 'info' ? 'status' : 'alert'}>{t(text)}</Banner>
-    {working ? <p className="eds-hint" aria-busy="true">{t('ti.please_wait')}</p> : null}
-    {action ? <div className="eds-actions">{action}</div> : null}
-   </CardBody>
-  </Card>;
+  return <div data-invitation-state={title} className="d-stack-lg">
+   <header className="d-auth-head">
+    <h1 id="ti-title" className="d-title">{t(title)}</h1>
+    <p role={tone === 'info' ? 'status' : 'alert'} className="d-auth-sub">{t(text)}</p>
+   </header>
+   {working ? <p className="d-meta text-center" aria-busy="true">{t('ti.please_wait')}</p> : null}
+   {action ? <div className="d-auth-actions">{action}</div> : null}
+  </div>;
  }
- const verifyAction = <Button variant="primary" disabled={busy} onClick={() => void recheck()}>{t('ti.verify.done')}</Button>;
- const home = <ButtonLink href="/home" variant="secondary">{t('ti.open_home')}</ButtonLink>;
+ const verifyAction = <DButton variant="primary" size="lg" block disabled={busy} onClick={() => void recheck()}>{t('ti.verify.done')}</DButton>;
+ const home = <Link href="/home" className={buttonClass('secondary', { size: 'lg', block: true })}>{t('ti.open_home')}</Link>;
 
  function body() {
   if (phase.name === 'reading' || (phase.name !== 'missing' && loading)) return <Notice title="ti.checking.title" text="ti.checking.text" working />;
   if (phase.name === 'missing') return <Notice title="ti.missing.title" text="ti.missing.text" tone="warn" action={home} />;
   if (!user) {
-   return <Card emphasis labelledBy="ti-title" data-invitation-state="sign-in">
-    <CardHead id="ti-title" title={t('ti.signin.title')} />
-    <CardBody>
-     <p>{t('ti.signin.text')}</p>
-     <div className="eds-actions">
-      <ButtonLink href={`/sign-in?next=${next}`} variant="primary">{t('ti.signin.sign_in')}</ButtonLink>
-      <ButtonLink href={`/sign-up?next=${next}`} variant="secondary">{t('ti.signin.sign_up')}</ButtonLink>
-     </div>
-     <p className="eds-hint">{t('ti.signin.same_email')}</p>
-    </CardBody>
-   </Card>;
+   return <div data-invitation-state="sign-in" className="d-stack-lg">
+    <header className="d-auth-head"><h1 id="ti-title" className="d-title">{t('ti.signin.title')}</h1><p className="d-auth-sub">{t('ti.signin.text')}</p></header>
+    <div className="d-auth-actions">
+     <Link href={`/sign-in?next=${next}`} className={buttonClass('primary', { size: 'lg', block: true })}>{t('ti.signin.sign_in')}</Link>
+     <Link href={`/sign-up?next=${next}`} className={buttonClass('secondary', { size: 'lg', block: true })}>{t('ti.signin.sign_up')}</Link>
+    </div>
+    <p className="d-meta text-center">{t('ti.signin.same_email')}</p>
+   </div>;
   }
   if (!user.emailVerified) return <Notice title="ti.verify.title" text="ti.verify.text" tone="warn" action={verifyAction} />;
-  if (phase.name === 'unreachable') return <Notice title="ti.unreachable.title" text="ti.unreachable.text" tone="error" action={<Button variant="primary" onClick={() => token && void check(token)}>{t('ti.retry')}</Button>} />;
-  if (phase.name === 'unknown') return <Notice title="ti.unknown.title" text="ti.unknown.text" tone="warn" action={<Button variant="primary" disabled={busy} onClick={() => token && void check(token)}>{t('ti.check_status')}</Button>} />;
+  if (phase.name === 'unreachable') return <Notice title="ti.unreachable.title" text="ti.unreachable.text" tone="error" action={<DButton variant="primary" size="lg" block onClick={() => token && void check(token)}>{t('ti.retry')}</DButton>} />;
+  if (phase.name === 'unknown') return <Notice title="ti.unknown.title" text="ti.unknown.text" tone="warn" action={<DButton variant="primary" size="lg" block disabled={busy} onClick={() => token && void check(token)}>{t('ti.check_status')}</DButton>} />;
   if (phase.name === 'accepted') return success(false);
   if (phase.name === 'checking' || phase.name === 'accepting') return <Notice title={phase.name === 'accepting' ? 'ti.accepting.title' : 'ti.checking.title'} text="ti.checking.text" working />;
   const p = phase.preview;
@@ -164,61 +165,67 @@ export function TeacherInvitationView() {
   if (p.state === 'unavailable') return <Notice title="ti.unavailable.title" text="ti.unavailable.text" tone="warn" />;
   if (!p.emailVerified) return <Notice title="ti.verify.title" text="ti.verify.text" tone="warn" action={verifyAction} />;
   if (!p.emailMatches) {
-   return <Card emphasis labelledBy="ti-title" data-invitation-state="wrong-email">
-    <CardHead id="ti-title" title={t('ti.wrong.title')} />
-    <CardBody>
-     <Banner tone="warn" role="alert">{t('ti.wrong.text', { email: isolate(p.maskedEmail ?? '') })}</Banner>
-     <div className="eds-actions"><Button variant="primary" onClick={() => void logout().catch(() => window.location.assign('/sign-in'))}>{t('ti.wrong.switch')}</Button></div>
-    </CardBody>
-   </Card>;
+   return <div data-invitation-state="wrong-email" className="d-stack-lg">
+    <header className="d-auth-head"><h1 id="ti-title" className="d-title">{t('ti.wrong.title')}</h1><p role="alert" className="d-auth-sub">{t('ti.wrong.text', { email: isolate(p.maskedEmail ?? '') })}</p></header>
+    <DButton variant="primary" size="lg" block onClick={() => void logout().catch(() => window.location.assign('/sign-in'))}>{t('ti.wrong.switch')}</DButton>
+   </div>;
   }
-  if (profileFailed) return <Notice title="ti.unreachable.title" text="ti.unreachable.text" tone="error" action={<Button variant="primary" onClick={() => void loadProfile()}>{t('ti.retry')}</Button>} />;
+  if (profileFailed) return <Notice title="ti.unreachable.title" text="ti.unreachable.text" tone="error" action={<DButton variant="primary" size="lg" block onClick={() => void loadProfile()}>{t('ti.retry')}</DButton>} />;
   if (!profile) return <Notice title="ti.checking.title" text="ti.name.loading" working />;
   if (needsName) {
-   return <Card emphasis labelledBy="ti-title" data-invitation-state="name">
-    <CardHead id="ti-title" title={t('ti.name.title')} />
-    <CardBody>
-     <p>{t('ti.name.text')}</p>
-     <form onSubmit={(event) => void saveName(event)} noValidate className="pa-system">
-      <Field id="ti-first-name" label={t('ti.name.first')} error={nameState === 'invalid' && !names.first.trim() ? t('ti.name.invalid') : undefined}>
-       <Input autoComplete="given-name" maxLength={60} value={names.first} onChange={(e) => setNames({ ...names, first: e.target.value })} />
-      </Field>
-      <Field id="ti-last-name" label={t('ti.name.last')} error={nameState === 'invalid' && !names.last.trim() ? t('ti.name.invalid') : undefined}>
-       <Input autoComplete="family-name" maxLength={60} value={names.last} onChange={(e) => setNames({ ...names, last: e.target.value })} />
-      </Field>
-      {nameState === 'failed' ? <Banner tone="error" role="alert">{t('ti.name.failed')}</Banner> : null}
-      <div className="eds-actions"><Button variant="primary" type="submit" disabled={nameState === 'saving'} aria-busy={nameState === 'saving'}>{t('ti.name.save')}</Button></div>
-     </form>
-    </CardBody>
-   </Card>;
+   return <div data-invitation-state="name" className="d-stack-lg">
+    <header className="d-auth-head"><h1 id="ti-title" className="d-title">{t('ti.name.title')}</h1><p className="d-auth-sub">{t('ti.name.text')}</p></header>
+    <form onSubmit={(event) => void saveName(event)} noValidate className="d-auth-fields">
+     <DField id="ti-first-name" label={t('ti.name.first')} autoComplete="given-name" maxLength={60} value={names.first} onChange={(e) => setNames({ ...names, first: e.target.value })} error={nameState === 'invalid' && !names.first.trim() ? t('ti.name.invalid') : undefined} />
+     <DField id="ti-last-name" label={t('ti.name.last')} autoComplete="family-name" maxLength={60} value={names.last} onChange={(e) => setNames({ ...names, last: e.target.value })} error={nameState === 'invalid' && !names.last.trim() ? t('ti.name.invalid') : undefined} />
+     {nameState === 'failed' ? <p role="alert" className="d-field-error">{t('ti.name.failed')}</p> : null}
+     <DButton variant="primary" size="lg" block type="submit" disabled={nameState === 'saving'} aria-busy={nameState === 'saving'}>{t('ti.name.save')}</DButton>
+    </form>
+   </div>;
   }
-  return <Card emphasis labelledBy="ti-title" data-invitation-state="valid">
-   <CardHead id="ti-title" title={t('ti.valid.title')} />
-   <CardBody>
-    <p>{t('ti.valid.text')}</p>
-    <p className="eds-hint">{t('ti.valid.for', { email: isolate(p.maskedEmail ?? '') })}</p>
-    <div className="eds-actions"><Button variant="primary" disabled={busy} onClick={() => void accept()}>{t('ti.accept')}</Button></div>
-   </CardBody>
-  </Card>;
+  const fullName = `${profile.first_name} ${profile.last_name}`.trim() || user.displayName || '';
+  return <div data-invitation-state="valid" className="d-stack-lg">
+   <header className="d-auth-head">
+    <h1 id="ti-title" className="d-title">{t('ti.valid.title')}</h1>
+    <p className="d-auth-sub">{t('ti.valid.text')}</p>
+   </header>
+   <div className="d-invite-user">
+    <div className="d-invite-user-head">
+     <Avatar id={user.uid} name={fullName} tone={1} />
+     <div className="d-row-body">
+      <span className="d-label"><bdi dir="auto">{fullName}</bdi></span>
+      <span className="d-meta"><bdi dir="ltr">{user.email ?? p.maskedEmail ?? ''}</bdi></span>
+     </div>
+    </div>
+    <button type="button" className="d-auth-textlink d-invite-switch" onClick={() => void logout().catch(() => window.location.assign('/sign-in'))}>{t('ti.wrong.switch')}</button>
+   </div>
+   <div className="d-invite-facts">
+    <div className="d-invite-fact"><span className="d-meta">{t('th.nav.staff')}</span><span className="d-label">EduLabs</span></div>
+    <div className="d-invite-fact"><span className="d-meta">{t('settings.email_address')}</span><span className="d-label"><bdi dir="ltr">{isolate(p.maskedEmail ?? '')}</bdi></span></div>
+   </div>
+   <DButton variant="primary" size="lg" block disabled={busy} onClick={() => void accept()}>{t('ti.accept')}</DButton>
+   <p className="d-auth-foot"><Link href="/home" className="d-auth-textlink">{t('ti.open_home')}</Link></p>
+  </div>;
  }
  function success(again: boolean) {
-  return <Card emphasis labelledBy="ti-title" data-invitation-state="accepted">
-   <CardHead id="ti-title" title={t(again ? 'ti.success.again_title' : 'ti.success.title')} />
-   <CardBody>
-    <Banner tone="ok" role="status">{t('ti.success.text')}</Banner>
-    <div className="eds-actions"><ButtonLink href="/teacher/courses" variant="primary">{t('ti.success.open')}</ButtonLink></div>
-   </CardBody>
-  </Card>;
+  return <div data-invitation-state="accepted" className="d-stack-lg">
+   <header className="d-auth-head">
+    <h1 id="ti-title" className="d-title">{t(again ? 'ti.success.again_title' : 'ti.success.title')}</h1>
+    <p role="status" className="d-auth-sub">{t('ti.success.text')}</p>
+   </header>
+   <Link href="/teacher/courses" className={buttonClass('primary', { size: 'lg', block: true })}>{t('ti.success.open')}</Link>
+  </div>;
  }
 
- return <div className="eds-root pa-invite" data-appearance-island data-teacher-invitation>
-  <Page layout="focused">
-   <header className="pa-invite-brand"><Link href="/" aria-label={t('pa.brand')}><Brand /></Link></header>
-   <main>
-    <PageHeader title={t('ti.page_title')} />
-    {body()}
-    {storageNote ? <Banner tone="warn" role="note">{t('ti.storage_note')}</Banner> : null}
-   </main>
-  </Page>
+ return <div data-auth-surface data-teacher-invitation className="d-auth-wrap">
+  <button type="button" className="d-auth-lang d-focus" onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}><Globe aria-hidden className="h-4 w-4" /><span>{language === 'ar' ? 'English' : 'العربية'}</span></button>
+  <main className="d-auth">
+   <div className="d-auth-top">
+    <EduLabsMark grow lightShadowOnly className="h-14 w-14" />
+    <span className="d-auth-word">EduLabs</span>
+   </div>
+   {body()}
+   {storageNote ? <p role="note" className="d-notice d-notice--warning">{t('ti.storage_note')}</p> : null}
+  </main>
  </div>;
 }

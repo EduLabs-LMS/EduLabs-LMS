@@ -26,7 +26,7 @@ import { ThemeProvider } from '@/frontend/components/theme-provider';
 import { TeacherFrame } from '@/frontend/features/teacher-frame/teacher-frame';
 import { TeacherHomeView } from '@/frontend/features/teacher-home/home-view';
 import { TeacherSettingsShell } from '@/frontend/features/teacher-settings/shell';
-import { DesignSettings } from '@/frontend/features/teacher-settings/design-settings';
+import { FrameSettings } from '@/frontend/features/teacher-settings/frame-settings';
 import { LeaveQuestion, useLeaveGuard } from '@/frontend/features/teacher-attendance/leave-guard';
 import { buildTeacherHome, createTargets } from '@/shared/teacher-home';
 import { Avatar, Button, buttonClass, Card, CardHead, ChoiceGroup, DateTile, DesignSkeleton, Dialog, Field, Icon, IconBadge, ListRow, PageHeader, SearchField, SegmentedControl, Select, StatusPill, Switch, Tabs } from '@/frontend/components/design';
@@ -92,11 +92,11 @@ function GuardPage() {
  return <div data-guard-page><h1 className="d-title">Attendance</h1>{guard.asking && <LeaveQuestion stay={guard.stay} leave={guard.leave} />}</div>;
 }
 function Body() {
- if (view === 'settings') return <TeacherSettingsShell><DesignSettings initial={document.documentElement.dataset.design} /></TeacherSettingsShell>;
+ if (view === 'settings') return <TeacherSettingsShell><FrameSettings /></TeacherSettingsShell>;
  if (view === 'gallery') return <><Gallery /><DesignSkeleton className="h-6 w-40" /></>;
  if (view === 'controls') return <Controls />;
  if (view === 'notifications') return <NotificationsView />;
- if (view === 'language') return <div className="space-y-6"><LanguageSettings /><AppearanceSettings /><DesignSettings initial={document.documentElement.dataset.design} /></div>;
+ if (view === 'language') return <div className="space-y-6"><LanguageSettings /><AppearanceSettings /><FrameSettings /></div>;
  if (view === 'logo') return <div data-logo-panel className="bg-background"><FirstLoadLogo /></div>;
  if (view === 'guard') return <GuardPage />;
  return <TeacherHomeView data={home} />;

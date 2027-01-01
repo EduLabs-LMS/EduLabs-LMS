@@ -307,7 +307,6 @@ export function Board({ sessionId }: { sessionId: string }) {
     <div ref={area} className="d-board-area" dir="ltr">
       <canvas ref={canvas} data-board-canvas aria-label={t('board.canvas')} role="img" className="d-board-canvas" />
     </div>
-    <p className="d-board-hint"><L id="board.share_hint" /></p>
     <Dialog open={confirm !== null} onOpenChange={o => { if (!o) setConfirm(null); }} data-board-confirm={confirm ?? undefined}
       title={<L id={confirm === 'new' ? 'board.new_title' : 'board.clear_title'} />}
       description={<L id={confirm === 'new' ? 'board.new_body' : 'board.clear_body'} />}

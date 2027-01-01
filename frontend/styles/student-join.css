@@ -1,0 +1,16 @@
+/* The student join page (/join/<token>, frontend/features/student-access/student-access.tsx). It was built on the sign-in card's old two-part layout.
+   The teacher redesign replaced that layout (.d-auth became one narrow centred card), so the parts the join page still needs live here, for that page only.
+   When the partner gives the join page its own design, delete this file and its import in app/layout.tsx. */
+[data-student-access="join"].d-auth { display: grid; gap: 0; max-width: 64rem; padding: 0; overflow: hidden; }
+[data-student-access="join"] .d-auth-aside { display: flex; flex-direction: column; justify-content: space-between; gap: var(--d-space-6); padding: var(--d-space-5); background: var(--d-tint); color: var(--d-ink); border-block-end: var(--d-divider-width) solid var(--d-divider); }
+[data-student-access="join"] .d-auth-brand { display: flex; align-items: center; gap: var(--d-space-3); }
+[data-student-access="join"] .d-auth-pitch { display: none; flex-direction: column; gap: var(--d-space-4); }
+[data-student-access="join"] .d-auth-note { display: flex; gap: var(--d-space-2); margin: 0; font-size: var(--d-meta-size); line-height: var(--d-meta-lh); font-weight: 600; color: var(--d-ink); }
+[data-student-access="join"] .d-auth-main { display: flex; flex-direction: column; gap: var(--d-space-5); min-width: 0; padding: var(--d-space-5); }
+[data-student-access="join"] .d-auth-head { align-items: flex-start; text-align: start; }
+@media (min-width: 768px) {
+  [data-student-access="join"].d-auth { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  [data-student-access="join"] .d-auth-aside { padding: var(--d-space-6); border-block-end: 0; border-inline-end: var(--d-divider-width) solid var(--d-divider); }
+  [data-student-access="join"] .d-auth-pitch { display: flex; }
+  [data-student-access="join"] .d-auth-main { padding: var(--d-space-6); }
+}

@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { L, useLanguage } from '@/frontend/components/language-provider';
-import { AttendanceBar } from '@/frontend/components/design/attendance-bar';
 import { Avatar } from '@/frontend/components/design/avatar';
 import { Button, buttonClass } from '@/frontend/components/design/button';
 import { Select } from '@/frontend/components/design/controls';
@@ -67,7 +66,7 @@ export function TeacherStudentsView({ canInvite }: { canInvite: boolean }) {
   const counted = roster.phase === 'ready' && !filtered && offeringRows !== null && roster.shown.length > 0;
   const meta = counted
     ? <><L id={roster.more ? 'ts.students.count_more' : 'tg.card.students'} values={{ count: new Set(roster.shown.map(e => e.row.user_id)).size }} /> · <L id={courseCount === 1 ? 'ts.students.course_one' : 'ts.students.courses_count'} values={{ count: courseCount }} /></>
-    : <L id="ts.students.intro" />;
+    : undefined;
 
   return <div data-teacher-students className="d-page">
     <PageHeader title={<L id="ts.students.title" />} meta={meta} primary={canInvite ? { key: 'invite', href: INVITE, label: <L id="ts.students.invite" />, data: { 'data-invite-students': '', 'data-tour': 'invite-students' } } : undefined} />
@@ -80,15 +79,24 @@ export function TeacherStudentsView({ canInvite }: { canInvite: boolean }) {
       <RequestsSection rows={requests.rows} failed={requests.failed.length} more={requests.more.length} labels={labels} groups={groupRows ?? []} groupsError={groups.data.state === 'error'} notices={notices}
         onNotice={addNotice} onCloseNotice={id => setNotices(list => list.filter(n => n.id !== id))} onChanged={id => { requests.drop(id); setRevision(v => v + 1); }} onRetryFailed={() => requests.reload()} />
 
-      <div className="d-filters" role="group" aria-label={t('rp.students.chip_plain')}>
-        <button type="button" aria-pressed={attentionOn} data-needs-attention-filter data-tour="needs-attention-filter" onClick={() => setAttentionOn(v => !v)} className="d-filter d-rp-attn-chip">{attn.attention.state === 'ready' ? <L id="rp.students.chip" values={{ count: attn.attention.total }} /> : <L id="rp.students.chip_plain" />}</button>
-      </div>
-      <div className="d-filters-grid" data-tour="student-filters">
-        <SearchField label={t('ts.students.search')} data-students-search value={typed} onChange={e => setTyped(e.target.value)} maxLength={120} placeholder={t('ts.students.search')} />
-        <label className="d-field"><span className="sr-only"><L id="ts.students.course_filter" /></span>
-          <Select data-course-filter value={course} onChange={setCourse} options={[{ value: 'all', label: t('ts.students.all_courses') }, ...offeringRows.map(o => ({ value: o.id, label: labels.get(o.id) }))]} /></label>
-        <label className="d-field"><span className="sr-only"><L id="ts.students.status_filter" /></span>
-          <Select data-status-filter value={status} onChange={v => setStatus(v as StatusFilter)} options={STATUS_FILTERS.map(s => ({ value: s, label: t(statusLabel[s]) }))} /></label>
+      <div className="d-groups-bar" data-tour="student-filters">
+        <div className="d-groups-search">
+          <SearchField label={t('ts.students.search')} data-students-search value={typed} onChange={e => setTyped(e.target.value)} maxLength={120} placeholder={t('ts.students.search')} />
+        </div>
+        <div className="d-groups-controls">
+          <button type="button" aria-pressed={attentionOn} data-needs-attention-filter data-tour="needs-attention-filter" onClick={() => setAttentionOn(v => !v)} className="d-attn-pill">
+            <Icon name="warning" size={16} />
+            <span>{attn.attention.state === 'ready' ? <L id="rp.students.chip" values={{ count: attn.attention.total }} /> : <L id="rp.students.chip_plain" />}</span>
+          </button>
+          <div className="d-groups-course-sel">
+            <label className="d-field"><span className="sr-only"><L id="ts.students.course_filter" /></span>
+              <Select data-course-filter value={course} onChange={setCourse} options={[{ value: 'all', label: t('ts.students.all_courses') }, ...offeringRows.map(o => ({ value: o.id, label: labels.get(o.id) }))]} /></label>
+          </div>
+          <div className="d-groups-course-sel">
+            <label className="d-field"><span className="sr-only"><L id="ts.students.status_filter" /></span>
+              <Select data-status-filter value={status} onChange={v => setStatus(v as StatusFilter)} options={STATUS_FILTERS.map(s => ({ value: s, label: t(statusLabel[s]) }))} /></label>
+          </div>
+        </div>
       </div>
 
       {(groups.data.state === 'error' || members.failedGroups.length > 0) && <div role="alert" data-state="error" data-groups-failed className="d-alert">
@@ -104,12 +112,9 @@ export function TeacherStudentsView({ canInvite }: { canInvite: boolean }) {
         {rows.length === 0 && roster.failed.length === 0 && !waitingForSearch && <div data-state="empty" className="d-card d-card--pad d-stack"><p className="d-body">
           <L id={status === 'waiting' ? (requests.rows.length ? 'ts.students.waiting_above' : 'ts.students.waiting_none') : filtered ? 'ts.students.empty_filter' : 'ts.students.empty'} /></p>
           {!filtered && canInvite && <Link href={INVITE} data-invite-empty className={buttonClass('primary')}><L id="ts.students.invite" /></Link>}</div>}
-        {rows.length > 0 && <div className="d-card d-card--pad d-students-list">
-          <div aria-hidden="true" className="d-student-head"><span><L id="ts.students.col.name" /></span><span><L id="ts.students.col.group" /></span><span><L id="ts.students.col.attendance" /></span><span><L id="ts.students.col.status" /></span></div>
-          <ul data-student-list data-tour="student-rows" className="d-list">{rows.map(e => <StudentItem key={`${e.offering.id}:${e.row.user_id}`} entry={e} label={labels.get(e.offering.id) ?? ''}
+        {rows.length > 0 && <ul data-student-list data-tour="student-rows" className="d-list">{rows.map(e => <StudentItem key={`${e.offering.id}:${e.row.user_id}`} entry={e} label={labels.get(e.offering.id) ?? ''}
             groupNames={members.index.get(e.row.user_id)?.map(g => g.name)} figures={attendance.of(e.row.user_id, members.index.get(e.row.user_id))}
-            groupsState={groups.data.state === 'error' || members.failedOfferings.has(e.offering.id) ? 'error' : groups.data.state === 'ready' && !members.loading ? 'ready' : 'loading'} />)}</ul>
-        </div>}
+            groupsState={groups.data.state === 'error' || members.failedOfferings.has(e.offering.id) ? 'error' : groups.data.state === 'ready' && !members.loading ? 'ready' : 'loading'} />)}</ul>}
         {roster.more && !waitingForSearch && <Button type="button" data-more-students onClick={roster.loadMore} disabled={roster.loadingMore}>{roster.loadingMore && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="ts.students.more" /></Button>}
       </>}
     </>}
@@ -119,13 +124,21 @@ export function TeacherStudentsView({ canInvite }: { canInvite: boolean }) {
 function StudentItem({ entry, label, groupNames, figures, groupsState }: { entry: Entry; label: string; groupNames: string[] | undefined; figures: AttendanceTotal | null; groupsState: 'loading' | 'ready' | 'error' }) {
   const { row, offering } = entry;
   const status = displayStatus(row, Date.now());
-  return <li data-student={row.user_id}>
-    <Link href={`/teacher/students/${row.user_id}?course=${offering.id}`} className="d-student-link d-focus">
+  return <li data-student={row.user_id} className="d-row">
+    <Link href={`/teacher/students/${row.user_id}?course=${offering.id}`} className="d-row-link d-focus">
       <Avatar id={row.user_id} name={row.display_name} />
-      <span className="d-student-name"><span className="d-label d-wrap"><StudentName name={row.display_name} /></span><span className="d-meta d-wrap" style={{ display: 'block' }}><bdi dir="auto">{label}</bdi></span></span>
-      <span className="d-student-groups d-meta d-wrap" data-student-groups>{groupsState === 'error' ? <L id="ts.students.groups_unknown" /> : groupsState === 'loading' ? <L id="ts.students.groups_loading" /> : groupNames?.length ? <bdi dir="auto">{groupNames.join(', ')}</bdi> : <L id="ts.students.no_group" />}</span>
-      <span className="d-student-attendance"><AttendanceBar attended={figures?.attended ?? 0} total={figures?.total ?? 0} data-student-attendance={row.user_id} /></span>
-      <span className="d-student-status"><StatusPill status={status} /><Icon name="chevron" className="d-chevron" /></span>
+      <span className="d-row-body">
+        <span className="d-label d-wrap"><StudentName name={row.display_name} /></span>
+        <span className="d-meta d-group-meta-line">
+          <span data-student-groups>{groupsState === 'error' ? <L id="ts.students.groups_unknown" /> : groupsState === 'loading' ? <L id="ts.students.groups_loading" /> : groupNames?.length ? <bdi dir="auto">{groupNames.join(', ')}</bdi> : <L id="ts.students.no_group" />}</span>
+          {label && <><span> · </span><bdi dir="auto">{label}</bdi></>}
+          {figures && figures.total > 0 && <><span> · </span><span data-student-attendance={row.user_id}>{figures.attended}/{figures.total}</span></>}
+        </span>
+      </span>
+      <span className="d-row-trailing">
+        <StatusPill status={status} />
+        <Icon name="chevron" size={18} className="d-chevron" />
+      </span>
     </Link>
   </li>;
 }

@@ -11,7 +11,7 @@ export function StudentRowsSkeleton({ rows = 6 }: { rows?: number }) {
 /** The Students route: the real heading, the filters and a list of placeholders. */
 export function StudentsSkeleton() {
   return <SkeletonPage name="students" label={<L id="ts.students.loading" />} className="d-page">
-    <header className="d-page-header"><div className="d-page-header-main"><h1 className="d-title"><L id="ts.students.title" /></h1><p className="d-meta"><L id="ts.students.intro" /></p></div><DesignSkeleton className="h-11 w-44 max-md:hidden" /></header>
+    <header className="d-page-header"><div className="d-page-header-main"><h1 className="d-title"><L id="ts.students.title" /></h1></div><DesignSkeleton className="h-11 w-44 max-md:hidden" /></header>
     <div aria-hidden="true" className="d-filters-grid"><DesignSkeleton className="h-11 w-full" /><DesignSkeleton className="h-11 w-full" /><DesignSkeleton className="h-11 w-full" /></div>
     <StudentRowsSkeleton />
   </SkeletonPage>;

@@ -36,7 +36,6 @@ export function MonthPicker({ value, firstMonth, onChange }: { value: string | n
     <label className="d-field-label"><span className="d-meta"><L id="rp.month.label" /></span>
       <Select aria-label={t('rp.month.label')} value={value ?? LAST_4_WEEKS} onChange={v => onChange(v === LAST_4_WEEKS ? null : v)} options={options} />
     </label>
-    <p className="d-meta"><L id="rp.zone_note" /></p>
   </div>;
 }
 

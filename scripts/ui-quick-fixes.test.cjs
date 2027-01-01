@@ -48,7 +48,7 @@ test('item 2: "Your Groups" shows the Group name and next session in the student
 test('item 3: one centred content column on wide screens for every teacher page; the phone is unchanged', () => {
   const css = read('frontend/styles/design-components.css'), tokens = read('frontend/styles/design-tokens.css');
   assert.match(tokens, /--d-content-max: 1040px;/);
-  assert.match(css, /@media \(min-width: 768px\) \{ \.d-main-inner \{ max-width: calc\(var\(--d-content-max\) \+ 2 \* var\(--d-space-6\)\); margin-inline: auto; \} \}/);
+  assert.match(css, /@media \(min-width: 768px\) \{[\s\S]*?\.d-main-inner \{ max-width: calc\(var\(--d-content-max\) \+ 2 \* var\(--d-space-6\)\); margin-inline: auto;/);
   assert.match(css, /\.d-page \{ width: 100%; max-width: var\(--d-content-max\);/);
   assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /className="d-main-inner"/, 'the one frame every teacher page is drawn in');
 });

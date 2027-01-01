@@ -36,7 +36,7 @@ import { createRoot } from 'react-dom/client';
 import { LanguageProvider } from '@/frontend/components/language-provider';
 import { ThemeProvider } from '@/frontend/components/theme-provider';
 import { TeacherFrame } from '@/frontend/features/teacher-frame/teacher-frame';
-import { DesignSettings } from '@/frontend/features/teacher-settings/design-settings';
+import { FrameSettings } from '@/frontend/features/teacher-settings/frame-settings';
 import { TeacherGroupsList } from '@/frontend/features/teacher-groups/list-view';
 import { TeacherGroupView } from '@/frontend/features/teacher-groups/group-view';
 import { CreateGroupView } from '@/frontend/features/teacher-groups/group-form';
@@ -66,7 +66,7 @@ function Settings() {
  return <TeacherSettingsShell>
   {pathname === '/teacher/settings' ? <SettingsIndex />
    : section === 'account' ? <TeacherAccountSection />
-   : section === 'language' ? <div data-settings-language className="space-y-6"><LanguageSettings /><AppearanceSettings /><DesignSettings /></div>
+   : section === 'language' ? <div data-settings-language className="space-y-6"><LanguageSettings /><AppearanceSettings /><FrameSettings /></div>
    : section === 'notifications' ? <TeacherNotificationsSection /> : <p>Harness page</p>}
  </TeacherSettingsShell>;
 }
@@ -462,7 +462,7 @@ function command(body) {
   // Archive: only the instructor of the course sees it; asks first; sends the version.
   await ctl({ reset: true });
   const arch = await open(desktop, '/teacher/groups/' + G.alg); await arch.page.locator('[data-group-sessions]').waitFor();
-  const headerMenu = p => p.locator('.d-page-header-actions .d-btn--icon:not([data-help-button])');
+  const headerMenu = p => p.locator('.d-page-header-actions .d-btn--icon[aria-haspopup="menu"]'); // the header's "more actions" menu, not the Helper's "?" beside it
   await headerMenu(arch.page).click(); await arch.page.locator('[data-archive]').click(); await arch.page.locator('[data-confirm-archive]').waitFor(); assert.match(await arch.page.locator('[role="dialog"]').innerText(), /upcoming Sessions will be cancelled/); await arch.page.getByRole('button', { name: 'Keep Group' }).click(); assert.equal((await ctl({})).posts.length, 0);
   await headerMenu(arch.page).click(); await arch.page.locator('[data-archive]').click(); await arch.page.locator('[data-confirm-archive]').click(); await arch.page.locator('[data-status="archived"]').waitFor();
   const a = (await ctl({})).posts[0]; assert.equal(a.action, 'archive'); assert.equal(a.version, 3); assert.equal(await headerMenu(arch.page).count(), 0, 'no Edit or Archive any more'); assert.equal(await arch.page.locator('[data-add-session]').count(), 0, 'an archived Group takes no new Sessions'); assert.equal(await arch.page.locator('[data-invite-group]').count(), 0);

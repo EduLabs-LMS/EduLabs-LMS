@@ -9,10 +9,12 @@ import { Icon } from '@/frontend/components/design/icon';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
 import { Tabs } from '@/frontend/components/design/tabs';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { homeworkApi } from '@/frontend/lib/homework';
 import { actionToast } from '@/frontend/lib/action-toast';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { SectionError } from '@/frontend/features/teacher-home/parts';
 import type { MessageKey } from '@/frontend/locales/messages';
 import { countForm } from '@/frontend/features/teacher-course/content-words';
@@ -108,26 +110,32 @@ export function CorrectScreen({ homeworkId, start }: { homeworkId: string; start
   const needsReason = state === 'released' && changed;
 
   function pick(submissionId: string) {
-    if (busy) return;
-    setNotice(null); setCurrent(submissionId); setListOpen(false);
+    if (busy || submissionId === current) return;
+    requestGuardedAction(() => { setNotice(null); setCurrent(submissionId); setListOpen(false); });
   }
 
-  async function save(next: boolean) {
-    if (!view || !attempt || busy) return;
-    if (!canGrade) return;
-    if (!changed && state !== 'waiting') { if (next) goNext(); return; }
-    if (needsReason && !reasonOk(reason)) { setAskReason(true); return; }
+  async function save(next: boolean): Promise<boolean> {
+    if (!view || !attempt || busy) return false;
+    if (!canGrade) return false;
+    if (!changed && state !== 'waiting') { if (next) goNext(); return true; }
+    if (needsReason && !reasonOk(reason)) { setAskReason(true); return false; }
     setBusy(next ? 'next' : 'save'); setNotice(null);
     try {
       const done = await homeworkCall<unknown>(`${API}/${homeworkId}/tries/${attempt.id}`, gradeBody(draft, attempt.correction?.revision ?? 0, needsReason ? reason.trim() : ''));
-      if (!done.ok) { setNotice({ failure: done.failure }); return; }
+      if (!done.ok) { setNotice({ failure: done.failure }); return false; }
       say(t(state === 'released' ? 'hw.c.live.taken_back' : 'hw.c.live.saved', { name: row?.name ?? '' }));
       const rows = listRows;
       void readQueue();
-      if (next) { const following = nextStudent(rows, attempt.id); if (following?.submissionId) { setCurrent(following.submissionId); return; } }
+      if (next) { const following = nextStudent(rows, attempt.id); if (following?.submissionId) { setCurrent(following.submissionId); return true; } }
       await readTry(attempt.id);
+      return true;
     } finally { setBusy(null); }
   }
+  const unsaved = useUnsavedChanges({
+    dirty: changed && canGrade,
+    onSave: () => save(false),
+    onDiscard: () => { setDraft(base); setReason(''); setAskReason(false); setNotice(null); },
+  });
   function goNext() {
     const following = nextStudent(listRows, current);
     if (following?.submissionId) setCurrent(following.submissionId);
@@ -153,7 +161,7 @@ export function CorrectScreen({ homeworkId, start }: { homeworkId: string; start
   return <div data-correct-screen className="d-stack-lg">
     <div className="d-hw-top">
       {phone && showTry
-        ? <Button variant="tertiary" data-correct-list onClick={() => setListOpen(true)}><Icon name="back" size={16} /><L id="hw.c.students" /></Button>
+        ? <Button variant="tertiary" data-correct-list onClick={() => requestGuardedAction(() => setListOpen(true))}><Icon name="back" size={16} /><L id="hw.c.students" /></Button>
         : <Link href="/teacher/homework" className={`${buttonClass('tertiary')} d-back`} data-correct-back><Icon name="back" size={16} /><L id="hw.title" /></Link>}
       {phone && showTry && position > 0 && <span className="d-meta" data-correct-position>{t('hw.c.position', { n: position, total: queue ? countOf(queue, tab) : listRows.length })}</span>}
     </div>
@@ -163,7 +171,7 @@ export function CorrectScreen({ homeworkId, start }: { homeworkId: string; start
     </header>
     {queueFailure && <SectionError status={queueFailure.status} onRetry={() => void readQueue()} pending={reading} />}
 
-    {queue && ready > 0 && <div data-release-many className="d-card d-card--pad d-hw-bar d-correct-ready">
+    {queue && ready > 0 && <div data-release-many className="d-hw-bar d-correct-ready d-release-bar">
       <span className="d-label">{t(`hw.c.ready.${countForm(ready)}` as MessageKey, { n: ready })}</span>
       <span className="d-stack-xs">
         <Button variant="primary" data-release-many-open aria-disabled={!queue.homework.canRelease || undefined} aria-describedby={queue.homework.canRelease ? undefined : 'hw-c-many-why'} onClick={() => { if (queue.homework.canRelease) setConfirmMany(true); }}>
@@ -173,22 +181,22 @@ export function CorrectScreen({ homeworkId, start }: { homeworkId: string; start
     </div>}
 
     <div className={phone ? 'd-stack-lg' : 'd-correct-split'}>
-      {showList && queue && <section aria-labelledby="hw-c-list" data-correct-students className="d-card d-card--pad d-stack-sm">
+      {showList && queue && <section aria-labelledby="hw-c-list" data-correct-students className="d-correct-rail d-stack-sm">
         <h2 id="hw-c-list" className="sr-only"><L id="hw.c.students" /></h2>
-        <Tabs label={t('hw.c.students')} active={tab} onSelect={key => { setTab(key as QueueTab); setPage(0); }} items={QUEUE_TABS.map(key => ({ key, label: t(`hw.c.tab.${key}`, { n: countOf(queue, key) }), 'data-tab': key }))} />
-        <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
+        <Tabs label={t('hw.c.students')} active={tab} onSelect={key => { if (key !== tab) requestGuardedAction(() => { setTab(key as QueueTab); setPage(0); }); }} items={QUEUE_TABS.map(key => ({ key, label: t(`hw.c.tab.${key}`, { n: countOf(queue, key) }), 'data-tab': key }))} />
+        <div key={tab} role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab} className="d-view-swap">
           {queue.tab === tab && listRows.length === 0 && <p data-state="empty" className="d-body"><L id={`hw.c.empty.${tab}`} /></p>}
           {queue.tab === tab && listRows.length > 0 && <ul className="d-list">{listRows.map(r => studentRow(r))}</ul>}
         </div>
         {queue.tab === tab && pageCount(countOf(queue, tab), queue.pageSize) > 1 && <div data-pager className="d-pager">
-          {page > 0 && <Button data-page-prev onClick={() => setPage(page - 1)}><L id="hw.prev" /></Button>}
+          {page > 0 && <Button data-page-prev onClick={() => requestGuardedAction(() => setPage(page - 1))}><L id="hw.prev" /></Button>}
           <span className="d-meta">{t('hw.page', { n: page + 1, total: pageCount(countOf(queue, tab), queue.pageSize) })}</span>
-          {page + 1 < pageCount(countOf(queue, tab), queue.pageSize) && <Button data-page-next onClick={() => setPage(page + 1)}><L id="hw.next" /></Button>}
+          {page + 1 < pageCount(countOf(queue, tab), queue.pageSize) && <Button data-page-next onClick={() => requestGuardedAction(() => setPage(page + 1))}><L id="hw.next" /></Button>}
         </div>}
       </section>}
       {!queue && !queueFailure && <Loading />}
 
-      {showTry && current && <section aria-labelledby="hw-c-try" data-correct-try={current} data-try-shown={attempt?.id} data-try-state={state} className="d-card d-card--pad d-stack-md">
+      {showTry && current && <section aria-labelledby="hw-c-try" data-correct-try={current} data-try-shown={attempt?.id} data-try-state={state} className="d-correct-card d-stack-md">
         {viewFailure && <p role="alert" data-try-failure={viewFailure.kind} className="d-alert-text"><AlertCircle aria-hidden className="d-alert-icon" />{failureWords(t, viewFailure)}</p>}
         {!view && !viewFailure && <Loading />}
         {view && attempt && tryBody(view, attempt)}
@@ -199,6 +207,7 @@ export function CorrectScreen({ homeworkId, start }: { homeworkId: string; start
     {confirmMany && queue && <ReleaseManyDialog n={queue.releasable.length} send={() => homeworkCall<{ released: number }>(`${API}/${homeworkId}/release-many`, releaseManyBody(queue))} onClose={() => setConfirmMany(false)}
       onReload={async () => { await readQueue(); }}
       onDone={n => { setConfirmMany(false); say(t(`hw.c.live.released_many.${countForm(n)}` as MessageKey, { n })); void readQueue(); if (current) void readTry(current); }} />}
+    {unsaved.dialog}
   </div>;
 
   function studentRow(r: QueueRow) {
@@ -284,7 +293,7 @@ export function CorrectScreen({ homeworkId, start }: { homeworkId: string; start
         <span className="d-hw-finish">
           {state === 'corrected' && !changed && <Button data-release-one aria-disabled={!canRelease || busy !== null || undefined} aria-describedby={canRelease ? undefined : releaseReason} aria-busy={busy === 'release' || undefined}
             onClick={() => void release()}>{busy === 'release' && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.c.release_one" /></Button>}
-          {!phone && <Button data-correct-save aria-disabled={!canGrade || busy !== null || undefined} aria-describedby={canGrade ? undefined : gradeReason} aria-busy={busy === 'save' || undefined}
+          {!phone && <Button data-correct-save disabled={!canGrade || (!changed && (state !== 'waiting' || essays.length > 0)) || busy !== null} aria-disabled={(!canGrade || (!changed && (state !== 'waiting' || essays.length > 0)) || busy !== null) || undefined} aria-describedby={canGrade ? undefined : gradeReason} aria-busy={busy === 'save' || undefined}
             onClick={() => void save(false)}>{busy === 'save' && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.c.save" /></Button>}
           <Button variant="primary" data-correct-next aria-disabled={!canGrade || busy !== null || undefined} aria-describedby={canGrade ? undefined : gradeReason} aria-busy={busy === 'next' || undefined}
             onClick={() => void save(true)}>{busy === 'next' && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id={phone ? 'hw.c.next_short' : 'hw.c.next'} /></Button>
@@ -354,7 +363,6 @@ function Photo({ homeworkId, id, deleted, n }: { homeworkId: string; id: string;
     {url && <a href={url} target="_blank" rel="noreferrer noopener" className="d-focus d-correct-photo" data-photo-open>
       {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, shown exactly as sent */}
       <img src={url} alt={t('hw.c.photo_alt', { n })} referrerPolicy="no-referrer" /></a>}
-    <p className="d-meta"><L id="hw.c.photo_note" /></p>
   </div>;
 }
 

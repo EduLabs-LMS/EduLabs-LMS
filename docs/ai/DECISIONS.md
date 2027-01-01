@@ -1063,3 +1063,14 @@ Not done, on purpose:
   from text that still reads it. `20261231150000` is left for the notification cleanup, which was not committed when this was built.
 * The R2 and video gateway origins are in the enforced policy in `middleware.ts`, read when a request is served.
 * `scripts/lms-storage-maintenance.cjs` stays removed (R2 storage had added R2 deletion to it; the worker's storage sweep does both).
+
+## The teacher redesign joins the code (2027-01-01; branch `claude/ui-integration`, no migration)
+
+The partner's `teacher-ui-redesign` is merged as a real merge. His side decides how a teacher screen looks; this side decides behaviour, data, permissions, security and
+server rules. How to bring in his next version: [docs/ui/UPDATING.md](../ui/UPDATING.md). Owner decisions that replace older ones in this file:
+
+- **The Classic look is gone.** One look, light and dark. This replaces "Both looks stay permanently" and the Classic / New switch.
+- **Course results are gone** from the course page; a Group's numbers are on its Students tab. The reports route and database function stay.
+- **Homework and Exams share one Classwork item** in the teacher menu. Their addresses do not change.
+- **A password is at least 8 characters with a number** (was 12 characters), at sign-up, in account security and on the reset page. Firebase is what stores and checks
+  passwords; its own policy is set in the Firebase console and is not changed by this code.

@@ -46,7 +46,7 @@ test('Homework to correct on Home: the Homework page read only (homework_portal)
  assert.equal('homework' in build(), false, 'not part of the pure Home build: the loader adds it from its own read');
  const view = read('frontend/features/teacher-home/home-view.tsx'), loader = read('server/services/teacher-home.ts');
  assert.match(loader, /readPortal\(null, 'open', 0\)/, 'the existing Homework page read'); assert.match(loader, /\.then\(mapHomework\)/);
- assert.match(view, /function HomeworkToCorrect/); assert.match(view, /data\.state === 'ready' && !data\.data\.items\.length\)\) return null/, 'hidden when nothing waits');
+ assert.match(view, /function NeedsAttention/); assert.match(view, /if \(!total && failed === undefined\) return null/, 'hidden when nothing waits');
  assert.match(view, /href=\{`\/teacher\/homework\/\$\{h\.id\}\/correct`\}/, 'one tap to its correcting screen'); assert.match(view, /href="\/teacher\/homework" data-homework-all/);
  assert.doesNotMatch(view + read('frontend/features/teacher-home/parts.tsx'), /th\.hw\.|\/admin\/submissions|SectionUnavailable/, 'no link to /admin/submissions');
  const map = home.mapHomework;
@@ -97,14 +97,15 @@ test('create targets and course names: owners, admins and teachers may create; n
  for (const title of ['Physics 10', '  Chemistry & Lab!! ', 'فيزياء الصف العاشر', 'Café Élève', '---', 'x'.repeat(300)]) { const slug = home.courseSlug(title, () => 'AbC123-zzz'); assert.match(slug, rule, title); assert.ok(slug.length <= 100); }
  assert.match(home.courseSlug('فيزياء', () => 'abc123'), /^course-abc123$/);
 });
-test('navigation: Home, Groups, Students, Courses, Homework in that order, for active staff of the Firebase build only; Exams and Reports are Soon until they are built', () => {
- assert.deepEqual([...home.teacherNav.map(n => n.key)], ['home', 'groups', 'students', 'courses', 'homework', 'exams']);
+test('navigation: Home, Groups, Students, Classwork, Courses in that order, for active staff of the Firebase build only', () => {
+ assert.deepEqual([...home.teacherNav.map(n => n.key)], ['home', 'groups', 'students', 'classwork', 'courses']);
  assert.equal(home.showTeacherNav(true, [uuid(50)]), true);
  assert.equal(home.showTeacherNav(true, []), false, 'a student has no staff organizations');
  assert.equal(home.showTeacherNav(true, undefined), false); assert.equal(home.showTeacherNav(true, null), false);
  assert.equal(home.showTeacherNav(false, [uuid(50)]), false, 'the Clerk fallback keeps its own navigation');
  const active = path => [...home.teacherNav.filter(n => n.match(path)).map(n => n.key)];
  assert.deepEqual(active('/home'), ['home']); assert.deepEqual(active('/'), ['home']); assert.deepEqual(active('/teacher/groups'), ['groups']); assert.deepEqual(active('/teacher/groups/abc'), ['groups']);
+ assert.deepEqual(active('/teacher/homework'), ['classwork']); assert.deepEqual(active('/teacher/exams'), ['classwork'], 'Classwork combines Homework and Exams');
  assert.deepEqual(active('/teacher/courses'), ['courses']); assert.deepEqual(active('/teacher/courses/abc'), ['courses']); assert.deepEqual(active('/teacher/settings/courses/abc'), ['courses'], 'a course page keeps its address and belongs to Courses');
  assert.deepEqual(active('/teacher/settings'), []); assert.deepEqual(active('/self-learning'), []);
  assert.equal(home.teacherSettingsActive('/teacher/settings/account'), true); assert.equal(home.teacherSettingsActive('/teacher/settings/courses/abc'), false);
@@ -116,12 +117,11 @@ test('navigation: Home, Groups, Students, Courses, Homework in that order, for a
 });
 test('navigation: every link is a real page; what is not built yet is shown as Soon and is not a link', () => {
  const byKey = Object.fromEntries(home.teacherNav.map(n => [n.key, n.href]));
- assert.equal(byKey.home, '/home'); assert.equal(byKey.groups, '/teacher/groups'); assert.equal(byKey.students, '/teacher/students'); assert.equal(byKey.courses, '/teacher/courses');
+ assert.equal(byKey.home, '/home'); assert.equal(byKey.groups, '/teacher/groups'); assert.equal(byKey.students, '/teacher/students'); assert.equal(byKey.classwork, '/teacher/homework'); assert.equal(byKey.courses, '/teacher/courses');
  for (const key of ['groups', 'students', 'courses']) assert.ok(fs.existsSync('app/(dashboard)/(routes)' + byKey[key] + '/page.tsx'), key);
  assert.equal(home.teacherNav.some(n => n.href === null), false);
- // Owner decision (DECISIONS.md, "Owner feedback on the New look"): this replaces hiding them. V1 needs them gone, each one by becoming a real link (V1.md).
- assert.deepEqual([...home.teacherNavSoon], [], 'Reports left the menu (spread into existing pages): no Soon item is left');
- assert.deepEqual(JSON.parse(JSON.stringify(home.teacherNav.filter(n => n.key === 'homework').map(n => [n.href, n.match('/teacher/homework'), n.match('/teacher/homework/new'), n.match('/teacher/homeworks')]))), [['/teacher/homework', true, true, false]], 'Homework is built: a link, no Soon');
+ assert.deepEqual([...home.teacherNavSoon], [], 'no Soon item is left');
+ assert.deepEqual(JSON.parse(JSON.stringify(home.teacherNav.filter(n => n.key === 'classwork').map(n => [n.href, n.match('/teacher/homework'), n.match('/teacher/homework/new'), n.match('/teacher/exams'), n.match('/teacher/homeworks')]))), [['/teacher/homework', true, true, true, false]], 'Classwork links to Homework and matches both Homework and Exams');
  assert.equal(home.teacherNav.some(n => home.teacherNavSoon.includes(n.key)), false, 'never both a link and Soon');
  assert.match(read('frontend/features/teacher-home/teacher-nav.tsx'), /teacherNavSoon\.map\(key => <span key=\{key\} role="link" aria-disabled="true"/);
  assert.doesNotMatch(read('middleware.ts') + read('shared/website-routes.ts'), /teacher\/analytics/, 'no legacy path is allow-listed');
@@ -144,13 +144,14 @@ test('wording: no tenant, program or studio vocabulary reaches a teacher on thes
   .replace(/organization_id|slug|courseSlug|Slug|staffOrganizationIds/g, '');
  assert.doesNotMatch(shown.replace(/\b(className|class)=("[^"]*"|\{[^}]*\})/g, ''), /Organization|Tenant|Website Studio|>\s*Program|Module/);
 });
-test('layout contract: greeting, numbers and hero, then a column for what needs you and what is coming beside a column of updates; a phone stacks that order; no courses and no homework card on Home', () => {
+test('layout contract: greeting and hero (no stat cards), then balanced columns for Needs you / Live now beside Coming up (no Updates); a phone stacks that order; no courses block on Home', () => {
  const view = read('frontend/features/teacher-home/home-view.tsx');
  const home = view.slice(view.indexOf('export function TeacherHomeView'));
- assert.deepEqual([...home.matchAll(/<(PageHeader|Summary|NextSession|NeedsAttention|Homework|Updates|ComingUp|CoursesLink)\b/g)].map(m => m[1]), ['PageHeader', 'Summary', 'NextSession', 'NeedsAttention', 'ComingUp', 'Updates']);
+ assert.deepEqual([...home.matchAll(/<(PageHeader|Summary|NextSession|NeedsAttention|Homework|Updates|ComingUp|CoursesLink)\b/g)].map(m => m[1]), ['PageHeader', 'NextSession', 'NeedsAttention', 'ComingUp']);
+ assert.doesNotMatch(view, /data-section="th-updates"|<Updates\b/, 'no Updates section on teacher Home');
  assert.doesNotMatch(view, /function Courses\(|<Courses|CourseCards/, 'a returning teacher has no big Courses card on Home');
  assert.doesNotMatch(view, /CoursesLink|data-home-courses-link|th\.courses\.title/, 'Home has no courses block and no Courses link');
- assert.match(view, /href=\{`\/teacher\/groups\/\$\{next\.groupId\}`\}/, 'Open group opens the teacher Group page'); assert.doesNotMatch(view, /<Link href="\/teacher\/groups"/, 'no All sessions button on the Next session card');
+ assert.match(view, /href=\{`\/teacher\/groups\/\$\{next\.groupId\}`\}/, 'Open group opens the teacher Group page');
  assert.doesNotMatch(home, /CreateCourse/, 'no Create a course button in the Home header');
  assert.match(view, /<CreateCourse targets=\{data\.createTargets\} \/>/, 'the first-visit card keeps its Create a course step');
  assert.match(view, /data\.firstVisit\) return <FirstVisit/);
@@ -178,12 +179,12 @@ test('render: the Courses page states and the section errors render accessible, 
  }
 });
 
-test('frame: Help stays reachable for staff through the existing /support route, in both languages', () => {
+test('frame: Help stays reachable for staff through the existing /support route, and phone uses the 5-tab bar with hold-Home account menu', () => {
  const frame = read('frontend/features/teacher-frame/teacher-frame.tsx');
- assert.match(frame, /const HELP = '\/support'/); assert.match(frame, /data-teacher-support/); assert.match(frame, /data-more-item="help"/);
- assert.equal(home.teacherNav.length, 6, 'six main links (Homework joined on claude/homework-ui, Exams on claude/exams-ui)');
+ assert.match(frame, /const HELP = '\/support'/); assert.match(frame, /data-teacher-support/); assert.match(frame, /data-phone-account-menu/);
+ assert.equal(home.teacherNav.length, 5, 'five main links: Home, Groups, Students, Classwork, Courses (GUIDE.md)');
  assert.ok(messages.en['th.nav.help'] && messages.ar['th.nav.help'], 'Help label exists in en and ar');
- assert.equal(home.teacherNav.some(n => n.href === '/support'), false, 'Help is in the profile menu and in More, not in the main menu');
+ assert.equal(home.teacherNav.some(n => n.href === '/support'), false, 'Help is in the profile menu, not in the main menu');
 });
 
 // ------------------------------------------------------------------ attendance on Home
@@ -249,15 +250,15 @@ test('Home view: Take attendance and the unsaved rows, with their tour targets a
  assert.match(view, /\{now && !taken && <Link href=\{attendanceHref\(next\.groupId, next\.id\)\} data-tour="take-attendance" data-take-attendance className=\{buttonClass\(live \? 'secondary' : 'primary'/, 'during a class Take attendance is the primary button (after Start class in an EduLabs class)');
  assert.match(view, /\{live && <Link href=\{classHref\(next\.id, true\)\} data-live-class-start className=\{buttonClass\('primary'/);
  assert.ok(view.indexOf('data-live-class-start') < view.indexOf('data-take-attendance'), 'Start class comes first');
- assert.match(view, /data-open-group className=\{buttonClass\(now \|\| live \? 'secondary' : 'primary'/, 'and Open group is the secondary one');
+ assert.match(view, /data-open-group className=\{`\$\{buttonClass\(now \|\| live \? 'secondary' : 'primary'/, 'and Open group is the secondary one');
  assert.ok(view.indexOf('data-take-attendance') < view.indexOf('data-open-group'), 'Take attendance comes first');
  assert.match(view, /const now = next\.happening/); assert.match(view, /id=\{now \? 'th\.next\.now' : 'th\.next\.title'\}/);
  assert.match(view, /data-tour="next-session"/); assert.match(view, /data-tour="unsaved-attendance"/);
- assert.match(view, /<Link href=\{attendanceHref\(s\.groupId, s\.id\)\} data-unsaved-finish aria-label=\{t\([^\n]*?\)\} className=\{buttonClass\('attention', \{ size: 'lg' \}\)\}/);
- assert.match(view, /<ul className="d-list" data-tour="unsaved-attendance"[^>]*>/, 'the unsaved rows are in Needs attention');
- for (const k of ['th.next.now', 'th.next.attendance', 'th.coming.unsaved', 'th.coming.take_for']) { assert.ok(messages.en[k] && messages.ar[k], k); assert.match(messages.ar[k], /[؀-ۿ]/); }
- assert.equal(messages.en['th.next.attendance'], 'Take attendance'); assert.ok(!('th.coming.finish' in messages.en), 'a past class with unsaved attendance says Take attendance, not Finish');
- assert.match(view, /data-unsaved-finish aria-label=\{t\('th\.coming\.take_for', \{ group: s\.groupName \}\)\}[^>]*><L id="th\.next\.attendance" \/>/);
+ assert.match(view, /<Link href=\{attendanceHref\(s\.groupId, s\.id\)\} data-unsaved-finish aria-label=\{t\([^\n]*?\)\} className="d-row-link"/);
+ assert.match(view, /<ul className="d-list" data-tour="unsaved-attendance"[^>]*>/, 'the unsaved rows are in Needs you');
+ for (const k of ['th.next.now', 'th.next.attendance', 'th.coming.unsaved', 'th.coming.take_for', 'th.attention.unsaved_title', 'th.attention.finish']) { assert.ok(messages.en[k] && messages.ar[k], k); assert.match(messages.ar[k], /[؀-ۿ]/); }
+ assert.equal(messages.en['th.next.attendance'], 'Take attendance');
+ assert.equal(messages.en['th.attention.finish'], 'Finish');
  const server = read('server/services/teacher-home.ts');
  assert.match(server, /service\.recent<GroupSession>\(ids\)/, 'the first page of sessions of each Group, as a Group card reads it (group_view sessions, page 0), in one call; the single call stays the fallback');
  assert.match(server, /UNSAVED_GROUP_LIMIT/);

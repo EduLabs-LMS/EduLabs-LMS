@@ -35,20 +35,23 @@ function useRadioKeys(count: number, enabled: boolean, choose: (index: number) =
   };
 }
 
-export type ChoiceOption<T extends string> = { value: T; label: ReactNode; description?: ReactNode; icon?: ReactNode; name?: string; lang?: string; dir?: 'ltr' | 'rtl' } & DataAttributes;
+export type ChoiceOption<T extends string> = { value: T; label: ReactNode; description?: ReactNode; icon?: ReactNode; preview?: ReactNode; name?: string; lang?: string; dir?: 'ltr' | 'rtl' } & DataAttributes;
 
-/** Pick one of a few, each with room for a line of explanation. Buttons with role="radio": Space or Enter chooses, the arrow keys move and choose, one tab stop for the group. */
+/** Pick one of a few, each with room for a line of explanation and an optional visual preview. Buttons with role="radio": Space or Enter chooses, the arrow keys move and choose, one tab stop for the group. */
 export function ChoiceGroup<T extends string>({ label, labelledBy, describedBy, options, value, onChange, disabled = false, reason, columns, className, ...rest }: Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> & { label?: string; labelledBy?: string; describedBy?: string; options: readonly ChoiceOption<T>[]; value: T | null; onChange: (value: T) => void; disabled?: boolean; reason?: ReactNode; columns?: 2 | 3 }) {
   const auto = useId(), active = Math.max(0, options.findIndex(o => o.value === value));
   const keys = useRadioKeys(options.length, !disabled, i => onChange(options[i].value));
   const reasonId = disabled && reason ? `${auto}-reason` : undefined;
   return <div className="d-control-block d-control-block--wide">
     <div role="radiogroup" aria-label={label} aria-labelledby={labelledBy} aria-describedby={[describedBy, reasonId].filter(Boolean).join(' ') || undefined} aria-disabled={disabled || undefined} data-columns={columns} className={cn('d-choices', className)} {...rest}>
-      {options.map(({ value: option, label: text, description, icon, name, lang, dir, ...data }, i) => <button key={option} type="button" role="radio" aria-checked={option === value} aria-disabled={disabled || undefined} aria-label={name} aria-describedby={description ? `${auto}-${i}` : undefined} tabIndex={i === active ? 0 : -1} lang={lang} dir={dir} onClick={() => { if (!disabled) onChange(option); }} onKeyDown={e => keys(e, i)} className="d-choice" {...data}>
-        <span aria-hidden="true" className="d-choice-mark" />
-        <span className="d-choice-text">
-          <span className="d-choice-label">{icon}{text}</span>
-          {description && <span id={`${auto}-${i}`} className="d-choice-description">{description}</span>}
+      {options.map(({ value: option, label: text, description, icon, preview, name, lang, dir, ...data }, i) => <button key={option} type="button" role="radio" aria-checked={option === value} aria-disabled={disabled || undefined} aria-label={name} aria-describedby={description ? `${auto}-${i}` : undefined} tabIndex={i === active ? 0 : -1} lang={lang} dir={dir} onClick={() => { if (!disabled) onChange(option); }} onKeyDown={e => keys(e, i)} className={cn('d-choice', preview ? 'd-choice--visual' : '')} {...data}>
+        {preview && <span aria-hidden="true" className="d-choice-preview">{preview}</span>}
+        <span className="d-choice-row">
+          <span aria-hidden="true" className="d-choice-mark" />
+          <span className="d-choice-text">
+            <span className="d-choice-label">{icon}{text}</span>
+            {description && <span id={`${auto}-${i}`} className="d-choice-description">{description}</span>}
+          </span>
         </span>
       </button>)}
     </div>
@@ -104,7 +107,7 @@ export function Select({ value, onChange, options, placeholder, disabled = false
       </button>
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content ref={list} id={listId} role="listbox" tabIndex={-1} align="start" sideOffset={4} collisionPadding={12} aria-activedescendant={rowId(row)} className="d-select-list" onOpenAutoFocus={e => { e.preventDefault(); list.current?.focus(); list.current?.querySelector(`[id="${rowId(row)}"]`)?.scrollIntoView({ block: 'nearest' }); }} onKeyDown={listKeys}>
+      <Popover.Content ref={list} id={listId} role="listbox" tabIndex={-1} align="start" sideOffset={-1} collisionPadding={12} aria-activedescendant={rowId(row)} className="d-select-list" onOpenAutoFocus={e => { e.preventDefault(); list.current?.focus(); list.current?.querySelector(`[id="${rowId(row)}"]`)?.scrollIntoView({ block: 'nearest' }); }} onKeyDown={listKeys}>
         {options.map((option, i) => <div key={option.value} id={rowId(i)} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} data-value={option.value} data-current={i === row ? 'true' : undefined} onPointerEnter={() => { if (selectable(i)) setRow(i); }} onClick={() => pick(i)} className="d-select-option">{option.label}</div>)}
       </Popover.Content>
     </Popover.Portal>

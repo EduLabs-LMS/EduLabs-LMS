@@ -52,9 +52,14 @@ test('settings: language and appearance reuse the existing components; student S
  const changed = cp.execFileSync('git', ['diff', '--name-only', '0c17a42441b42b18ed546e06b72a5f34efa40c08', '--', 'frontend/features/personalization', 'app/(dashboard)/(routes)/settings', 'app/(dashboard)/(routes)/personalization'], { encoding: 'utf8' }).trim();
  assert.deepEqual(changed.split(String.fromCharCode(10)).map(line => line.trim()).filter(Boolean).sort(), ['frontend/features/personalization/appearance-settings.tsx', 'frontend/features/personalization/language-settings.tsx'], 'only the two shared forms, for their controls (DECISIONS.md, "Owner feedback after testing New")');
 });
-test('settings: notifications only links to the existing preferences screen; account changes nothing by itself', () => {
+test('settings: notifications edits preferences via the existing notifications API and Notifications links to it; account changes nothing by itself', () => {
  const n = read('frontend/features/teacher-settings/notifications-section.tsx');
- assert.match(n, /href="\/notifications"/); assert.doesNotMatch(n, /fetch\(|communicate\(|api\./);
+ assert.match(n, /communicate(?:<[^>]*>)?\('notifications', 'preferences'\)/);
+ assert.match(n, /communicate\('notifications', 'preference'/);
+ assert.match(n, /data-browser-push/);
+ assert.doesNotMatch(n, /fetch\(|\/api\//, 'uses existing communications client only');
+ const inbox = read('frontend/features/notifications/teacher-notifications.tsx');
+ assert.match(inbox, /\/teacher\/settings\/notifications/);
  const a = read('frontend/features/teacher-settings/account-section.tsx');
  assert.match(a, /openUserProfile/); assert.doesNotMatch(a, /fetch\(|api\.(post|put|patch|delete)|\/api\//, 'no new account endpoint');
 });
@@ -181,7 +186,8 @@ test('middleware: the Notifications page that Home and Settings > Notifications 
  assert.equal(run('/notifications').kind, 'next');
  assert.equal(run('/api/communications').kind, 'next', 'the list/read/preferences API');
  for (const path of ['/notifications/', '/notifications/x', '/notification']) assert.equal(run(path).kind, 'redirect:/unavailable', path);
- for (const file of ['frontend/features/teacher-home/home-view.tsx', 'frontend/features/teacher-settings/notifications-section.tsx']) assert.match(read(file), /href="\/notifications"/, file + ' links to it');
+ assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /const NOTIFICATIONS = '\/notifications'[\s\S]*href=\{NOTIFICATIONS\}/, 'teacher frame links to /notifications');
+ assert.match(read('frontend/features/notifications/teacher-notifications.tsx'), /\/teacher\/settings\/notifications/, 'Notifications links to Settings > Notifications');
  assert.match(read('app/(dashboard)/(routes)/notifications/page.tsx'), /isFirebaseStaging\(\)[\s\S]*getApplicationViewer\(\)[\s\S]*NotificationsView/, 'the page needs a signed-in viewer, nothing else (a teacher is a viewer)');
 });
 
@@ -273,7 +279,7 @@ test('group screens: Create, Edit, add and remove send what the contract and the
  assert.match(view, /group\.status === 'active' && group\.instructor && <Button type="button" data-edit-group/, 'Edit is for the instructor of an active Group'); assert.match(view, /editing && group\.status === 'active' && group\.instructor/, 'the address cannot open the form for anyone else');
  assert.match(view, /const canChange = group\.status === 'active' && group\.staff/);
  assert.match(list, /href: '\/teacher\/groups\/new'.*'data-create-group': '', 'data-tour': 'create-group'/); assert.match(list, /data-create-group-empty/);
- for (const target of ['group-course', 'group-name', 'group-place', 'weekly-times', 'group-capacity', 'save-group']) assert.match(form, new RegExp(`data-tour="${target}"`), target);
+ for (const target of ['group-course', 'group-name', 'group-place', 'weekly-times', 'save-group']) assert.match(form, new RegExp(`data-tour="${target}"`), target);
  for (const target of ['edit-group', 'add-student', 'student-rows', 'eligible-students']) assert.match(view, new RegExp(`data-tour="${target}"`), target);
  assert.match(view, /'data-tour': 'remove-student'/, 'remove-student, on the button of the row\'s menu');
  assert.doesNotMatch(form, /offering_id|offering_name\}.*tg\.form/, 'the run never reaches a label');

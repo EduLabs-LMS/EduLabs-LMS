@@ -7,18 +7,20 @@ import { Button, buttonClass } from '@/frontend/components/design/button';
 import { IconBadge } from '@/frontend/components/design/card';
 import { Select, Switch } from '@/frontend/components/design/controls';
 import { Dialog } from '@/frontend/components/design/dialog';
-import { Field } from '@/frontend/components/design/field';
+import { DatePicker, TimePicker } from '@/frontend/components/design/pickers';
 import { Icon } from '@/frontend/components/design/icon';
 import { PageHeader } from '@/frontend/components/design/page-header';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
 import { StatusPill } from '@/frontend/components/design/status-pill';
 import { Tabs } from '@/frontend/components/design/tabs';
+import { useUnsavedChanges } from '@/frontend/components/design/unsaved-guard';
 import { usePhone } from '@/frontend/components/design/use-phone';
 import { L, useLanguage } from '@/frontend/components/language-provider';
+import { requestGuardedAction } from '@/frontend/lib/guarded-action';
 import { useLoadingRouter } from '@/frontend/components/providers/use-loading-router';
 import { actionToast } from '@/frontend/lib/action-toast';
 import { SectionError } from '@/frontend/features/teacher-home/parts';
-import { cairoDay, cairoFields, cairoIso, cairoTime, cairoToday, deadlineInFuture, pageCount, PORTAL_TABS, rowActions, storageSize, weekRange, type HomeworkFailure, type HomeworkPageLoad, type Portal, type PortalRow, type PortalTab } from '@/shared/teacher-homework';
+import { cairoDay, cairoFields, cairoIso, cairoTime, deadlineInFuture, pageCount, PORTAL_TABS, rowActions, storageSize, weekRange, type HomeworkFailure, type HomeworkPageLoad, type Portal, type PortalRow, type PortalTab } from '@/shared/teacher-homework';
 import { countText, failureWords, homeworkCall, triesText } from './homework-words';
 
 type Popup = { type: 'deadline'; row: PortalRow } | { type: 'delete'; row: PortalRow };
@@ -107,6 +109,10 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
   </label>;
 
   return <div data-homework-page className="d-stack-lg">
+    {!listOpen && <nav aria-label={t('th.nav.classwork')} className="d-seg d-classwork-switch">
+      <Link href="/teacher/homework" aria-current="page" className="d-seg-option d-focus"><L id="hw.title" /></Link>
+      <Link href="/teacher/exams" className="d-seg-option d-focus"><L id="ex.title" /></Link>
+    </nav>}
     {phone && listOpen && <Button variant="tertiary" data-homework-back className="d-self-start" onClick={() => setListOpen(false)}><Icon name="back" size={16} /><L id="hw.title" /></Button>}
     {header}
     {failure && <SectionError status={failure.status} onRetry={() => void read()} pending={reading} />}
@@ -134,10 +140,14 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
       <Icon name="chevron" size={18} />
     </button>}
 
-    {portal && showList && !(nothing && !listOpen) && <section aria-labelledby="hw-list" data-homework-list data-tour="homework-list" className="d-card d-card--pad d-stack-sm">
-      <h2 id="hw-list" className="sr-only"><L id="hw.all" /></h2>
+    {portal && showList && !(nothing && !listOpen) && <section aria-labelledby="hw-list" data-homework-list data-tour="homework-list" className="d-stack-sm">
+      <div className="d-cw-head">
+        <h2 id="hw-list" className={phone && listOpen ? 'sr-only' : 'd-section'}><L id="hw.all" /></h2>
+        <div className="d-cw-tabs">
+          <Tabs label={t('hw.all')} active={tab} onSelect={key => { setTab(key as PortalTab); setPage(0); }} items={PORTAL_TABS.map(key => ({ key, label: t(`hw.tab.${key}`, { n: portal.counts[key] }), 'data-tab': key }))} />
+        </div>
+      </div>
       {phone && filter}
-      <Tabs label={t('hw.all')} active={tab} onSelect={key => { setTab(key as PortalTab); setPage(0); }} items={PORTAL_TABS.map(key => ({ key, label: t(`hw.tab.${key}`, { n: portal.counts[key] }), 'data-tab': key }))} />
       <div role="tabpanel" aria-busy={reading || undefined} data-tab-panel={tab}>
         {portal.tab === tab && portal.rows.length === 0 && <p data-state="empty" className="d-body d-homework-empty"><L id={`hw.empty.${tab}`} /></p>}
         {portal.tab === tab && portal.rows.length > 0 && <ul className="d-list">{portal.rows.map(row => homeworkRow(row, tab, actionsOf(row, tab), busy === row.id, notice?.at === row.id ? notice.failure : null))}</ul>}
@@ -154,11 +164,8 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
   </div>;
 
   function toCorrect(rows: PortalRow[], small: boolean) {
-    return <section aria-labelledby="hw-correct" data-to-correct data-tour="homework-to-correct" className="d-card d-card--pad d-stack-sm">
-      <div className="d-stack-xs">
-        <h2 id="hw-correct" className="d-section"><L id="hw.to_correct" /></h2>
-        <p className="d-meta"><L id="hw.to_correct_note" /></p>
-      </div>
+    return <section aria-labelledby="hw-correct" data-to-correct data-tour="homework-to-correct" className="d-stack-sm">
+      <h2 id="hw-correct" className="d-section"><L id="hw.to_correct" /></h2>
       {rows.length === 0 ? <p data-state="empty" className="d-body"><L id="hw.to_correct_empty" /></p>
         : <ul className="d-list">{rows.map(row => <li key={row.id} data-correct-row={row.id} className="d-row d-row--action">
           <span className="d-row-body">
@@ -171,7 +178,7 @@ export function TeacherHomeworkPage({ load }: { load: HomeworkPageLoad }) {
           </span>
           <span className="d-row-trailing">
             <StatusPill tone="warning" data-waiting={row.waiting ?? 0}>{t('hw.waiting', { n: row.waiting ?? 0 })}</StatusPill>
-            <Link href={`/teacher/homework/${row.id}/correct`} className={buttonClass(small ? 'secondary' : 'primary')} data-correct={row.id}><L id="hw.correct" /></Link>
+            <Link href={`/teacher/homework/${row.id}/correct`} className={buttonClass('secondary')} data-correct={row.id}><L id="hw.correct" /></Link>
           </span>
         </li>)}</ul>}
     </section>;
@@ -231,33 +238,41 @@ export function DeadlineDialog({ row, now, onClose, onDone }: { row: PortalRow; 
   const [late, setLate] = useState(row.lateAllowed);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  async function save() {
-    if (sending) return;
+  const dirty = date !== start.date || time !== start.time || late !== row.lateAllowed;
+  async function save(): Promise<boolean> {
+    if (sending || !dirty) return false;
     const iso = date ? cairoIso(date, time) : null;
-    if (!iso) { setError(t(date ? 'hw.w.issue.deadline_invalid' : 'hw.w.issue.deadline')); return; }
-    if (!deadlineInFuture(iso, Date.now())) { setError(t('hw.deadline.future')); return; }
+    if (!iso) { setError(t(date ? 'hw.w.issue.deadline_invalid' : 'hw.w.issue.deadline')); return false; }
+    if (!deadlineInFuture(iso, Date.now())) { setError(t('hw.deadline.future')); return false; }
     setSending(true); setError(null);
     try {
       const view = await homeworkCall<{ revision: number }>(`${API}/${row.id}`);
-      if (!view.ok) { setError(failureWords(t, view.failure)); return; }
+      if (!view.ok) { setError(failureWords(t, view.failure)); return false; }
       const done = await homeworkCall<{ id: string }>(`${API}/${row.id}/lifecycle`, { action: 'reschedule', revision: view.body.revision, deadline: iso, lateAllowed: late });
-      if (!done.ok) { setError(failureWords(t, done.failure)); return; }
+      if (!done.ok) { setError(failureWords(t, done.failure)); return false; }
       onDone();
+      return true;
     } finally { setSending(false); }
   }
-  return <Dialog open onOpenChange={open => { if (!open && !sending) onClose(); }} data-deadline-dialog="" title={t('hw.deadline.title')} description={<bdi dir="auto">{row.title}</bdi>}
-    footer={<><Button data-deadline-cancel aria-disabled={sending || undefined} onClick={() => { if (!sending) onClose(); }}><L id="hw.cancel" /></Button>
-      <Button variant="primary" data-deadline-save aria-disabled={sending || undefined} aria-busy={sending || undefined} onClick={() => void save()}>{sending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.deadline.save" /></Button></>}>
-    <div className="d-stack-sm">
-      <div className="d-field-pair">
-        <Field type="date" label={<L id="hw.deadline.date" />} value={date} min={cairoToday(now)} onChange={e => { setDate(e.target.value); setError(null); }} data-deadline-date="" />
-        <Field type="time" label={<L id="hw.deadline.time" />} value={time} onChange={e => { setTime(e.target.value); setError(null); }} data-deadline-time="" />
+  const unsaved = useUnsavedChanges({ dirty, onSave: save, onDiscard: onClose });
+  return <>
+    <Dialog open onOpenChange={open => { if (!open && !sending) requestGuardedAction(onClose); }} data-deadline-dialog="" title={t('hw.deadline.title')} description={<bdi dir="auto">{row.title}</bdi>}
+      footer={<><Button data-deadline-cancel disabled={sending} aria-disabled={sending || undefined} onClick={() => { if (!sending) onClose(); }}><L id="hw.cancel" /></Button>
+        <Button variant="primary" data-deadline-save disabled={sending || !dirty} aria-disabled={(sending || !dirty) || undefined} aria-busy={sending || undefined} onClick={() => void save()}>{sending && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="hw.deadline.save" /></Button></>}>
+      <div className="d-stack-sm">
+        <div className="d-field-pair">
+          <label className="d-field"><span className="d-field-label"><L id="hw.deadline.date" /></span>
+            <DatePicker value={date} onChange={v => { setDate(v); setError(null); }} data-deadline-date="" /></label>
+          <label className="d-field"><span className="d-field-label"><L id="hw.deadline.time" /></span>
+            <TimePicker value={time} onChange={v => { setTime(v); setError(null); }} data-deadline-time="" /></label>
+        </div>
+        <Switch checked={late} onChange={setLate} label={<span className="d-stack-xs"><span><L id="hw.w.late" /></span><span className="d-meta"><L id="hw.w.late_hint" /></span></span>} data-deadline-late="" />
+        <p className="d-content-line" data-deadline-note><Icon name="info" /><span><L id="hw.deadline.note" /></span></p>
+        {error && <p role="alert" data-deadline-error className="d-field-error">{error}</p>}
       </div>
-      <Switch checked={late} onChange={setLate} label={<span className="d-stack-xs"><span><L id="hw.w.late" /></span><span className="d-meta"><L id="hw.w.late_hint" /></span></span>} data-deadline-late="" />
-      <p className="d-content-line" data-deadline-note><Icon name="info" /><span><L id="hw.deadline.note" /></span></p>
-      {error && <p role="alert" data-deadline-error className="d-field-error">{error}</p>}
-    </div>
-  </Dialog>;
+    </Dialog>
+    {unsaved.dialog}
+  </>;
 }
 
 /** Delete images of a closed homework: what it frees, and that grades and notes stay. */

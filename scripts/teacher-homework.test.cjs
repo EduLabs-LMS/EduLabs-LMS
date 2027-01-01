@@ -558,12 +558,12 @@ test('screens: no native checkbox, no disabled attribute, only the teacher homew
  assert.doesNotMatch(content, /disabled=\{a\.disabled\}/, 'the phone sheet says why instead');
  assert.match(content, /data-content-unpublish/); assert.match(content, /'publish_lesson'|"publish_lesson"/); assert.match(content, /'unpublish_lesson'|"unpublish_lesson"/);
 });
-test('menu: Homework is a real page, no longer Soon, on the desktop menu and the phone More sheet', () => {
+test('menu: Homework is reached through Classwork on desktop and phone', () => {
  const nav = load('shared/teacher-home.ts', { '@/shared/teacher-groups': { unsavedSessions: () => [] }, '@/shared/teacher-attendance': { canTakeAttendance: () => false } });
- assert.ok(nav.teacherNav.some(i => i.key === 'homework' && i.href === '/teacher/homework'));
+ assert.ok(nav.teacherNav.some(i => i.key === 'classwork' && i.href === '/teacher/homework'));
  assert.deepEqual(plain(nav.teacherNavSoon), []);
  assert.ok(nav.teacherHomeworkActive('/teacher/homework')); assert.ok(nav.teacherHomeworkActive('/teacher/homework/new')); assert.ok(!nav.teacherHomeworkActive('/teacher/homeworks'));
- assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /data-more-item="homework"|data-more-item=\{?['"]homework/);
+ assert.match(read('frontend/features/teacher-frame/teacher-frame.tsx'), /phoneTabOrder = \['groups', 'students', 'home', 'classwork', 'courses'\]/);
 });
 test('locales: every Homework text in both languages, same holes, Arabic, plural forms, and none of the ruled-out words', () => {
  const keys = Object.keys(messages.en).filter(k => k.startsWith('hw.'));

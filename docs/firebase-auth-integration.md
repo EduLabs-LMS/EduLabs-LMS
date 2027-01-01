@@ -18,8 +18,8 @@ the server credential after refresh and page visibility changes, and exposes
 account/loading/error/logout state. Email/password registration and login,
 Google popup with redirect fallback, password reset, verification email resend,
 verified-email refresh and account controls are implemented. Passwords are sent
-to Firebase, never the LMS backend. Registration requires at least 12 characters
-in the UI; configure the provider password policy separately for enforcement.
+to Firebase, never the LMS backend. Registration requires at least 8 characters
+with a number in the UI; configure the provider password policy separately for enforcement.
 
 Files:
 

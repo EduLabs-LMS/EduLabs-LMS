@@ -263,16 +263,12 @@ export function LiveClassView({ sessionId, start }: { sessionId: string; start: 
     </div>}
     {reply && !left && reply.state === 'early' && <div role="status" className="d-card d-card--pad d-stack">
       <p className="d-body"><L id="lc.early" values={{ time: new Intl.DateTimeFormat(language, time).format(new Date(reply.opensAt)) }} /></p>
-      <p className="d-meta"><L id="lc.early_hint" /></p>
     </div>}
     {reply && !left && reply.state === 'waiting' && <div role="status" data-waiting className="d-card d-card--pad d-stack">
       <p className="d-body d-live-class-note"><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> <L id="lc.waiting" /></p>
-      <p className="d-meta"><L id="lc.waiting_hint" /></p>
     </div>}
     {reply && !left && reply.state === 'ready' && <div className="d-card d-card--pad d-stack">
       <p className="d-body"><L id="lc.ready" /></p>
-      <p className="d-meta"><L id="lc.ready_hint" /></p>
-      <p className="d-meta"><L id="lc.recording_hint" /></p>
       <div><Button type="button" variant="primary" size="lg" data-live-class-start disabled={starting} onClick={() => void startNow()}>{starting && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />}<L id="lc.start" /></Button></div>
     </div>}
     {reply && !left && (reply.state === 'ended' || reply.state === 'cancelled') && <div role="status" className="d-card d-card--pad"><p className="d-body"><L id={reply.state === 'ended' ? 'lc.ended' : 'lc.cancelled'} /></p></div>}

@@ -56,7 +56,7 @@ export function CreateCourseDialog({ targets, open, onOpenChange }: { targets: C
     }
   }
 
-  return <Dialog open={open} onOpenChange={value => { if (!busy) { onOpenChange(value); setError(null); } }} title={<L id="th.create.title" />} description={<L id="th.create.intro" />}>
+  return <Dialog open={open} onOpenChange={value => { if (!busy) { onOpenChange(value); setError(null); } }} title={<L id="th.create.title" />}>
     <form onSubmit={submit} className="d-stack-form" noValidate>
       <Field label={<L id="th.create.name" />} value={title} onChange={e => setTitle(e.target.value)} maxLength={200} dir="auto" autoComplete="off" error={error === 'th.create.need_title' ? t(error) : undefined} />
       {targets.length > 1 && <div className="d-field">
