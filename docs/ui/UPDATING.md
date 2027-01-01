@@ -58,7 +58,7 @@ Put new connecting code in a file of its own and call it from his screen in one 
 
 ## A clean merge can still be wrong
 
-- **Removed code coming back.** Clerk, Prisma and the old exam system are gone. This must print nothing:
+- **Removed code coming back.** Clerk, Prisma and the old exam system are gone. This must print only `shared/support.ts` (an old link check):
   `git grep -lE "@clerk|@prisma|uploadthing" -- app frontend server shared`
 - **A button that disappeared.** Compare the `data-*` hooks before and after: `git diff HEAD^1 HEAD -- frontend | grep -oE '^-.*data-[a-z-]+'`. Ask him about anything a teacher can no longer reach.
 - **A page that shares his styles.** The student join page, exams, homework, requests, Support and the live class use his `d-` styles and colours. Look at them too.
