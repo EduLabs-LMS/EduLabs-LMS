@@ -42,9 +42,9 @@ The trace log's other fields (version, key id, device, address, country, browser
 
 ## Not built
 
-- The player in the lesson page (hls.js or Shaka, renewal, watermark drawing, developer-tools pause). The pieces above are
-  what it calls.
-- Screens for teachers: linking or uploading videos, approving a third device, flags.
+- The developer-tools pause. The player, its renewal and the viewer's name over the picture, and teachers' uploads, are in
+  [LESSON-VIDEOS.md](LESSON-VIDEOS.md).
+- Screens for approving a third device and for flags.
 
 ## Tests
 

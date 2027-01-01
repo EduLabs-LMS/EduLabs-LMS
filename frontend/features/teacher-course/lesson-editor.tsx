@@ -23,6 +23,7 @@ import {
   type EditorEdit, type EditorFailure, type EditorPart, type LessonEditorData, type LinkProblem,
 } from '@/shared/lesson-editor';
 import { countWord, partRefusalSentences } from './content-words';
+import { LessonVideoCard, LessonVideoUpload, useLessonVideos } from './lesson-video';
 
 /** A failure, said where it happened: `at` is the place (the lesson form, the cover, a part). `local` is one the screen found before sending anything. */
 type Shown = { at: string; failure: EditorFailure | { kind: 'local'; words: MessageKey } };
@@ -62,6 +63,7 @@ function useMediaUrl(courseId: string, assetId: string | null) {
 export function LessonEditor({ courseId, lessonId, initial }: { courseId: string; lessonId: string; initial: LessonEditorData | null }) {
   const { t } = useLanguage();
   const api = lessonEditorApi(courseId, lessonId);
+  const videos = useLessonVideos(courseId, lessonId);
   const [data, setData] = useState<LessonEditorData | null>(initial);
   const [readFailure, setReadFailure] = useState<number | null | undefined>(initial ? undefined : null);
   const [reading, setReading] = useState(false);
@@ -257,6 +259,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
     const id = await send(deletePartEdit(part), part.id);
     if (id) {
       cleanup(courseId, part.videoAssetId);
+      void videos.cancel(part.id);
       part.files.forEach(f => cleanup(courseId, f.assetId));
       say(t('tc.content.live.deleted', { title: part.title }));
       const neighbour = parts[index + 1] ?? parts[index - 1];
@@ -340,7 +343,7 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
               const draft = partText[part.id] ?? { title: part.title, description: part.description };
               const dirty = Boolean(partText[part.id] && (draft.title !== part.title || draft.description !== part.description));
               const playback = lessonPlayback(part.videoUrl);
-              const hasVideo = Boolean(part.videoUrl || part.videoAssetId);
+              const hasVideo = Boolean(part.videoUrl || part.videoAssetId || videos.has(part.id));
               const partIcon = hasVideo ? 'video' : part.files.length > 0 ? 'classwork' : 'courses';
               const togglePart = () => setOpen(current => { const next = new Set(current); if (expanded) next.delete(part.id); else next.add(part.id); return next; });
               return <li key={part.id} data-part={part.id} data-part-status={part.status} className="d-part-item">
@@ -382,8 +385,9 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
                       allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="aspect-video w-full rounded-xl border-0" />}
                     {part.videoUrl && playback?.kind !== 'embed' && <p className="d-meta d-wrap"><bdi dir="ltr">{part.videoUrl}</bdi></p>}
                     {part.videoAssetId && <UploadedVideo courseId={courseId} assetId={part.videoAssetId} title={part.title} />}
-                    {!part.videoUrl && !part.videoAssetId && !canEdit && <p className="d-meta"><L id="tc.editor.video_none" /></p>}
-                    {canEdit && (part.videoUrl || part.videoAssetId
+                    {videos.has(part.id) && <LessonVideoCard courseId={courseId} partId={part.id} title={part.title} videos={videos} canEdit={canEdit} />}
+                    {!hasVideo && !canEdit && <p className="d-meta"><L id="tc.editor.video_none" /></p>}
+                    {canEdit && !videos.has(part.id) && (part.videoUrl || part.videoAssetId
                       ? <div className="d-actions"><Button data-video-remove data-focus={`video-remove-${part.id}`} disabled={Boolean(busy)} onClick={() => void removeVideo(part)}><L id="tc.editor.video_remove" /></Button></div>
                       : <div className="d-stack-sm">
                         <form data-video-link-form className="d-stack-xs" noValidate onSubmit={e => { e.preventDefault(); void applyLink(part); }}>
@@ -395,11 +399,11 @@ export function LessonEditor({ courseId, lessonId, initial }: { courseId: string
                           </div>
                         </form>
                         <div className="d-part-divider"><span className="d-meta"><L id="tc.editor.video_or" /></span></div>
-                        <div className="d-part-upload-row">
+                        {videos.enabled ? <LessonVideoUpload partId={part.id} videos={videos} disabled={Boolean(busy)} /> : <div className="d-part-upload-row">
                           <FilePick accept={VIDEO_TYPE} busy={working(part.id)} uploading={uploading === part.id} disabled={Boolean(busy)} focus={`video-pick-${part.id}`} data={{ 'data-video-pick': '' }}
                             label={<L id="tc.editor.video_upload" />} onFile={file => pickVideo(part, file)} />
                           <p className="d-meta"><L id="tc.editor.video_hint" values={{ mb: megabytes(VIDEO_TYPE) }} /></p>
-                        </div>
+                        </div>}
                       </div>)}
                   </div>
 

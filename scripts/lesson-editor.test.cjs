@@ -96,7 +96,8 @@ test('middleware: exactly /teacher/settings/courses/<uuid>/lessons/<uuid> passes
   }
   const api = editor.lessonEditorApi(COURSE, LESSON);
   assert.equal(run(api).kind, 'next', 'the editor read and write');
-  for (const path of [api + '/', api + '/x', `/api/teacher/courses/${COURSE}/lessons`, `/api/teacher/courses/${COURSE}/lessons/not-a-uuid`]) assert.equal(run(path).status, 503, path);
+  assert.equal(run(api + '/videos').kind, 'next', 'the lesson\'s protected videos');
+  for (const path of [api + '/', api + '/x', api + '/videos/', api + '/videos/x', `/api/teacher/courses/${COURSE}/lessons`, `/api/teacher/courses/${COURSE}/lessons/not-a-uuid`]) assert.equal(run(path).status, 503, path);
   assert.equal(run(`/teacher/settings/courses/${COURSE}`).kind, 'next', 'the Course page is unchanged');
 });
 

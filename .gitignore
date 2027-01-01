@@ -8,6 +8,9 @@
 # testing
 /coverage
 
+# the video player library, copied by next.config.js
+/public/vendor/
+
 # next.js
 /.next/
 /out/

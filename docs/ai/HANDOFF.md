@@ -142,6 +142,12 @@ who can answer tickets. One draft, **not applied anywhere**: `20261231190000_sup
 On top of the support helpers, same branch. Sign-in, password reset, video passes, accepting invitations and join requests are counted in the database. One draft, **not applied anywhere**: `20261231200000_rate_limits.sql` (sha256
 `44351ff9b7839d25dcefe708bc8172d8b4ebc172715f9f6cd192a6281d76adbf`). Not merged, no PR. Next: apply it on dev, deploy to staging, and make the check in TESTING.md, "Rate limits in the database" (the limiter's own sign-in could not be tried here).
 
+## Update 2027-01-01: protected videos in lessons on `claude/project-thread-2p5wew`
+
+Branched from `claude/ui-integration-8ow57a` (`98470b3`). [LESSON-VIDEOS.md](LESSON-VIDEOS.md) says what it does, its settings and what is left. One draft, **not applied anywhere**:
+`20270101120000_lesson_videos.sql` (sha256 `d4fa69b7bfffc2a932243160a68b4ce366802eab1472a66ecaa1482b9096c44a`). Not merged, no PR. Next: `npm run check`, the SQL suites and a build; add `shaka-player` 5.3.9; apply on dev; set the staging
+settings; upload one real video and watch it as a student.
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students

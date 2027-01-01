@@ -50,6 +50,7 @@ Check that each one is still there after a merge. The code they call is in our o
 | `teacher-students/students-view.tsx` | No "first N students" limit | The roster has no cap any more | `shared/teacher-students.ts` |
 | `teacher-students/invite.tsx` | The database makes the link's secret | Security (A3-10) | |
 | `teacher-attendance/attendance-view.tsx` | The pages of a long list are read together | Speed | |
+| `teacher-course/lesson-editor.tsx` | `useLessonVideos(…)` once; `videos.has(part.id)` in `hasVideo` and around the link and file choices; `<LessonVideoCard …/>`; `<LessonVideoUpload …/>` instead of the MP4 button when `videos.enabled`; `videos.cancel(part.id)` when a part is deleted | A teacher's protected video ([LESSON-VIDEOS.md](../ai/LESSON-VIDEOS.md)) | `teacher-course/lesson-video.tsx` |
 | `teacher-settings/notifications-section.tsx` | The switches come from `useOfferedEvents()` | Only someone who can answer tickets gets the ticket switch | `teacher-settings/offered-events.ts` |
 | `styles/design-components.css` | `.d-dialog-footer--sticky` | Buttons stay visible in the tall Move dialog | |
 | `app/layout.tsx` | Imports `student-join.css` | His sign-in card replaced the layout the student join page was built on | `frontend/styles/student-join.css` |

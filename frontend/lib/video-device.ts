@@ -9,7 +9,7 @@ export interface KeyStore {
 }
 export type DeviceProof = { key: { kty: string; crv: string; x: string; y: string }; ts: number; sig: string };
 
-const blocked = () => new Error('This browser cannot keep a device key (private window or blocked storage).');
+const blocked = () => Object.assign(new Error('This browser cannot keep a device key (private window or blocked storage).'), { code: 'storage' });
 function keyDb<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest): Promise<T> {
   return new Promise((done, fail) => {
     const open = indexedDB.open('edulabs-video', 1);

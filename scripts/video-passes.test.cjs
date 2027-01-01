@@ -132,7 +132,7 @@ test('the route is open in the middleware by its exact path only, and the conten
 test('the signing key is read on the server only', () => {
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(ts|tsx|js)$/.test(e.name) ? [path.join(d, e.name)] : []);
   const users = ['app', 'frontend', 'server', 'shared'].flatMap(walk).filter(f => /VIDEO_PASS_SIGNING_JWK|services\/video-pass'/.test(read(f))).map(f => f.replaceAll(path.sep, '/')).sort();
-  assert.deepEqual(users, ['server/http/video-pass.ts', 'server/services/video-pass.ts']);
+  assert.deepEqual(users, ['app/(dashboard)/_components/secure-lesson-page.tsx', 'server/http/video-pass.ts', 'server/services/lesson-videos.ts', 'server/services/video-pass.ts'], 'the page and the uploads only ask whether passes work');
   assert.match(read('server/services/video-pass.ts'), /^import 'server-only';/);
   assert.doesNotMatch(read('.env.example') + read('next.config.js'), /NEXT_PUBLIC_VIDEO/);
   assert.doesNotMatch(read('next.config.js'), /VIDEO_PASS/);

@@ -19,6 +19,20 @@ function securityHeaders() {
 	];
 }
 
+// The player of protected lesson videos (docs/ai/LESSON-VIDEOS.md): Shaka Player's HLS-only file, copied from the installed package to
+// public/vendor (not in Git), where frontend/lib/protected-playback.ts loads it only when someone opens such a video. Without the package
+// everything else works, and a protected video says that the browser cannot play it.
+function copyPlayerLibrary() {
+	const fs = require('fs'), path = require('path');
+	const from = path.join(__dirname, 'node_modules/shaka-player/dist/shaka-player.hls.js'), to = path.join(__dirname, 'public/vendor/shaka-player.hls.js');
+	try {
+		if (!fs.existsSync(from) || (fs.existsSync(to) && fs.statSync(from).size === fs.statSync(to).size)) return;
+		fs.mkdirSync(path.dirname(to), { recursive: true });
+		fs.copyFileSync(from, to);
+	} catch (error) { console.warn('The video player library was not copied.', error.code); }
+}
+copyPlayerLibrary();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
 	poweredByHeader: false,

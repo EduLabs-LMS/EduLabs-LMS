@@ -77,7 +77,7 @@ export async function issueVideoPass(courseId: string, segmentId: string): Promi
   }
   if (!playable) throw Object.assign(failure('This video is not ready yet.', 409), { code: (state === 'failed' ? 'failed' : 'processing') satisfies VideoNotReady });
   const { grant, expiresAt } = await signPass(config, { userId: viewer.id, name: row.name, videoId: row.video_id });
-  return { videoId: row.video_id, grant, expiresAt, gatewayUrl: config.gatewayUrl, keyId };
+  return { videoId: row.video_id, grant, expiresAt, lifetimeSeconds: PASS_SECONDS, gatewayUrl: config.gatewayUrl, keyId };
 }
 
 /** Whether the lesson page should offer the protected player for this part: asked only where video is set up, and never a reason for the page to fail. */

@@ -5,6 +5,7 @@ import { getApplicationViewer } from '@/server/services/application-auth';
 import LessonTabs from '@/frontend/features/courses/lesson/lesson-tabs';
 import { lessonId } from '@/shared/contracts/lessons';
 import { studentLessonPage } from '@/server/services/student-lesson-page';
+import { hasProtectedVideo } from '@/server/services/video-pass';
 import { HomeworkAssignments } from '@/frontend/features/courses/lesson/homework-assignments';
 
 export async function SecureLessonPage({courseId,segmentId,offeringId}:{courseId:string;segmentId:string;offeringId?:string}) {
@@ -17,7 +18,8 @@ async function LessonContent({courseId,segmentId,offeringId}:{courseId:string;se
  try {
  const page=await studentLessonPage(await learningService(courseId),courseId,segmentId,offeringId);
  if(page.kind==='unavailable')return <UnavailableLesson/>;
- return <div className="mx-auto max-w-7xl"><LessonTabs key={page.key} {...page.tabs}/><HomeworkAssignments key={`hw:${page.homework.segmentId}`} {...page.homework}/></div>;
+ const protectedVideo=await hasProtectedVideo(courseId,segmentId);
+ return <div className="mx-auto max-w-7xl"><LessonTabs key={page.key} {...page.tabs} secure={{...page.tabs.secure,protectedVideo}}/><HomeworkAssignments key={`hw:${page.homework.segmentId}`} {...page.homework}/></div>;
  }catch(e){const status=(e as {status?:number}).status;return <UnavailableLesson failed={status===503} tooLarge={status===413}/>;}
 }
 // A size limit is never reported as "unpublished or expired" (A2a-01).
