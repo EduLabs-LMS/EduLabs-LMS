@@ -8,7 +8,7 @@ const read = f => fs.readFileSync(f, 'utf8');
 function load(file, deps = {}) {
  const m = { exports: {} };
  vm.runInNewContext(ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-  { module: m, exports: m.exports, URL, Buffer, console, Date, require: n => n === 'zod' ? require(n) : n in deps ? deps[n] : (() => { throw Error('Unexpected import ' + n); })() });
+  { module: m, exports: m.exports, URL, Buffer, console, Date, require: n => /(^|\/)plan-limit$/.test(n) ? require('./lib/load-server-ts.cjs')('shared/plan-limit.ts') : n === 'zod' ? require(n) : n in deps ? deps[n] : (() => { throw Error('Unexpected import ' + n); })() });
  return m.exports;
 }
 const live = load('shared/live-class.ts');

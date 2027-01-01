@@ -6,10 +6,12 @@ import { editableTeacherCourse } from '@/server/services/teacher-course';
 import { learningEdit, lessonId,lessonUploadIntent,validLessonFile,type LearningBlock,type LearningLessonContent,type LearningOutline,type LearningResource,type LearningSegment,type SegmentProgress } from '@/shared/contracts/lessons';
 import type { Json } from '@/shared/contracts/database.types';
 import { lessonThumbnails } from '@/server/services/lesson-media';
+import { planLimit } from '@/shared/plan-limit';
 
 export function lessonFailure(message:string,status=400) { return Object.assign(new Error(message),{status}); }
-async function checked<T>(query:PromiseLike<{data:T|null;error:{code?:string}|null}>):Promise<NonNullable<T>> {
+async function checked<T>(query:PromiseLike<{data:T|null;error:{code?:string;details?:string}|null}>):Promise<NonNullable<T>> {
  const {data,error}=await query;
+ const limit=planLimit(error);if(limit)throw Object.assign(lessonFailure(limit.message,409),{planLimit:limit.metric});
  if(!error&&data===null)throw lessonFailure('Lesson unavailable or access expired',403);
  if(error||data===null){
   const code=error?.code;
@@ -130,8 +132,9 @@ export async function learningService(courseId:string,teacher=false) {
     const upload=await client.storage.from('lms-course-media').upload(path,bytes,{contentType:mime,upsert:false});
     if(upload.error)throw lessonFailure('Upload failed',503);
     await checked(client.rpc('complete_media_upload',{p_asset_id:id}).then(result=>({...result,data:result.error?null:true})));
-   } catch {
+   } catch(failed) {
     try {await cleanup(id);}catch{throw lessonFailure('Upload incomplete; exact asset '+id+' retained for trusted cleanup.',503);}
+    if((failed as {planLimit?:string}).planLimit)throw failed;
     throw lessonFailure('Upload failed; the unused object was cleaned safely.',503);
    }
    return {id,name:name.slice(0,200),kind:format.kind};

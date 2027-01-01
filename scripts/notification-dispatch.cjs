@@ -152,7 +152,7 @@ async function tick(state,deps){
  // 3. the slow jobs, each at most once an hour in the loop (the database decides whether a pass is due)
  if(state.retention==='on'&&now()>=state.nextRetention){
   try{const r=await task(client,'retention');
-   if(r&&r.ran===true){log({task:'retention',finished:r.finished,deleted:r.deleted,passTotal:r.passTotal});state.nextRetention=r.finished?now()+3600000:now()+1000;if(!r.finished)again=true;}
+   if(r&&r.ran===true){log({task:'retention',finished:r.finished,deleted:r.deleted,passTotal:r.passTotal,...(r.due&&{due:r.due})});state.nextRetention=r.finished?now()+3600000:now()+1000;if(!r.finished)again=true;}
    else state.nextRetention=now()+3600000;
    state.retentionFailures=0;
   }catch(e){state.retentionFailures=(state.retentionFailures||0)+1;state.nextRetention=now()+3600000;log({task:'retention',error:e.message});}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { planLimit } from './plan-limit';
 
 /**
  * The EduLabs class (docs/ai/DECISIONS.md, "Live classes"): the rules the screens, the API and the tests share. The database decides (migration
@@ -48,7 +49,9 @@ export const liveClassOpenBody = z.object({ sessionId: z.string().uuid(), start:
 export const liveClassJoinedQuery = z.object({ sessionId: z.string().uuid() }).strict();
 
 /** A database refusal, answered in the app's words, never with the database's message. */
-export function liveClassFailure(error: { code?: string }): { status: number; body: { kind: string } } {
+export function liveClassFailure(error: { code?: string; details?: string }): { status: number; body: { kind: string; reason?: string; message?: string } } {
+  const limit = planLimit(error);
+  if (limit) return { status: 409, body: { kind: 'refused', reason: 'plan_limit', message: limit.message } };
   const code = error.code ?? '';
   if (code === '42501' || code === 'PGRST116') return { status: 403, body: { kind: 'denied' } };
   if (code === '23514' || code === '22P02') return { status: 400, body: { kind: 'invalid' } };

@@ -115,9 +115,25 @@ migration `20261230130000`). Not pushed, not merged. Tests: `scripts/security-re
 
 Not pushed or deployed. Before trusting it on staging, open the browser console and go through: Google and email sign-in, a file upload, a lesson video (YouTube and uploaded), a homework PDF, and Start class / Join. A "Refused to ... Content Security Policy" line names the origin to add in `middleware.ts`.
 
+## Update 2027-01-01: notification clean-up and plan limits merged on `claude/week-integration`
+
+Branched from `claude/post-v1-integration` (02b5133). It merges `claude/notification-cleanup-v1` (d951508), then
+`claude/plan-limits-v1` (719abcb). Local only: not pushed, not merged elsewhere, not deployed, no database changed.
+
+Migrations not applied on dev, in this order (rows 77 to 84 of [PRODUCTION-MIGRATIONS.md](PRODUCTION-MIGRATIONS.md)):
+`20261230120000_teacher_pages_speed`, `20261230130000_trusted_issuers`, `20261231130000_rls_speed_academics_reports`,
+`20261231140000_staff_permissions`, `20261231150000_notification_cleanup`, `20261231160000_r2_only_storage`,
+`20261231170000_video_passes`, `20261231180000_plan_limits`. Their SHA-256 values are in `scripts/migrations.sha256`.
+"Not applied" is what the repository records; no database was asked.
+
+Merge choices: the R2 and video drafts keep their integration names; `worker_retention`'s md5 pins in `cleanup.sql` and
+`worker-retention.sql` are the clean-up's body, `group_command`'s is the integration one. Checked on the merged tree:
+`npm run check`, the full local SQL run on PostgreSQL 17, `scripts/r2-sql.cjs` and a placeholder production build. No browser
+harness and no Arabic/RTL or design check was run.
+
 ## Update 2027-01-01: support helpers on `claude/support-helpers-ou5def`
 
-Branched from `claude/post-v1-integration` (`02b5133`). The platform admin portal has a Support helpers page (list, add by email, remove) and the ticket switch in the notification settings shows only to people
+On top of `claude/week-integration` (`c0f41dd`). The platform admin portal has a Support helpers page (list, add by email, remove) and the ticket switch in the notification settings shows only to people
 who can answer tickets. One draft, **not applied anywhere**: `20261231190000_support_helpers.sql` (sha256 `b8547a5ef17e43d9a29eb314f11c3edaf497d944ed710c2d9ea503077d9ba897`). Not merged, no PR. Next: apply it on dev, run the two new steps of
 `scripts/platform-admin-browser.cjs` in a browser, and add one real helper on staging. One open question is in DECISIONS.md, "Support helpers".
 

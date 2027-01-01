@@ -3,6 +3,7 @@
 // (YYYY-MM-DD). Revisions are kept exactly as the database gave them (whole numbers), never recomputed.
 import { cairoFields, cairoIso, homeworkFailure, letter, type HomeworkFailure, type WizardQuestion } from '@/shared/teacher-homework';
 import type { ExamDefinitionInput, ExamQuestionInput } from '@/shared/contracts/teacher-exams';
+import { planLimit } from './plan-limit';
 
 type Lang = 'en' | 'ar';
 export type ExamKind = 'online' | 'paper';
@@ -38,7 +39,9 @@ const reasonPattern = /^[a-z_]{1,40}$/;
  * {"reason":"stale"} is a change made elsewhere. A 23514 carries its detail reason when it has one (reason_required, already_released,
  * unfinished), otherwise the one its message names. 23503 is a picture that is not there (or not ready). 42501 is no.
  */
-export function examReply(error: DatabaseError): { status: number; body: { kind: string; reason?: string; questions?: number[] } } {
+export function examReply(error: DatabaseError): { status: number; body: { kind: string; reason?: string; questions?: number[]; message?: string } } {
+  const limit = planLimit(error);
+  if (limit) return { status: 409, body: { kind: 'refused', reason: 'plan_limit', message: limit.message } };
   const code = error.code ?? '', message = error.message ?? '';
   let detail: Record<string, unknown> | null = null;
   try { const parsed = JSON.parse(error.details ?? ''); detail = parsed && typeof parsed === 'object' ? parsed : null; } catch { detail = null; }
