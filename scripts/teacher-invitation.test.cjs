@@ -283,7 +283,7 @@ function http({ status = 'ok', originOk = true, staging = true, viewer = { backe
   '@/server/services/platform-admin': { getPlatformAdminAccess: async () => { calls.push(['access']); return status === 'ok' ? { status, client: {}, viewer: {} } : { status }; } },
   '@/server/services/platform-provisioning': { platformProvisioningService: () => service, acceptTeacherInvitation: async (_c, t) => { calls.push(['accept', t]); if (acceptImpl) throw acceptImpl; return { organizationId: uuid(9) }; },
    previewTeacherInvitation: async (_c, t) => { calls.push(['preview', t]); if (previewImpl) throw previewImpl; return { state: 'valid', emailVerified: true, emailMatches: true, acceptedByMe: false, maskedEmail: 'a***@example.test' }; } },
-  '@/server/http/firebase/route': { validFirebaseOrigin: () => originOk }, '@/server/services/application-auth': { getApplicationViewer: async () => viewer },
+  '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/http/firebase/route': { validFirebaseOrigin: () => originOk }, '@/server/services/application-auth': { getApplicationViewer: async () => viewer },
   '@/server/integrations/supabase': { getSupabaseServerClient: async () => ({}) }, '@/shared/auth-config': { isFirebaseStaging: () => staging },
  });
  return { mod, calls };

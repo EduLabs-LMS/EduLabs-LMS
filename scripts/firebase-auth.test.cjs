@@ -110,7 +110,7 @@ test('Firebase staging never serves the retired legacy APIs', () => {
   for (const path of ['/sign-in', '/lms-staging', '/api/auth/firebase/session']) assert.equal(middleware(request(path), {}), 'allowed');
 });
 test('same-origin CSRF validation fails closed in production without an exact configured origin', () => {
-  const deps = { 'next/server': {}, '@supabase/supabase-js': {}, '@/shared/supabase-config': {}, '@/shared/auth-config': {}, '@/server/services/firebase-auth': {}, '@/server/integrations/firebase-admin': {}, '@/server/services/password-reset-limiter': {} };
+  const deps = { 'next/server': {}, '@supabase/supabase-js': {}, '@/shared/supabase-config': {}, '@/shared/auth-config': {}, '@/server/services/firebase-auth': {}, '@/server/integrations/firebase-admin': {}, '@/server/services/password-reset-limiter': {}, '@/server/services/rate-limit': {} };
   const request = (origin, site = 'same-origin') => ({ url: 'https://portal.example/api/auth/firebase/session', headers: new Headers({ origin, 'sec-fetch-site': site }) });
   deps['next/server'] = {}; // Handler module is imported without executing any mutation.
   // Headers are passed in from this realm, not constructed by the tested module.
@@ -141,7 +141,7 @@ function handlers({ staging = true, verified = true, role = 'authenticated', rev
     '@/server/services/firebase-auth': { firebaseCookie: '__Host-lms-firebase-id', verifyFirebaseToken: async () => identity,
       getFirebaseSession: async () => ({ identity, token: 'verified-id-token' }), provisionFirebaseClaim: async uid => { assert.equal(uid, 'verified-uid'); return true; } },
     '@/server/integrations/firebase-admin': { getFirebaseAdminAuth: () => ({ revokeRefreshTokens: async uid => { revoked.push(uid); if (revokeFails) throw Error('offline'); } }) },
-    '@/server/services/password-reset-limiter': { createLimiter: () => ({ take: () => ({ allowed: true }) }), clientAddress: () => null },
+    '@/server/services/password-reset-limiter': { clientAddress: () => null }, '@/server/services/rate-limit': { sharedLimiter: () => ({ take: () => ({ allowed: true }) }) },
     '@supabase/supabase-js': { createClient: (url, key, options) => ({ rpc: async name => { rpcCalls.push([name, await options.accessToken()]); return { data: 'stable-profile-uuid', error: null }; } }) },
   }, { NODE_ENV: 'production', APP_ORIGIN: 'https://portal.example' });
   const request = (action, body = { idToken: 'verified-id-token', userId: 'attacker', role: 'service_role', profileId: 'victim' }, origin = 'https://portal.example') => new Request(`https://portal.example/api/auth/firebase/${action}`, {

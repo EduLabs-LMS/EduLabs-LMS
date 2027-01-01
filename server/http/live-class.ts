@@ -24,7 +24,7 @@ export async function liveClassOpenPOST(request: NextRequest) {
   try {
     const viewer = await signedIn();
     if (!viewer) return reply({ kind: 'signin' }, 401);
-    const verdict = limits().take('open', viewer.id);
+    const verdict = await limits().take('open', viewer.id);
     if (!verdict.allowed) return NextResponse.json({ kind: 'busy' }, { status: 429, headers: { 'Cache-Control': 'private, no-store', 'Retry-After': String(verdict.retryAfterSeconds) } });
     return send(await openLiveClass(body.data.sessionId, body.data.start));
   } catch { return reply({ kind: 'failed' }, 503); }
@@ -39,7 +39,7 @@ export async function liveClassJoinedGET(request: NextRequest) {
   try {
     const viewer = await signedIn();
     if (!viewer) return reply({ kind: 'signin' }, 401);
-    const verdict = limits().take('joined', viewer.id);
+    const verdict = await limits().take('joined', viewer.id);
     if (!verdict.allowed) return NextResponse.json({ kind: 'busy' }, { status: 429, headers: { 'Cache-Control': 'private, no-store', 'Retry-After': String(verdict.retryAfterSeconds) } });
     return send(await readLiveClassJoined(q.sessionId));
   } catch { return reply({ kind: 'failed' }, 503); }

@@ -30,7 +30,7 @@ function firebaseRoute({ verified = true, addressHeader } = {}) {
       verifyFirebaseToken: async token => ({ uid: token, email_verified: verified, role: 'authenticated', exp: Date.now() / 1000 + 600 }),
       provisionFirebaseClaim: async uid => { provisioned.push(uid); return true; } },
     '@/server/integrations/firebase-admin': { getFirebaseAdminAuth: () => ({}) },
-    '@/server/services/password-reset-limiter': limiterModule(env),
+    '@/server/services/password-reset-limiter': limiterModule(env), '@/server/services/rate-limit': { sharedLimiter: limiterModule(env).createLimiter },
     '@supabase/supabase-js': { createClient: () => ({ rpc: async name => { onboarded.push(name); return { data: 'profile-uuid', error: null }; } }) },
   }, env);
   const call = (action, uid = 'teacher-1', address = '203.0.113.7') => route.POST(new Request('https://portal.example/api/auth/firebase/' + action, {
@@ -74,7 +74,7 @@ test('A9-03: per client address (only from the header the operator trusts), chec
   const open = firebaseRoute();
   for (let i = 0; i < 130; i++) assert.equal((await open.call('session', 'p' + i, '203.0.113.9')).status, 200);
   const src = read('server/http/firebase/route.ts');
-  assert.match(src, /IN MEMORY, PER SERVER PROCESS/); assert.match(src, /A9-10 accepts that/);
+  assert.match(src, /counted in the database/); assert.match(src, /sharedLimiter\(signInRules\)/); // L-5 closed A9-10: scripts/rate-limit.test.cjs
   assert.doesNotMatch(src.slice(src.indexOf("if (action === 'logout')"), src.indexOf("return clearCookie(NextResponse.json({ ok: true }))")), /signInLimits/, 'logout is never limited');
 });
 

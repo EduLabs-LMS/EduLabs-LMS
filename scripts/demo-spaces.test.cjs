@@ -192,7 +192,7 @@ function http({ status = 'ok', origin = true, svc = {} } = {}) {
   '@/shared/contracts/platform-provisioning': load('shared/contracts/platform-provisioning.ts'),
   '@/server/services/platform-admin': { getPlatformAdminAccess: async () => { calls.push(['access']); return status === 'ok' ? { status, client: { id: 'client' } } : { status }; } },
   '@/server/services/platform-provisioning': { platformProvisioningService: () => ({}), acceptTeacherInvitation: async () => ({}), previewTeacherInvitation: async () => ({}) },
-  '@/server/http/firebase/route': { validFirebaseOrigin: () => origin }, '@/server/services/application-auth': { getApplicationViewer: async () => null },
+  '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/http/firebase/route': { validFirebaseOrigin: () => origin }, '@/server/services/application-auth': { getApplicationViewer: async () => null },
   '@/server/integrations/supabase': { getSupabaseServerClient: async () => ({}) }, '@/shared/auth-config': { isFirebaseStaging: () => true },
  });
  const service = {

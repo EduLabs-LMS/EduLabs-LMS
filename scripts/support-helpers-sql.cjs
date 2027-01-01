@@ -36,7 +36,7 @@ module.exports = async function (makeClient, admin) {
   const viewer = async () => signedIn && { backend: 'firebase', id: 'x', displayName: signedIn };
   const shared = {
     'next/server': { NextResponse: Response }, '@/shared/auth-config': { isFirebaseStaging: () => true }, '@/server/services/application-auth': { getApplicationViewer: viewer },
-    '@/server/integrations/supabase': { getSupabaseServerClient: async () => ({ rpc }) }, '@/server/http/firebase/route': { validFirebaseOrigin: r => r.headers.get('origin') === 'https://lms.example.test' },
+    '@/server/integrations/supabase': { getSupabaseServerClient: async () => ({ rpc }) }, '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/http/firebase/route': { validFirebaseOrigin: r => r.headers.get('origin') === 'https://lms.example.test' },
     'next/navigation': {}, '@/server/integrations/firebase-admin': { getFirebaseAdminAuth: () => directory },
   };
   const gate = load('server/services/platform-admin.ts', shared);

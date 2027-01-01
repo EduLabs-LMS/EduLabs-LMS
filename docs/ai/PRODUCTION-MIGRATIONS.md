@@ -116,6 +116,7 @@ here, so there is one place to check.
 | 83 | `20261231170000_video_passes` | draft, not applied anywhere | `claude/video-passes-v2` | **no** | Suite `video-passes.sql`. New objects only. |
 | 84 | `20261231180000_plan_limits` | draft, not applied anywhere | `claude/plan-limits-v1` | **no** | Suite `plan-limits.sql`, script `plan-limits-concurrency.cjs`. No plan means no limit (`PLAN-LIMITS.md`). The app with this code adds `/api/teacher/plan`. |
 | 85 | `20261231190000_support_helpers` | draft, not applied anywhere | `claude/support-helpers-ou5def` | **no** | Suite `support-helpers.sql`, script `support-helpers-sql.cjs`. New read-only functions only. **Before or after the app:** until it is applied the admin page says it is unavailable and the ticket switch is hidden. |
+| 86 | `20261231200000_rate_limits` | draft, not applied anywhere | `claude/support-helpers-ou5def` | **no** | Suite `rate-limits.sql`, script `rate-limits-concurrency.cjs`. **After 81** (repeats its `worker_retention` with one more step). Creates the role `edulabs_limiter` and grants it to `authenticator`. Before or after the app: until it is applied the app counts in memory, as before. **After:** sign in once and check that the web log has no `rate_limit_fallback` line. |
 
 **Files 42 to 76 are flagged: they exist only on unmerged branches.** They are one chain, so merging `claude/rls-speed-02` brings all of
 them. `claude/teacher-v1` and `main` are both ancestors of it, so no migration conflict is expected. `integration/staging` is not an

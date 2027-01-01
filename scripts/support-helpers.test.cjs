@@ -79,7 +79,7 @@ function route({ status = 'ok', origin = true } = {}) {
   const svc = { list: async () => { calls.push(['list']); return { items: [] }; }, add: async email => { calls.push(['add', email]); return { userId: uuid(1), active: true, changed: true }; }, remove: async id => { calls.push(['remove', id]); return { userId: id, active: false, changed: true }; } };
   const portals = load('server/http/platform-admin-portals.ts', {
     'next/server': { NextResponse: Response }, '@/shared/contracts/platform-provisioning': {}, '@/server/services/platform-admin': { getPlatformAdminAccess: async () => status === 'ok' ? { status, client: {}, viewer: {} } : { status } },
-    '@/server/services/platform-provisioning': {}, '@/server/http/firebase/route': { validFirebaseOrigin: () => origin }, '@/server/services/application-auth': {}, '@/server/integrations/supabase': {}, '@/shared/auth-config': {} });
+    '@/server/services/platform-provisioning': {}, '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/http/firebase/route': { validFirebaseOrigin: () => origin }, '@/server/services/application-auth': {}, '@/server/integrations/supabase': {}, '@/shared/auth-config': {} });
   const { platformSupportHelpersHTTP } = load('server/http/platform-admin-support.ts', { 'next/server': {}, '@/shared/contracts/platform-support': contract, 
     '@/server/http/platform-admin-portals': portals, '@/server/services/platform-support': { platformSupportService: () => svc } });
   return { calls, call: platformSupportHelpersHTTP };

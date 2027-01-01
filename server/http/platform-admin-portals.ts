@@ -6,10 +6,12 @@ import { acceptTeacherInvitation, platformProvisioningService, previewTeacherInv
 import { validFirebaseOrigin } from '@/server/http/firebase/route';
 import { getApplicationViewer } from '@/server/services/application-auth';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
+import { personLimit, tooManyTries } from '@/server/services/rate-limit';
 import { isFirebaseStaging } from '@/shared/auth-config';
 
 // The response may carry a one-time invitation link: it must never be cached or indexed.
 export const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'Vary': 'Cookie', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } });
+const limited = (retryAfterSeconds: number) => { const response = reply({ error: tooManyTries, reason: 'unavailable' }, 429); response.headers.set('Retry-After', String(retryAfterSeconds)); return response; };
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function readJson(request: NextRequest): Promise<{ body: unknown } | { response: NextResponse }> {
@@ -95,6 +97,8 @@ export async function acceptTeacherInvitationHTTP(request: NextRequest) {
   if ('response' in parsed) return parsed.response;
   const input = acceptInvitationRequest.safeParse(parsed.body);
   if (!input.success) return reply({ error: 'This invitation link is not valid.', reason: 'invalid' }, 400);
+  const verdict = await personLimit('accept', viewer.id);
+  if (!verdict.allowed) return limited(verdict.retryAfterSeconds);
   const client = await getSupabaseServerClient();
   return reply(await acceptTeacherInvitation(client, input.data.token));
  } catch (error) { return failure(error); }
