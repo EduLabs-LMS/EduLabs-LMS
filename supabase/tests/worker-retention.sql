@@ -28,7 +28,7 @@ insert into wr_md5 values
   ('private.notification_opens(uuid,uuid)','23f02e91ceec25941d774d8a3d38d04f'),
   ('private.notification_visible(uuid,uuid)','a2178500c099f6b012f27d520159b34e'),
   ('private.notification_worker(text,jsonb)','372d2ad72475166f66e19c9c6c25256f'),
-  ('private.worker_retention(boolean)','25662bbdea520faa3d7e373e794c9c8f'),
+  ('private.worker_retention(boolean)','afa062aeedc2e4e772af702224fad8c7'),
   ('private.worker_stats()','bde006a2e3c06c17ff0b59bf9d92315b'),
   ('private.worker_storage(text,boolean)','7d4e577d1ef4813979be5ac7005f4a43'),
   ('private.worker_task(text,jsonb)','12584de73caf48b8ae32359e05db9eed');
@@ -221,7 +221,7 @@ reset role;
 --   n2 unread, 100 days: stays (only read notices go at 90 days); its failed delivery d4 goes at 14 days, and then the inactive subscription s4 that only d4 held
 --   n3 unread, 400 days: goes (the 365-day bound)
 --   n4 event closed 2 days ago, notice 3 days old, with a delivery d5 still pending: waits
---   n5 event revoked 2 days ago: goes
+--   n5 event revoked 2 days ago, notice 3 days old: stays (20261231150000: notices go by age alone)
 --   n6 event closed 1 hour ago: stays (a day of grace)
 --   n7 read, 10 days, with a sent delivery d2: stays (the delivery is under 14 days old)
 --   n8 unread, 3 days, with a pending delivery d3 on an inactive 10-day subscription s2: stays, and s2 stays
@@ -267,15 +267,15 @@ set local role service_role;
 create temp table wr_ret1 as select public.worker_task('retention','{}') r;
 reset role;
 select pg_temp.ok((select (r->>'ran')::boolean and (r->>'finished')::boolean from wr_ret1),'retention ran and finished in one call');
-select pg_temp.ok((select (r#>>'{deleted,deliveries}')::int=2 and (r#>>'{deleted,notices}')::int=3 and (r#>>'{deleted,supportRequests}')::int=1 and (r#>>'{deleted,subscriptions}')::int=2 from wr_ret1),'the answer counts 2 deliveries, 3 notices, 1 support request and 2 subscriptions');
-select pg_temp.ok((select count(*)=0 from public.notifications where id in ('b6000000-0000-0000-0000-000000000001','b6000000-0000-0000-0000-000000000003','b6000000-0000-0000-0000-000000000005')),'gone: the read notice over 90 days, the one over 365 days, the one of a revoked event');
-select pg_temp.ok((select count(*)=5 from public.notifications where id in ('b6000000-0000-0000-0000-000000000002','b6000000-0000-0000-0000-000000000004','b6000000-0000-0000-0000-000000000006','b6000000-0000-0000-0000-000000000007','b6000000-0000-0000-0000-000000000008')),'kept: the unread one under 365 days, the one with a pending delivery, the closed-an-hour-ago one, the young read one, the young unread one');
+select pg_temp.ok((select (r#>>'{deleted,deliveries}')::int=2 and (r#>>'{deleted,notices}')::int=2 and (r#>>'{deleted,supportRequests}')::int=1 and (r#>>'{deleted,subscriptions}')::int=2 from wr_ret1),'the answer counts 2 deliveries, 2 notices, 1 support request and 2 subscriptions');
+select pg_temp.ok((select count(*)=0 from public.notifications where id in ('b6000000-0000-0000-0000-000000000001','b6000000-0000-0000-0000-000000000003')),'gone: the read notice over 90 days and the one over 365 days');
+select pg_temp.ok((select count(*)=6 from public.notifications where id in ('b6000000-0000-0000-0000-000000000005','b6000000-0000-0000-0000-000000000002','b6000000-0000-0000-0000-000000000004','b6000000-0000-0000-0000-000000000006','b6000000-0000-0000-0000-000000000007','b6000000-0000-0000-0000-000000000008')),'kept: the unread one under 365 days, the one with a pending delivery, the closed-an-hour-ago one, the young read one, the young unread one');
 select pg_temp.ok((select count(*)=3 from private.notification_deliveries where id in ('b8000000-0000-0000-0000-000000000002','b8000000-0000-0000-0000-000000000003','b8000000-0000-0000-0000-000000000005')) and (select count(*)=0 from private.notification_deliveries where id in ('b8000000-0000-0000-0000-000000000001','b8000000-0000-0000-0000-000000000004')),'deliveries: the two finished ones over 14 days went; the young and the pending ones stayed');
 select pg_temp.ok((select count(*)=2 from private.push_subscriptions where id in ('b7000000-0000-0000-0000-000000000002','b7000000-0000-0000-0000-000000000003')) and (select count(*)=0 from private.push_subscriptions where id in ('b7000000-0000-0000-0000-000000000001','b7000000-0000-0000-0000-000000000004')),'subscriptions: the two inactive ones over 30 days with nothing left went; the 10-day inactive one with a pending delivery and the active one stayed');
 select pg_temp.ok((select count(*)=1 from private.support_requests where request_id='b9000000-0000-0000-0000-000000000002') and (select count(*)=0 from private.support_requests where request_id='b9000000-0000-0000-0000-000000000001'),'support_requests: the one over a day went');
 select pg_temp.ok((select count(*)::text=current_setting('wr.events') from private.notification_events),'no event was deleted (they are the announced-once memory)');
 select pg_temp.ok((select count(*)::text=current_setting('wr.tickets') from public.support_tickets),'no ticket was touched');
-select pg_temp.ok((select last_finished_at is not null and not in_progress and (result->>'notices')::int=3 from private.worker_state where task='retention'),'the state row says the pass finished, with its counts');
+select pg_temp.ok((select last_finished_at is not null and not in_progress and (result->>'notices')::int=2 from private.worker_state where task='retention'),'the state row says the pass finished, with its counts');
 set local role service_role;
 select pg_temp.ok((public.worker_task('retention','{}')->>'reason')='not_due' and not (public.worker_task('retention','{}')->>'ran')::boolean,'once a week: a second call the same day does nothing');
 select pg_temp.ok((public.worker_task('retention','{"force":true}')->>'ran')::boolean,'unless forced');
@@ -284,15 +284,18 @@ update private.worker_state set last_finished_at=now()-interval '8 days' where t
 set local role service_role;
 select pg_temp.ok((public.worker_task('retention','{}')->>'ran')::boolean,'after a week it is due again');
 reset role;
--- a big pass: 2,500 old read notices take three batches in one call (1,000 a statement) and are all counted
+-- a big pass: 2,500 old read notices take three calls of one batch each (20261231150000: a call is one short transaction) and are all counted
 insert into private.notification_events(event_key,event_type,organization_id,resource_id) select 'wr-big-'||g,'account_approved','20000000-0000-0000-0000-000000000001',gen_random_uuid() from generate_series(1,2500) g;
 insert into public.notifications(event_id,recipient_id,event_type,created_at,read_at) select e.id,'10000000-0000-0000-0000-000000000006','account_approved',now()-interval '200 days',now()-interval '199 days' from private.notification_events e where e.event_key like 'wr-big-%';
 set local role service_role;
-create temp table wr_big as select public.worker_task('retention','{"force":true}') r;
+create temp table wr_big as select 1 n,public.worker_task('retention','{"force":true}') r;
+insert into wr_big select 2,public.worker_task('retention','{}');
+insert into wr_big select 3,public.worker_task('retention','{}');
 reset role;
-select pg_temp.ok((select (r->>'finished')::boolean and (r#>>'{deleted,notices}')::int=2500 from wr_big),'2,500 old notices went in one bounded call (three batches)');
+select pg_temp.ok((select array_agg((r#>>'{deleted,notices}')::int order by n)=array[1000,1000,500] and array_agg((r->>'finished')::boolean order by n)=array[false,false,true]
+ and max((r#>>'{passTotal,notices}')::int)=2500 and count(r->'due')=1 and max((r#>>'{due,notices}')::int)=2500 from wr_big),'2,500 old notices go in three calls of one batch each; the first says how many were due');
 select pg_temp.ok((select count(*)=0 from public.notifications n join private.notification_events e on e.id=n.event_id where e.event_key like 'wr-big-%'),'none of them is left');
--- an unfinished pass goes on at the next call: the time budget is the only reason; here a pass is marked open by hand and the next call continues without being "due"
+-- an unfinished pass goes on at the next call: a full batch is the only reason; here a pass is marked open by hand and the next call continues without being "due"
 update private.worker_state set in_progress=true,last_finished_at=now(),pass='{"deliveries":5,"notices":7,"supportRequests":0,"subscriptions":0}'::jsonb where task='retention';
 set local role service_role;
 create temp table wr_cont as select public.worker_task('retention','{}') r;
