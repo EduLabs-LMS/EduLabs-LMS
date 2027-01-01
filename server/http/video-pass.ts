@@ -23,7 +23,7 @@ export async function videoPassPOST(request: NextRequest, context: { params: Pro
   if (!course.success || !body.success) return reply({ error: 'Check the entered details.' }, 400);
   try { return reply(await issueVideoPass(course.data, body.data.segmentId), 200); }
   catch (e) {
-    const { status = 503, retryAfterSeconds } = e as { status?: number; retryAfterSeconds?: number };
-    return reply({ error: status === 503 ? 'Video playback is unavailable.' : (e as Error).message }, status, retryAfterSeconds ? { 'Retry-After': String(retryAfterSeconds) } : {});
+    const { status = 503, retryAfterSeconds, code } = e as { status?: number; retryAfterSeconds?: number; code?: string };
+    return reply({ error: status === 503 ? 'Video playback is unavailable.' : (e as Error).message, ...(status === 409 && code ? { code } : {}) }, status, retryAfterSeconds ? { 'Retry-After': String(retryAfterSeconds) } : {});
   }
 }

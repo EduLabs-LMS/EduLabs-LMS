@@ -42,8 +42,8 @@ function route(request: NextRequest) {
   if (path === '/api/teacher/plan') return NextResponse.next();
   // The Helper: the caller's own first-run walkthrough outcome (done, skipped, or cleared to see it again). Exact path only.
   if (path === '/api/teacher/walkthrough') return NextResponse.next();
-  // The lesson editor's read and write (one lesson). Exact path only.
-  if (/^\/api\/teacher\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)) return NextResponse.next();
+  // The lesson editor's read and write (one lesson), and its protected videos. Exact paths only.
+  if (/^\/api\/teacher\/courses\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/lessons\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/videos)?$/.test(path)) return NextResponse.next();
   // Teacher Homework: the page read, one homework, save (a new one only at new/save), lifecycle, Delete images, and correcting (the queue,
   // one try read and written, Release N grades), and one homework's students (read only). Exact paths only.
   if (path === '/api/teacher/homework' || /^\/api\/teacher\/homework\/(?:new\/save|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:save|lifecycle|delete-images|queue|students|release-many|tries\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?)$/.test(path)) return NextResponse.next();
@@ -105,6 +105,8 @@ function contentSecurityPolicy() {
   const r2 = env.R2_STORAGE_MODE && env.R2_STORAGE_MODE !== 'off' ? httpsUrl(env.R2_ENDPOINT)?.origin : null;
   // The video platform (docs/ai/VIDEO-PASSES.md): hls.js and Shaka fetch from it, Safari plays from it.
   const video = httpsUrl(env.VIDEO_GATEWAY_URL)?.origin;
+  // Where a teacher's video file goes, when the platform takes it straight into its own storage (docs/ai/LESSON-VIDEOS.md).
+  const videoUpload = video && httpsUrl(env.VIDEO_UPLOAD_ORIGIN)?.origin;
   const list = (...items: (string | null | undefined | false)[]) => items.filter(Boolean).join(' ');
   return [
     "default-src 'self'",
@@ -113,7 +115,7 @@ function contentSecurityPolicy() {
     'img-src ' + list("'self'", 'data:', 'blob:', supabase, r2, 'https://*.googleusercontent.com', 'https://images.unsplash.com'),
     'media-src ' + list("'self'", 'blob:', supabase, 'https:'),
     "font-src 'self' data:",
-    'connect-src ' + list("'self'", supabase, r2, video, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
+    'connect-src ' + list("'self'", supabase, r2, video, videoUpload, 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.googleapis.com', 'https://apis.google.com', jitsi),
     'frame-src ' + list("'self'", authDomain, 'https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://player.vimeo.com', 'https://drive.google.com', jitsi),
     "worker-src 'self' blob:",
     "object-src 'none'",

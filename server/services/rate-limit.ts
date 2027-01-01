@@ -114,6 +114,7 @@ export const passwordResetLimiter = () => (passwordReset ??= sharedLimiter(passw
  */
 export const personRules = {
  videoPass: { limit: 60, windowMs: 60_000 },
+ videoUpload: { limit: 30, windowMs: 60 * 60_000 },
  accept: { limit: 20, windowMs: 15 * 60_000 },
  join: { limit: 20, windowMs: 15 * 60_000 },
 } satisfies Record<string, LimitRule>;

@@ -77,3 +77,4 @@ supabase/migrations/20261231170000_video_passes.sql -text
 supabase/migrations/20261231180000_plan_limits.sql -text
 supabase/migrations/20261231190000_support_helpers.sql -text
 supabase/migrations/20261231200000_rate_limits.sql -text
+supabase/migrations/20270101120000_lesson_videos.sql -text

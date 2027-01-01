@@ -4,7 +4,7 @@ import { importJWK, SignJWT, type CryptoKey } from 'jose';
 import { getApplicationViewer } from '@/server/services/application-auth';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { personLimit, tooManyTries } from '@/server/services/rate-limit';
-import type { VideoPass } from '@/shared/contracts/video-pass';
+import type { VideoNotReady, VideoPass } from '@/shared/contracts/video-pass';
 
 // Issues the playback passes of the video platform (its docs/INTEGRATION_CONTRACT.md section 3). docs/ai/VIDEO-PASSES.md.
 // The private key is read from the server's environment only; it never leaves this module.
@@ -64,10 +64,27 @@ export async function issueVideoPass(courseId: string, segmentId: string): Promi
   const { data, error } = await client.rpc('video_pass_subject' as never, { p_course: courseId, p_segment: segmentId } as never) as { data: unknown; error: { code?: string } | null };
   if (error) throw error.code === '42501' ? failure('This video is unavailable or your enrollment has expired.', 403) : notSetUp();
   if (data === null) throw failure('This lesson part has no protected video.', 404);
-  const row = data as { user_id?: unknown; name?: unknown; video_id?: unknown };
+  const row = data as { user_id?: unknown; name?: unknown; video_id?: unknown; playable?: unknown; job_id?: unknown; job_state?: unknown; key_id?: unknown };
   // The pass names the signed-in viewer; an answer about anyone else is not used.
   if (row.user_id !== viewer.id || typeof row.video_id !== 'string') throw notSetUp();
   const config = await passConfig();
+  // A teacher's upload (20270101120000): while it is being prepared, the platform is asked first, so the first student after it is ready can watch.
+  let playable = row.playable !== false, keyId = typeof row.key_id === 'string' ? row.key_id : null, state = row.job_state;
+  if (typeof row.job_id === 'string' && (state === 'uploading' || state === 'processing')) {
+    const { syncLessonVideo } = await import('@/server/services/lesson-video-sync');
+    const news = await syncLessonVideo({ videoId: row.video_id, jobId: row.job_id, state, playable });
+    if (news) ({ playable, keyId, state } = news);
+  }
+  if (!playable) throw Object.assign(failure('This video is not ready yet.', 409), { code: (state === 'failed' ? 'failed' : 'processing') satisfies VideoNotReady });
   const { grant, expiresAt } = await signPass(config, { userId: viewer.id, name: row.name, videoId: row.video_id });
-  return { videoId: row.video_id, grant, expiresAt, gatewayUrl: config.gatewayUrl };
+  return { videoId: row.video_id, grant, expiresAt, gatewayUrl: config.gatewayUrl, keyId };
+}
+
+/** Whether the lesson page should offer the protected player for this part: asked only where video is set up, and never a reason for the page to fail. */
+export async function hasProtectedVideo(courseId: string, segmentId: string): Promise<boolean> {
+  try {
+    await passConfig();
+    const { data, error } = await (await getSupabaseServerClient()).rpc('video_pass_subject' as never, { p_course: courseId, p_segment: segmentId } as never) as { data: unknown; error: unknown };
+    return !error && data !== null;
+  } catch { return false; }
 }
