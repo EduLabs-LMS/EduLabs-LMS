@@ -1,0 +1,2 @@
+// Placeholder, not a schema. Prisma is gone from the app. The staging server keeps its own pinned Dockerfile and manager,
+// which still copy this file before npm ci. Delete it once both are updated on the server.
