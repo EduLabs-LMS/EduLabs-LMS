@@ -7,7 +7,7 @@ import { isFirebaseStaging } from '@/shared/auth-config';
 import { lessonId } from '@/shared/contracts/lessons';
 import { videoPassRequest } from '@/shared/contracts/video-pass';
 
-const reply = (body: unknown, status: number) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
+const reply = (body: unknown, status: number, more: Record<string, string> = {}) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store', ...more } });
 
 /** POST /api/learning/{courseId}/video-pass {segmentId}: same origin, signed in, a small strict body. */
 export async function videoPassPOST(request: NextRequest, context: { params: Promise<{ courseId: string }> }) {
@@ -23,7 +23,7 @@ export async function videoPassPOST(request: NextRequest, context: { params: Pro
   if (!course.success || !body.success) return reply({ error: 'Check the entered details.' }, 400);
   try { return reply(await issueVideoPass(course.data, body.data.segmentId), 200); }
   catch (e) {
-    const status = (e as { status?: number }).status ?? 503;
-    return reply({ error: status === 503 ? 'Video playback is unavailable.' : (e as Error).message }, status);
+    const { status = 503, retryAfterSeconds } = e as { status?: number; retryAfterSeconds?: number };
+    return reply({ error: status === 503 ? 'Video playback is unavailable.' : (e as Error).message }, status, retryAfterSeconds ? { 'Retry-After': String(retryAfterSeconds) } : {});
   }
 }

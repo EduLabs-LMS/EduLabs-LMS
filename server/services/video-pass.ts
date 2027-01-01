@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { importJWK, SignJWT, type CryptoKey } from 'jose';
 import { getApplicationViewer } from '@/server/services/application-auth';
 import { getSupabaseServerClient } from '@/server/integrations/supabase';
+import { personLimit, tooManyTries } from '@/server/services/rate-limit';
 import type { VideoPass } from '@/shared/contracts/video-pass';
 
 // Issues the playback passes of the video platform (its docs/INTEGRATION_CONTRACT.md section 3). docs/ai/VIDEO-PASSES.md.
@@ -56,6 +57,8 @@ export async function signPass(config: PassConfig, subject: { userId: string; na
 export async function issueVideoPass(courseId: string, segmentId: string): Promise<VideoPass> {
   const viewer = await getApplicationViewer();
   if (!viewer || viewer.backend !== 'firebase') throw failure('Sign in required.', 401);
+  const verdict = await personLimit('videoPass', viewer.id);
+  if (!verdict.allowed) throw Object.assign(failure(tooManyTries, 429), { retryAfterSeconds: verdict.retryAfterSeconds });
   const client = await getSupabaseServerClient();
   // Not in the generated types until the draft migration 20261231170000 is applied.
   const { data, error } = await client.rpc('video_pass_subject' as never, { p_course: courseId, p_segment: segmentId } as never) as { data: unknown; error: { code?: string } | null };

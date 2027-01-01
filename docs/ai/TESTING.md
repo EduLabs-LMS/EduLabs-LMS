@@ -778,3 +778,24 @@ homeserver on 127.0.0.1, with stand-in `docker` and `df`. No real server or toke
 `LMS_SQL_ONLY=staff-permissions` runs `supabase/tests/staff-permissions.sql` (each switch allowed and refused, presets, scope, owner/admin rules, invitations)
 and `scripts/staff-permissions-landing.cjs`, which builds a database from the migrations before `20261231140000`, records what every person can do and read,
 applies that one file and requires the record to be identical. Server side: `scripts/staff-permissions.test.cjs`.
+
+## Support helpers (`claude/support-helpers-ou5def`)
+
+- `LMS_SQL_ONLY=support-helpers` runs `supabase/tests/support-helpers.sql` (61 checks: who is refused, the look-up by issuer and subject, a helper in and out of the ticket assignees, the ticket switch for
+  twelve kinds of people) and `scripts/support-helpers-sql.cjs`, which drives the real route, gate, service and contract against those functions with a stand-in for Firebase's account look-up.
+- `scripts/support-helpers.test.cjs` (11 tests, in `npm test`): the contract, the service, the route's gates, the page's states and the notification settings.
+- `scripts/platform-admin-browser.cjs` has two new steps ("Support helpers: ..."). They were written on a machine with no browser and **have not run in Chromium yet**: run
+  `PA_ONLY="Support helpers|middleware|uncaught" node scripts/platform-admin-browser.cjs` after a build. The same clicks passed there against the real component in jsdom.
+- Not checked: a real Firebase account look-up (`getUserByEmail`, `getUsers`) on staging.
+- `npm test` needs Node 24, as the image has: on Node 22 about 50 tests are reported as cancelled ("the event loop has already resolved"), on any commit.
+
+## Rate limits in the database (`claude/support-helpers-ou5def`)
+
+- `LMS_SQL_ONLY=rate-limits` runs `supabase/tests/rate-limits.sql` (who may call it, what it stores, counting, the weekly clean-up) and `scripts/rate-limits-concurrency.cjs`: two sessions and one token left, 200 tries
+  from 8 sessions at a limit of 50 get exactly 50, a one-second window in real time, a new limiter keeps the count, and the cost.
+- **Cost of one take** (its own transaction with `fsync` on, 100,000 buckets in the table, local PostgreSQL 16 in a cloud container, 2027-01-01): a new key 0.69 ms, the same key 0.80 ms (medians; 95% under
+  1.5 ms). The script fails at 5 ms. In the app each take is also one HTTP round trip to Supabase, which was not measured.
+- `scripts/lib/limiter-cases.cjs` holds the limiter's assertions (the same as in `password-reset.test.cjs`); `scripts/rate-limit.test.cjs` runs them on the limiter in memory and the concurrency script on the database one.
+- `scripts/rate-limit.test.cjs` (12 tests, in `npm test`): the keys, the fallback, the limiter's own sign-in, and a 429 with `Retry-After` from the routes that gained a limit.
+- Not checked: the real sign-in as `edulabs_limiter` through Firebase and the hosted Supabase. On staging, after the migration, sign in and ask for a password reset: `select count(*) from private.rate_limit_buckets` grows, and
+  the web log has no `rate_limit_fallback` line.

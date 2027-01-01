@@ -283,7 +283,7 @@ function handler({ staging = true, deps } = {}) {
   '@/shared/auth-config': { isFirebaseStaging: () => staging },
   '@/server/http/firebase/route': { validFirebaseOrigin: (r) => r.headers.get('origin') === origin && r.headers.get('sec-fetch-site') !== 'cross-site' },
   '@/server/integrations/firebase-admin': { getFirebaseAdminAuth: () => { throw Error('not used in this test'); } },
-  '@/server/services/invitation-delivery': delivery, '@/server/services/password-reset-limiter': { ...limiterModule, passwordResetLimiter: () => deps.limiter }, '@/server/services/password-reset': service,
+  '@/server/services/invitation-delivery': delivery, '@/server/services/password-reset-limiter': limiterModule, '@/server/services/rate-limit': { passwordResetLimiter: () => deps.limiter }, '@/server/services/password-reset': service,
  });
  return (request) => mod.handlePasswordResetRequest(request, deps);
 }

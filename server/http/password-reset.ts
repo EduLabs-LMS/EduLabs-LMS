@@ -4,7 +4,8 @@ import { isFirebaseStaging } from '@/shared/auth-config';
 import { validFirebaseOrigin } from '@/server/http/firebase/route';
 import { getFirebaseAdminAuth } from '@/server/integrations/firebase-admin';
 import { canonicalAppOrigin } from '@/server/services/invitation-delivery';
-import { clientAddress, passwordResetLimiter } from '@/server/services/password-reset-limiter';
+import { clientAddress } from '@/server/services/password-reset-limiter';
+import { passwordResetLimiter } from '@/server/services/rate-limit';
 import { createResetMailer, requestPasswordReset, type ResetDeps, type ResetLogEvent } from '@/server/services/password-reset';
 
 /** POST /api/auth/firebase/password-reset: {email, language?}. The reply is the same for every address that passes the checks; see the service. */

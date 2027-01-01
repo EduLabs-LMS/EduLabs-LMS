@@ -25,6 +25,7 @@ const reasonKey: Record<ProvisioningReason, MessageKey> = {
  gone: 'pa.err.gone', forbidden: 'pa.err.forbidden', conflict: 'pa.err.used', unavailable: 'pa.err.unavailable', email_not_configured: 'pa.err.email_not_configured', origin_not_configured: 'pa.err.origin_not_configured',
  link_key_not_configured: 'pa.err.link_key_not_configured', link_key_changed: 'pa.err.link_key_changed', no_active_invitation: 'pa.err.no_active_invitation',
  demo_not_marked: 'pa.err.demo_not_marked', demo_filled: 'pa.err.demo_filled', demo_not_cleared: 'pa.err.demo_not_cleared', not_accepted: 'pa.err.not_accepted', has_students: 'pa.err.has_students',
+ no_account: 'pa.err.no_account', account_not_ready: 'pa.err.account_not_ready',
 };
 export const reasonMessage = (reason: ProvisioningReason | undefined) => reasonKey[reason ?? 'unavailable'] ?? 'pa.err.unavailable';
 

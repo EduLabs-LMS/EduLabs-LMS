@@ -265,7 +265,7 @@ function handlers({ status = 'ok', origin = true, staging = true, viewer = { bac
   'server-only': {}, 'next/server': { NextResponse: { json: (body, init) => new Response(body, init) }, NextRequest: class {} }, '@/shared/contracts/platform-provisioning': contract,
   '@/server/services/platform-admin': { getPlatformAdminAccess: async () => { calls.push(['access']); return status === 'ok' ? { status, client: {}, viewer: {} } : { status }; } },
   '@/server/services/platform-provisioning': { platformProvisioningService: () => service, acceptTeacherInvitation: async (client, token) => { calls.push(['accept', token]); if (accept) throw accept; return { organizationId: uuid(9) }; } },
-  '@/server/http/firebase/route': { validFirebaseOrigin: () => origin }, '@/server/services/application-auth': { getApplicationViewer: async () => viewer },
+  '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/http/firebase/route': { validFirebaseOrigin: () => origin }, '@/server/services/application-auth': { getApplicationViewer: async () => viewer },
   '@/server/integrations/supabase': { getSupabaseServerClient: async () => ({}) }, '@/shared/auth-config': { isFirebaseStaging: () => staging },
  });
  return { mod, calls };

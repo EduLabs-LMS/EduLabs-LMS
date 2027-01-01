@@ -1064,6 +1064,36 @@ Not done, on purpose:
 * The R2 and video gateway origins are in the enforced policy in `middleware.ts`, read when a request is served.
 * `scripts/lms-storage-maintenance.cjs` stays removed (R2 storage had added R2 deletion to it; the worker's storage sweep does both).
 
+## Support helpers (2027-01-01; branch `claude/support-helpers-ou5def`, post-V1 job 9, draft `20261231190000`, not applied)
+
+Owner rule (2026-12-23): EduLabs' own support helpers are added and removed only by a platform administrator; inside a teaching space, "answer support tickets" is one of the per-person permissions.
+
+- **The page** is `/platform-admin/support`. Add and remove go through `platform_support_operator` (track 8b) unchanged, so both stay audited.
+- **Finding a person by email asks Firebase,** because the database stores no address. The account must have a verified email (anybody can open an unverified account with somebody else's address, and a
+  helper reads every space's tickets), be active, and have signed in once (only then does a profile exist). The database finds only accounts of the administrator's own issuer.
+- **The list shows each helper's current email**, read from Firebase when the page opens; if Firebase does not answer, the names still show. Nothing new is stored. A suspended helper stays listed so they can be removed.
+- **The ticket switch in the notification settings** is offered by the server (`notifications` action `events`), which asks `private.support_staff_for`, the rule `support_command` uses, for each of the
+  person's spaces. Until the server answers, or if it cannot, the switch is hidden. The student settings never show it, as before.
+- Open question for the owner: **EduLabs' helpers get no bell notice for a new ticket.** `emit_support_staff_notice` tells only the space's own people, and a ticket with no space tells nobody. So for a helper
+  who also teaches, the switch shows but nothing is sent to them as a helper. Left as it is (who is told was not part of this job).
+- No demo data: helpers belong to EduLabs, not to a teaching space, so the demo seed does not change.
+
+## Rate limits in the database (2027-01-01; branch `claude/support-helpers-ou5def`, post-V1 job 12, draft `20261231200000`, not applied)
+
+Closes L-5 of the security review (audit A9-10): the limits survive a restart and every app container shares them.
+
+- **Same limits, same window, same trusted address header.** Sign-in (`session`, `provision`) and password reset moved as they were. Sign-in with no trusted address header still has no address limit.
+- **If the database cannot answer, that one request is counted in the server's memory** (the limiter used before), with the same numbers, and the log gets `rate_limit_fallback` with a count, at most once a minute.
+  Refusing instead would lock everybody out of sign-in because a counter is down; letting the request through uncounted would switch the limits off. The server waits at most 1.5 seconds for an answer.
+- **Who may count:** a new database role, `edulabs_limiter`, that can run the two functions and nothing else. Signed-in people, anonymous callers and the service role are refused: with the public key anybody could
+  otherwise use up somebody else's allowance. The web app still holds no service-role key. It signs in as that role with a Firebase custom token, which only the Admin SDK can make (the same boundary as file uploads), so there
+  is **no new secret to set up**. Firebase will show one extra user with no email, `edulabs-rate-limiter`.
+- **Only hashes are stored** (SHA-256 of the limit's name and the identifier). The weekly clean-up deletes finished windows.
+- **New limits, per signed-in person, chosen here because these routes had none:** 60 video passes a minute; 20 accepted invitations (teacher, staff or student link) in 15 minutes; 20 join requests in 15 minutes. The database's own ten
+  join requests an hour still apply.
+- **Not moved:** the live-class Join button (30 a minute) and the upload slots stay per process. They were not in this job, and a restart costs them nothing.
+- No demo data: nothing here belongs to a teaching space.
+
 ## The teacher redesign joins the code (2027-01-01; branch `claude/ui-integration`, no migration)
 
 The partner's `teacher-ui-redesign` is merged as a real merge. His side decides how a teacher screen looks; this side decides behaviour, data, permissions, security and

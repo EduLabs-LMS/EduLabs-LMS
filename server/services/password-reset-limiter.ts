@@ -3,20 +3,20 @@ import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 
 /**
- * A small fixed-window limiter for the password-reset request. It is IN MEMORY, PER SERVER PROCESS: a restart empties it and several instances do
- * not share it (this app has no other limiter; the only other one is the external gateway of the public websites). It holds hashed keys only, never
- * an email or an address, is bounded (the oldest key is dropped when it is full) and is never logged.
+ * The rules, the trusted client address, and a small fixed-window limiter IN MEMORY, PER SERVER PROCESS: a restart empties it and several instances do
+ * not share it. The routes count in the database (rate-limit.ts) and use this one when the database cannot answer; the live-class buttons still use it
+ * directly. It holds hashed keys only, never an email or an address, is bounded (the oldest key is dropped when it is full) and is never logged.
  */
 
 export type LimitRule = { limit: number; windowMs: number };
 export type LimitVerdict = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 /** `release` gives back one count taken by `take` (A7-06: a request that is refused must not use up the allowance of the other buckets). */
-export type Limiter = { take(scope: string, key: string): LimitVerdict; release?(scope: string, key: string): void };
+export type Limiter = { take(scope: string, key: string): LimitVerdict | Promise<LimitVerdict>; release?(scope: string, key: string): void };
 
-export function createLimiter(rules: Record<string, LimitRule>, now: () => number = Date.now, maxKeys = 20000): Limiter {
+export function createLimiter(rules: Record<string, LimitRule>, now: () => number = Date.now, maxKeys = 20000) {
  const buckets = new Map<string, { windowStart: number; count: number }>();
  return {
-  take(scope, key) {
+  take(scope: string, key: string): LimitVerdict {
   const rule = rules[scope];
   if (!rule) throw new Error('Unknown limiter scope');
   const id = scope + ':' + createHash('sha256').update(key).digest('base64url');
@@ -32,7 +32,7 @@ export function createLimiter(rules: Record<string, LimitRule>, now: () => numbe
   bucket.count++;
   return { allowed: true };
   },
-  release(scope, key) {
+  release(scope: string, key: string) {
   const bucket = buckets.get(scope + ':' + createHash('sha256').update(key).digest('base64url'));
   if (bucket && bucket.count > 0) bucket.count--;
   },
@@ -64,7 +64,3 @@ export function clientAddress(headers: { get(name: string): string | null }, env
  const bare = last.replace(/^\[|\]$/g, '').replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}$/, '$1');
  return isIP(bare) ? bare.toLowerCase() : null;
 }
-
-let shared: Limiter | undefined;
-/** One limiter per process. */
-export const passwordResetLimiter = () => (shared ??= createLimiter(passwordResetRules));

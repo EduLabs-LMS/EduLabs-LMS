@@ -65,7 +65,7 @@ function http({ staging = true, sameOrigin = true, viewer = { id: person, backen
     '@/server/services/staff': { staffCommand: async (...a) => { calls.push(['command', a[1], a[2]]); return { ok: true }; }, previewStaffInvitation: async (_, t) => { calls.push(['preview', t]); return {}; },
       acceptStaffInvitation: async (_, t) => { calls.push(['accept', t]); return {}; } },
     '@/server/http/platform-admin-portals': { readJson: async () => ({ body }) },
-    '@/server/http/firebase/route': { validFirebaseOrigin: () => sameOrigin },
+    '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/http/firebase/route': { validFirebaseOrigin: () => sameOrigin },
   });
   const request = { method: 'POST', url: `${origin}/api/teacher/staff`, headers: { get: () => origin } };
   return { calls, handlers, request };

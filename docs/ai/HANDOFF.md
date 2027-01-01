@@ -131,6 +131,17 @@ Merge choices: the R2 and video drafts keep their integration names; `worker_ret
 `npm run check`, the full local SQL run on PostgreSQL 17, `scripts/r2-sql.cjs` and a placeholder production build. No browser
 harness and no Arabic/RTL or design check was run.
 
+## Update 2027-01-01: support helpers on `claude/support-helpers-ou5def`
+
+On top of `claude/week-integration` (`c0f41dd`). The platform admin portal has a Support helpers page (list, add by email, remove) and the ticket switch in the notification settings shows only to people
+who can answer tickets. One draft, **not applied anywhere**: `20261231190000_support_helpers.sql` (sha256 `b8547a5ef17e43d9a29eb314f11c3edaf497d944ed710c2d9ea503077d9ba897`). Not merged, no PR. Next: apply it on dev, run the two new steps of
+`scripts/platform-admin-browser.cjs` in a browser, and add one real helper on staging. One open question is in DECISIONS.md, "Support helpers".
+
+## Update 2027-01-01: rate limits in the database on `claude/support-helpers-ou5def`
+
+On top of the support helpers, same branch. Sign-in, password reset, video passes, accepting invitations and join requests are counted in the database. One draft, **not applied anywhere**: `20261231200000_rate_limits.sql` (sha256
+`44351ff9b7839d25dcefe708bc8172d8b4ebc172715f9f6cd192a6281d76adbf`). Not merged, no PR. Next: apply it on dev, deploy to staging, and make the check in TESTING.md, "Rate limits in the database" (the limiter's own sign-in could not be tried here).
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students

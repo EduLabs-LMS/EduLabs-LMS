@@ -1968,6 +1968,10 @@ export type Database = {
       platform_demo_clear: { Args: { p_org: string }; Returns: Json }
       platform_demo_refresh: { Args: { p_org: string }; Returns: Json }
       platform_demo_status: { Args: { p_org: string }; Returns: Json }
+      platform_support_operator: { Args: { p_user: string; p_active: boolean }; Returns: Json }
+      platform_support_helpers: { Args: never; Returns: Json }
+      platform_support_candidate: { Args: { p_subject: string }; Returns: string }
+      receives_support_tickets: { Args: never; Returns: boolean }
       space_is_demo: { Args: { p_org: string }; Returns: boolean }
       walkthrough_set: { Args: { p_walkthrough: string; p_outcome: string | null }; Returns: Json }
       academic_command: {

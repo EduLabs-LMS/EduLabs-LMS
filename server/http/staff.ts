@@ -7,6 +7,7 @@ import { getSupabaseServerClient } from '@/server/integrations/supabase';
 import { acceptStaffInvitation, previewStaffInvitation, staffCommand } from '@/server/services/staff';
 import { readJson } from '@/server/http/platform-admin-portals';
 import { validFirebaseOrigin } from '@/server/http/firebase/route';
+import { personLimit, tooManyTries } from '@/server/services/rate-limit';
 
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'Vary': 'Cookie' } });
 function failure(error: unknown) {
@@ -16,13 +17,14 @@ function failure(error: unknown) {
 }
 
 /** Every request here: a same-origin POST with a JSON body from a signed-in person. Who may do what is decided by the database. */
-async function body(request: NextRequest): Promise<{ body: unknown } | { response: NextResponse }> {
+async function body(request: NextRequest): Promise<{ body: unknown; viewerId: string } | { response: NextResponse }> {
   if (!isFirebaseStaging()) return { response: reply({ error: 'Not found' }, 404) };
   if (request.method !== 'POST' || !validFirebaseOrigin(request)) return { response: reply({ error: 'Invalid origin' }, 403) };
   if (new URL(request.url).search) return { response: reply({ error: 'Unexpected query' }, 400) };
   const viewer = await getApplicationViewer();
   if (!viewer || viewer.backend !== 'firebase') return { response: reply({ error: 'Sign in required' }, 401) };
-  return readJson(request);
+  const read = await readJson(request);
+  return 'response' in read ? read : { ...read, viewerId: viewer.id };
 }
 
 /** POST /api/teacher/staff: list, invite, revoke an invitation, set a person's permissions, remove a person. */
@@ -44,6 +46,10 @@ function invitation(run: typeof previewStaffInvitation | typeof acceptStaffInvit
       if ('response' in read) return read.response;
       const input = staffInvitationRequest.safeParse(read.body);
       if (!input.success) return reply({ error: 'This invitation link is not valid.', reason: 'invalid' }, 400);
+      if (run === acceptStaffInvitation) {
+        const verdict = await personLimit('accept', read.viewerId);
+        if (!verdict.allowed) return NextResponse.json({ error: tooManyTries, reason: 'limited' }, { status: 429, headers: { 'Cache-Control': 'private, no-store', 'Retry-After': String(verdict.retryAfterSeconds) } });
+      }
       return reply(await run(await getSupabaseServerClient(), input.data.token));
     } catch (error) { return failure(error); }
   };

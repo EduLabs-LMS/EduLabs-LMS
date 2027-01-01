@@ -23,9 +23,10 @@ assert.ok(fontFaces.length >= 8 && fontVars.length === 4, 'expected Figtree, Cap
 const bodyClass = fontVars.map(v => v.match(/^\.([^{]+)\{/)[1]).join(' ');
 
 // ---- fictional backend -------------------------------------------------------------------------
+let helpers = [], helperPosts = [], helperBehaviors = [], helperReads = 0;
 let demos = new Map(), demoPosts = [], demoBehaviors = [], demoStatusFailures = 0, demoLatest = 1;
 let lastAction, portals, posts, behaviors, detailFailures, secrets, dropActions, appliedOnce, actionPosts, emailMode, mailed, invites, viewer, acceptPosts, previewPosts, acceptBodies, acceptDrop, acceptApplied, previewDrop, account, accountSaves, accountFail, accountGets;
-function reset() { demos = new Map(); demoPosts = []; demoBehaviors = []; demoStatusFailures = 0; demoLatest = 1; portals = []; posts = []; behaviors = []; detailFailures = 0; secrets = []; dropActions = null; appliedOnce = false; actionPosts = 0; emailMode = 'sent'; mailed = []; invites = new Map(); viewer = { email: 'invited.teacher@example.test', verified: true }; acceptPosts = 0; previewPosts = 0; acceptBodies = []; acceptDrop = null; acceptApplied = false; previewDrop = false; account = { user_id: 'u1', first_name: 'Invited', last_name: 'Teacher', avatar_id: null, onboarding_completed_at: '2030-01-01T00:00:00Z', revision: 3 }; accountSaves = []; accountFail = 0; accountGets = 0; }
+function reset() { helpers = []; helperPosts = []; helperBehaviors = []; helperReads = 0; demos = new Map(); demoPosts = []; demoBehaviors = []; demoStatusFailures = 0; demoLatest = 1; portals = []; posts = []; behaviors = []; detailFailures = 0; secrets = []; dropActions = null; appliedOnce = false; actionPosts = 0; emailMode = 'sent'; mailed = []; invites = new Map(); viewer = { email: 'invited.teacher@example.test', verified: true }; acceptPosts = 0; previewPosts = 0; acceptBodies = []; acceptDrop = null; acceptApplied = false; previewDrop = false; account = { user_id: 'u1', first_name: 'Invited', last_name: 'Teacher', avatar_id: null, onboarding_completed_at: '2030-01-01T00:00:00Z', revision: 3 }; accountSaves = []; accountFail = 0; accountGets = 0; }
 reset();
 const iso = (days = 0) => new Date(Date.UTC(2030, 0, 2, 3, 4) + days * 86400000).toISOString();
 function fictionalPortal(request, status = 'pending') {
@@ -78,19 +79,21 @@ import { ProvisionForm } from '@/frontend/features/platform-admin/provision-form
 import { TeachersView } from '@/frontend/features/platform-admin/teachers-view';
 import { PortalView } from '@/frontend/features/platform-admin/portal-view';
 import { SettingsView } from '@/frontend/features/platform-admin/settings-view';
+import { SupportHelpersView } from '@/frontend/features/platform-admin/support-helpers-view';
 import { TeacherInvitationView } from '@/frontend/features/teacher-invitation/invitation-view';
 const q = new URLSearchParams(location.search), view = q.get('view') || 'new';
-window.__pathname = view === 'invite' ? '/teacher-invitation' : view === 'settings' ? '/platform-admin/settings' : view === 'new' ? '/platform-admin/teachers/new' : '/platform-admin/teachers' + (view === 'detail' ? '/' + q.get('id') : '');
+window.__pathname = view === 'invite' ? '/teacher-invitation' : view === 'settings' ? '/platform-admin/settings' : view === 'support' ? '/platform-admin/support' : view === 'new' ? '/platform-admin/teachers/new' : '/platform-admin/teachers' + (view === 'detail' ? '/' + q.get('id') : '');
 function Body() {
  const [data, setData] = React.useState(undefined);
  React.useEffect(() => {
   if (view === 'new' || view === 'settings') return;
-  fetch(view === 'list' ? '/api/platform-admin/portals' : '/api/platform-admin/portals/' + q.get('id')).then(r => r.ok ? r.json() : null).then(setData, () => setData(null));
+  fetch(view === 'list' ? '/api/platform-admin/portals' : view === 'support' ? '/api/platform-admin/support-helpers' : '/api/platform-admin/portals/' + q.get('id')).then(r => r.ok ? r.json() : null).then(setData, () => setData(null));
  }, []);
  if (view === 'new') return <ProvisionForm />;
  if (view === 'settings') return <SettingsView />;
  if (data === undefined) return <p>Loading…</p>;
  if (view === 'list') return <TeachersView initial={data} />;
+ if (view === 'support') return <SupportHelpersView initial={data} />;
  return <PortalView initial={data} portalId={q.get('id')} />;
 }
 createRoot(document.getElementById('root')).render(
@@ -167,6 +170,24 @@ createRoot(document.getElementById('root')).render(
     if (behavior === 'conflict' || portals.some(p => p.invitations[0].teacherEmail === input.teacherEmail && p.invitations[0].status === 'pending')) return send({ error: 'exists', reason: 'pending_exists' }, 409);
     const detail = fictionalPortal(input); portals.unshift(detail);
     send({ organizationId: detail.organizationId, invitationId: detail.invitations[0].id, courseId: detail.courses[0].id, expiresAt: detail.invitations[0].expiresAt, invitationLink: detail.invitations[0].link, delivery: 'not_sent', reusable: true }, 201);
+   });
+  }
+  if (url.pathname === '/api/platform-admin/support-helpers') {
+   if (req.method === 'GET') { helperReads++; if (helperBehaviors[0] === 'read-outage') { helperBehaviors.shift(); return send({ error: 'down', reason: 'unavailable' }, 503); } return send({ items: helpers }); }
+   return body().then(async input => {
+    helperPosts.push(input);
+    const behavior = helperBehaviors.shift() || 'ok';
+    const apply = () => {
+     if (input.action === 'remove') { const had = helpers.some(h => h.userId === input.userId); helpers = helpers.filter(h => h.userId !== input.userId); return [200, { userId: input.userId, active: false, changed: had }]; }
+     if (input.email === 'nobody@example.test') return [404, { error: 'none', reason: 'no_account' }];
+     if (input.email === 'unverified@example.test') return [409, { error: 'not ready', reason: 'account_not_ready' }];
+     const known = helpers.find(h => h.email === input.email); if (known) return [200, { userId: known.userId, active: true, changed: false }];
+     const fresh = { userId: randomUUID(), name: 'Helper ' + (helpers.length + 1), email: input.email, accountActive: true }; helpers = [...helpers, fresh]; return [200, { userId: fresh.userId, active: true, changed: true }];
+    };
+    if (behavior === 'drop-applied') { apply(); helperBehaviors.unshift('sticky-drop'); return req.socket.destroy(); }
+    if (behavior === 'sticky-drop') { helperBehaviors.unshift('sticky-drop'); return req.socket.destroy(); }
+    if (behavior === 'slow') await new Promise(r => setTimeout(r, 600));
+    const [status, payload] = apply(); send(payload, status);
    });
   }
   const demoMatch = url.pathname.match(/^\/api\/platform-admin\/portals\/([0-9a-f-]{36})\/demo$/);
@@ -1225,6 +1246,27 @@ createRoot(document.getElementById('root')).render(
   await page.screenshot({ path: path.join(shots, 'demo-section-desktop-ar.png'), fullPage: true });
   await setLang('en'); await setTheme('dark'); await openDemoPortal(p.organizationId); await accessible('demo section, dark'); await page.screenshot({ path: path.join(shots, 'demo-section-desktop-en-dark.png'), fullPage: true });
   await setTheme('light'); await page.setViewportSize({ width: 1440, height: 900 });
+ });
+ const helperRow = text => page.locator('[data-helper]').filter({ hasText: text });
+ await step('Support helpers: reachable from the menu; add by email, a second click sends nothing, refusals sit on the field and keep the address', async () => {
+  reset(); await open('view=support'); await page.getByText('No support helpers yet').waitFor();
+  assert.equal(await page.locator('.pa-nav a[aria-current="page"]').innerText(), 'Support helpers');
+  const email = page.locator('#pa-helper-email'), add = page.getByRole('button', { name: 'Add helper' });
+  await email.fill('not an address'); await add.click(); await page.locator('#pa-helper-email-error').waitFor(); assert.deepEqual(helperPosts, [], 'a bad address is not sent');
+  for (const [address, words] of [['nobody@example.test', /No EduLabs account/], ['unverified@example.test', /cannot be added yet/]]) {
+   await email.fill(address); await add.click(); await page.locator('#pa-helper-email-error').filter({ hasText: words }).waitFor(); assert.equal(await email.inputValue(), address);
+  }
+  helperPosts = []; helperBehaviors = ['slow']; await email.fill('mona@example.test'); await add.dblclick(); await helperRow('mona@example.test').waitFor();
+  assert.deepEqual(helperPosts, [{ action: 'add', email: 'mona@example.test' }], 'one request'); assert.equal(await email.inputValue(), ''); await page.getByText('Helper added.').waitFor();
+  await email.fill('mona@example.test'); await email.press('Enter'); await page.getByText('already a helper').waitFor(); assert.equal(await page.locator('[data-helper]').count(), 1);
+ });
+ await step('Support helpers: removing asks first; Cancel changes nothing; a dropped connection is settled by reading the list again', async () => {
+  reset(); helpers = [{ userId: randomUUID(), name: 'Mona', email: 'mona@example.test', accountActive: true }, { userId: randomUUID(), name: null, email: null, accountActive: false }];
+  await open('view=support'); await helperRow('Mona').waitFor(); await helperRow('Account suspended').waitFor();
+  await page.getByRole('button', { name: 'Remove Mona' }).click(); await page.getByRole('button', { name: 'Cancel' }).click(); assert.deepEqual(helperPosts, []);
+  await page.getByRole('button', { name: 'Remove Mona' }).click(); helperBehaviors = ['drop-applied']; await page.getByRole('button', { name: 'Yes, remove' }).click();
+  await page.getByText('The connection dropped').waitFor(); await helperRow('Mona').waitFor({ state: 'detached' }); assert.equal(await page.locator('[data-helper]').count(), 1);
+  helperBehaviors = ['read-outage']; await page.getByRole('button', { name: 'Refresh' }).click(); await page.getByRole('button', { name: 'Retry' }).click(); await page.getByRole('button', { name: 'Retry' }).waitFor({ state: 'detached' });
  });
  await step('the real middleware (Firebase staging) let every API call of this suite through, and still refuses a demo-like path that is not allow-listed', async () => {
   assert.deepEqual(middlewareRefusals, [], 'no request of the suite was blocked by middleware.ts');

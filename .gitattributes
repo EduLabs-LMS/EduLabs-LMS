@@ -75,3 +75,5 @@ supabase/migrations/20261231140000_staff_permissions.sql -text
 supabase/migrations/20261231150000_notification_cleanup.sql -text
 supabase/migrations/20261231170000_video_passes.sql -text
 supabase/migrations/20261231180000_plan_limits.sql -text
+supabase/migrations/20261231190000_support_helpers.sql -text
+supabase/migrations/20261231200000_rate_limits.sql -text

@@ -18,7 +18,7 @@ const env = { VIDEO_GATEWAY_URL: ORIGIN, VIDEO_PASS_ISSUER: ISS, VIDEO_PASS_SIGN
 function service({ viewer = { id: USER, backend: 'firebase', displayName: 'Learner' }, data = { user_id: USER, name: 'Mona Adel', video_id: VIDEO }, error = null } = {}) {
   const calls = [];
   const mod = load('server/services/video-pass.ts', {
-    '@/server/services/application-auth': { getApplicationViewer: async () => viewer },
+    '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/services/application-auth': { getApplicationViewer: async () => viewer },
     '@/server/integrations/supabase': { getSupabaseServerClient: async () => ({ rpc: async (...a) => { calls.push(a); return { data: error ? null : data, error }; } }) },
   });
   return { ...mod, calls };
@@ -85,7 +85,7 @@ test('the request: same origin, JSON, small, and only the part id; nobody can na
   const issued = [];
   const { videoPassPOST } = load('server/http/video-pass.ts', {
     'next/server': { NextResponse: { json: (body, init) => ({ body, status: init.status, headers: init.headers }) } },
-    '@/server/http/firebase/route': { validFirebaseOrigin: r => r.headers.get('origin') === 'https://school.example' },
+    '@/server/services/rate-limit': { personLimit: async () => ({ allowed: true }), tooManyTries: '' }, '@/server/http/firebase/route': { validFirebaseOrigin: r => r.headers.get('origin') === 'https://school.example' },
     '@/server/services/video-pass': { issueVideoPass: async (...a) => { issued.push(a); return { ok: true }; } },
     '@/shared/auth-config': { isFirebaseStaging: () => true },
   });

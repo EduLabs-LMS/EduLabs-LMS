@@ -41,9 +41,9 @@ export async function requestPasswordReset(rawBody: unknown, client: { address: 
  const checks: { scope: string; key: string }[] = [{ scope: client.address ? 'ip' : 'shared', key: client.address ?? 'shared' }, { scope: 'email', key: email }, { scope: 'emailDay', key: email }];
  const taken: { scope: string; key: string }[] = [];
  for (const check of checks) {
-  const verdict = deps.limiter.take(check.scope, check.key);
+  const verdict = await deps.limiter.take(check.scope, check.key);
   if (!verdict.allowed) {
-   for (const t of taken) deps.limiter.release?.(t.scope, t.key);
+   for (const t of taken) await deps.limiter.release?.(t.scope, t.key);
    deps.log('limited'); return { status: 429, body: { error: 'rate_limited', retryAfterSeconds: verdict.retryAfterSeconds } };
   }
   taken.push(check);

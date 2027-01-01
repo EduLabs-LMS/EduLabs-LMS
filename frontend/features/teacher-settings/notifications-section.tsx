@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Switch } from '@/frontend/components/design/controls';
 import { L, useLanguage } from '@/frontend/components/language-provider';
 import { communicate } from '@/frontend/lib/communications';
-import { eventLabels, notificationEvents, type NotificationPreference } from '@/shared/contracts/communications';
+import { eventLabels, type NotificationEvent, type NotificationPreference } from '@/shared/contracts/communications';
+import { useOfferedEvents } from './offered-events';
 
 /**
  * Settings > Notifications (matches reference/settings-notifications/Desktop-EN-Light.png):
@@ -11,6 +12,7 @@ import { eventLabels, notificationEvents, type NotificationPreference } from '@/
  */
 export function TeacherNotificationsSection() {
   const { t, ui } = useLanguage();
+  const events = useOfferedEvents();
   const [prefs, setPrefs] = useState<NotificationPreference[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,7 +42,7 @@ export function TeacherNotificationsSection() {
     else setPushOn(false);
   }, [readPush]);
 
-  async function preference(event: (typeof notificationEvents)[number], inApp: boolean, push: boolean) {
+  async function preference(event: NotificationEvent, inApp: boolean, push: boolean) {
     setBusy(true);
     setError('');
     try {
@@ -99,7 +101,7 @@ export function TeacherNotificationsSection() {
         <span className="d-meta"><L id="notifications.push" /></span>
       </div>
       <ul className="d-list">
-        {notificationEvents.map(event => {
+        {events.map(event => {
           const p = prefs.find(v => v.event_type === event);
           return <li key={event} className="d-row d-row--action d-notif-pref-row">
             <span className="d-row-body"><span className="d-label"><L text={eventLabels[event]} /></span></span>

@@ -28,7 +28,7 @@ insert into wr_md5 values
   ('private.notification_opens(uuid,uuid)','23f02e91ceec25941d774d8a3d38d04f'),
   ('private.notification_visible(uuid,uuid)','a2178500c099f6b012f27d520159b34e'),
   ('private.notification_worker(text,jsonb)','372d2ad72475166f66e19c9c6c25256f'),
-  ('private.worker_retention(boolean)','afa062aeedc2e4e772af702224fad8c7'),
+  ('private.worker_retention(boolean)','6ccb7cea3e50cf8481a476782a438c41'), -- 20261231200000_rate_limits.sql: 20261231150000's body and the rate-limit step
   ('private.worker_stats()','bde006a2e3c06c17ff0b59bf9d92315b'),
   ('private.worker_storage(text,boolean)','7d4e577d1ef4813979be5ac7005f4a43'),
   ('private.worker_task(text,jsonb)','12584de73caf48b8ae32359e05db9eed');

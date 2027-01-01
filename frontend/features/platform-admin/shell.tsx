@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowLeft, Menu, Settings, Users, X } from 'lucide-react';
+import { ArrowLeft, LifeBuoy, Menu, Settings, Users, X } from 'lucide-react';
 import { useLanguage } from '@/frontend/components/language-provider';
 import { Brand, Button, ButtonLink } from '@/frontend/design-system';
 
@@ -19,6 +19,7 @@ export function PlatformAdminShell({ name, children }: { name: string; children:
   return () => window.removeEventListener('keydown', close);
  }, [navOpen]);
  const onTeachers = pathname?.startsWith('/platform-admin/teachers') ?? false;
+ const onSupport = pathname?.startsWith('/platform-admin/support') ?? false;
  const onSettings = pathname?.startsWith('/platform-admin/settings') ?? false;
 
  return <div className="eds-root pa-root" data-platform-admin data-appearance-island data-nav-open={navOpen}>
@@ -30,6 +31,9 @@ export function PlatformAdminShell({ name, children }: { name: string; children:
    <nav className="pa-nav" aria-label={t('pa.nav.main')}>
     <Link href="/platform-admin/teachers" className="pa-link" aria-current={onTeachers ? 'page' : undefined}>
      <Users size={18} aria-hidden="true" />{t('pa.nav.teachers')}
+    </Link>
+    <Link href="/platform-admin/support" className="pa-link" aria-current={onSupport ? 'page' : undefined}>
+     <LifeBuoy size={18} aria-hidden="true" />{t('pa.nav.support')}
     </Link>
    </nav>
    <div className="pa-sidebar-foot">

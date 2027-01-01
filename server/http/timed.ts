@@ -26,6 +26,7 @@ import { videoPassPOST } from './video-pass';
 import { lessonBlockResourceGET, lessonResourceGET } from './lesson-resource';
 import { lessonOpenedPOST } from './lesson-opened';
 import { platformDemoRoute } from './platform-admin-demo';
+import { platformSupportHelpersHTTP } from './platform-admin-support';
 import { acceptStaffInvitationPOST, previewStaffInvitationPOST, teacherStaffPOST } from './staff';
 import { acceptTeacherInvitationHTTP, platformPortalRoute, platformPortalsHTTP, previewTeacherInvitationHTTP } from './platform-admin-portals';
 import { renameSpacePATCH } from './teacher-space';
@@ -91,6 +92,7 @@ export const timedLessonBlockResourceGET = withServerTiming(lessonBlockResourceG
 export const timedLessonResourceGET = withServerTiming(lessonResourceGET);
 export const timedLessonOpenedPOST = withServerTiming(lessonOpenedPOST);
 export const timedPlatformDemoRoute = withServerTiming(platformDemoRoute);
+export const timedPlatformSupportHelpersHTTP = withServerTiming(platformSupportHelpersHTTP);
 export const timedPlatformPortalRoute = withServerTiming(platformPortalRoute);
 export const timedPlatformPortalsHTTP = withServerTiming(platformPortalsHTTP);
 export const timedAcceptTeacherInvitationHTTP = withServerTiming(acceptTeacherInvitationHTTP);

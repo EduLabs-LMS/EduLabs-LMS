@@ -82,7 +82,7 @@ A9-01 asked for a read-back of: email enumeration protection, one account per em
 
 **L-4. A dead student feedback form still ships the Quill editor. OPEN.** `frontend/features/courses/feedback/feedback-form.tsx:18` and the `Preview` components use `react-quill-new` (`package.json:69`; GHSA-v3m3-f69x-jf25, low: XSS through Quill's HTML export). No API route accepts feedback, so the form cannot store anything; remove it with the legacy student UI in a cleanup.
 
-**L-5. Rate limits are in one process's memory. OPEN (accepted as A9-10).** `server/services/password-reset-limiter.ts` (`createLimiter`). They reset on restart and are not shared by two containers. The per-address sign-in and reset buckets exist only when the operator names a trusted address header (`:58`); without it only the per-uid and per-email buckets apply, so no one can lock everybody out, but one address is not limited. Fine for one container; move to the database before scaling out.
+**L-5. Rate limits are in one process's memory. FIXED IN BRANCH 2027-01-01 (`20261231200000_rate_limits.sql`, not applied yet; DECISIONS.md, "Rate limits in the database"). As found:** `server/services/password-reset-limiter.ts` (`createLimiter`). They reset on restart and are not shared by two containers. The per-address sign-in and reset buckets exist only when the operator names a trusted address header (`:58`); without it only the per-uid and per-email buckets apply, so no one can lock everybody out, but one address is not limited. Fine for one container; move to the database before scaling out.
 
 ## Verified by the new tests
 
