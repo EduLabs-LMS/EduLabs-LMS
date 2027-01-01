@@ -115,6 +115,22 @@ migration `20261230130000`). Not pushed, not merged. Tests: `scripts/security-re
 
 Not pushed or deployed. Before trusting it on staging, open the browser console and go through: Google and email sign-in, a file upload, a lesson video (YouTube and uploaded), a homework PDF, and Start class / Join. A "Refused to ... Content Security Policy" line names the origin to add in `middleware.ts`.
 
+## Update 2027-01-01: notification clean-up and plan limits merged on `claude/week-integration`
+
+Branched from `claude/post-v1-integration` (02b5133). It merges `claude/notification-cleanup-v1` (d951508), then
+`claude/plan-limits-v1` (719abcb). Local only: not pushed, not merged elsewhere, not deployed, no database changed.
+
+Migrations not applied on dev, in this order (rows 77 to 84 of [PRODUCTION-MIGRATIONS.md](PRODUCTION-MIGRATIONS.md)):
+`20261230120000_teacher_pages_speed`, `20261230130000_trusted_issuers`, `20261231130000_rls_speed_academics_reports`,
+`20261231140000_staff_permissions`, `20261231150000_notification_cleanup`, `20261231160000_r2_only_storage`,
+`20261231170000_video_passes`, `20261231180000_plan_limits`. Their SHA-256 values are in `scripts/migrations.sha256`.
+"Not applied" is what the repository records; no database was asked.
+
+Merge choices: the R2 and video drafts keep their integration names; `worker_retention`'s md5 pins in `cleanup.sql` and
+`worker-retention.sql` are the clean-up's body, `group_command`'s is the integration one. Checked on the merged tree:
+`npm run check`, the full local SQL run on PostgreSQL 17, `scripts/r2-sql.cjs` and a placeholder production build. No browser
+harness and no Arabic/RTL or design check was run.
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students
