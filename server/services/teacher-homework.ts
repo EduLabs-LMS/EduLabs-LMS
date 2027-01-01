@@ -86,7 +86,7 @@ export async function homeworkLifecycle(userId: string, id: string, input: Homew
   if (error) return homeworkReply(error);
   const nextId = String(next);
   // A clone's solution files are copied by the existing clone flow; if that fails the draft says so in the wizard (mediaCopyPending).
-  if (input.action === 'clone') { try { await service.copyCloneMedia(nextId); } catch { return { status: 200, body: { id: nextId, mediaCopyPending: true } }; } }
+  if (input.action === 'clone') { try { await service.copyCloneMedia(nextId); } catch (failed) { return { status: 200, body: { id: nextId, mediaCopyPending: true, ...((failed as { reason?: string }).reason === 'plan_limit' && { message: (failed as Error).message }) } }; } }
   return { status: 200, body: { id: nextId } };
 }
 

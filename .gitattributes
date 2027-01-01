@@ -74,3 +74,4 @@ supabase/migrations/20261231130000_rls_speed_academics_reports.sql -text
 supabase/migrations/20261231140000_staff_permissions.sql -text
 supabase/migrations/20261231150000_notification_cleanup.sql -text
 supabase/migrations/20261231170000_video_passes.sql -text
+supabase/migrations/20261231180000_plan_limits.sql -text
