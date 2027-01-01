@@ -115,6 +115,12 @@ migration `20261230130000`). Not pushed, not merged. Tests: `scripts/security-re
 
 Not pushed or deployed. Before trusting it on staging, open the browser console and go through: Google and email sign-in, a file upload, a lesson video (YouTube and uploaded), a homework PDF, and Start class / Join. A "Refused to ... Content Security Policy" line names the origin to add in `middleware.ts`.
 
+## Update 2027-01-01: support helpers on `claude/support-helpers-ou5def`
+
+Branched from `claude/post-v1-integration` (`02b5133`). The platform admin portal has a Support helpers page (list, add by email, remove) and the ticket switch in the notification settings shows only to people
+who can answer tickets. One draft, **not applied anywhere**: `20261231190000_support_helpers.sql` (sha256 `b8547a5ef17e43d9a29eb314f11c3edaf497d944ed710c2d9ea503077d9ba897`). Not merged, no PR. Next: apply it on dev, run the two new steps of
+`scripts/platform-admin-browser.cjs` in a browser, and add one real helper on staging. One open question is in DECISIONS.md, "Support helpers".
+
 ## Hard-coded English and placeholder text left after UI batch 2 (2026-11-27)
 
 Fix track 3 (`claude/fix-03-full-time`) adds English only where the screen shows its own words from the reason: the database messages "Students

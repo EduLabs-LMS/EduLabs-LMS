@@ -9,7 +9,7 @@ import { Switch } from '@/frontend/components/design/controls';
 import { Button } from '@/frontend/components/ui/button';
 import { Popover,PopoverContent,PopoverTrigger } from '@/frontend/components/ui/popover';
 import { communicate } from '@/frontend/lib/communications';
-import { eventLabels,notificationEvents,type NotificationCount,type NotificationPage,type NotificationPreference } from '@/shared/contracts/communications';
+import { eventLabels,notificationEvents,type NotificationCount,type NotificationEvent,type NotificationOffer,type NotificationPage,type NotificationPreference } from '@/shared/contracts/communications';
 const panel='rounded-2xl border-2 border-black bg-white p-5 shadow-hard-sm';
 // support_ticket goes only to a space's owners and admins, so the student settings do not offer it.
 const studentNotificationEvents=notificationEvents.filter(e=>e!=='support_ticket');
@@ -56,10 +56,12 @@ export function NotificationsView(){
  const { language, t, ui } = useLanguage();
  const teacher=useTeacherSurface();
  const [data,setData]=useState<NotificationPage|null>(null),[filter,setFilter]=useState('all'),[page,setPage]=useState(0),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
- const [prefs,setPrefs]=useState<NotificationPreference[]>([]),[pushStatus,setPushStatus]=useState(''),[publicKey,setPublicKey]=useState(''),[pushOn,setPushOn]=useState<boolean|null>(null),[pushSupported,setPushSupported]=useState(true);
+ const [prefs,setPrefs]=useState<NotificationPreference[]>([]),[offered,setOffered]=useState<readonly NotificationEvent[]>(studentNotificationEvents),[pushStatus,setPushStatus]=useState(''),[publicKey,setPublicKey]=useState(''),[pushOn,setPushOn]=useState<boolean|null>(null),[pushSupported,setPushSupported]=useState(true);
  const load=useCallback(async()=>{setLoading(true);setError('');try{setData(await communicate<NotificationPage>('notifications','list',{filter,page}));}catch(e){setError((e as Error).message);}finally{setLoading(false);}},[filter,page]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{void communicate<NotificationPreference[]>('notifications','preferences').then(setPrefs).catch(e=>setError(e.message));void communicate<{publicKey:string|null}>('notifications','push-config').then(v=>setPublicKey(v.publicKey??'')).catch(()=>setPushStatus('Browser push configuration is unavailable.'));},[]);
+ // The ticket switch is for people who can answer tickets, and only the server knows who that is: until it says so (or if it cannot answer) the switch stays away.
+ useEffect(()=>{if(teacher)void communicate<NotificationOffer>('notifications','events').then(v=>setOffered(v.events)).catch(()=>{});},[teacher]);
  // What this browser has now, read without asking for any permission: the switch starts from the truth.
  const readPush=useCallback(()=>Promise.resolve().then(()=>navigator.serviceWorker.getRegistration()).then(r=>r?r.pushManager.getSubscription():null).then(s=>setPushOn(Boolean(s))).catch(()=>setPushOn(false)),[]);
  useEffect(()=>{const supported=window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;setPushSupported(supported);if(supported)void readPush();else setPushOn(false);},[readPush]);
@@ -75,7 +77,7 @@ export function NotificationsView(){
   }catch(e){setPushStatus((e as Error).message);}finally{setBusy(false);}
  }
  const pushText=pushStatus||(!pushSupported?'Browser push is unsupported here. Use a supported browser over HTTPS. On iOS, a supported Home Screen web app may be required.':!publicKey?'Browser push is not configured. In-app notifications remain available.':'Push availability depends on your browser and server dispatcher.');
- if(teacher)return <TeacherNotifications rows={data?.rows??null} unread={data?.unread??0} labels={eventLabels} filter={filter} page={page} loading={loading} error={error} busy={busy} prefs={prefs} publicKey={publicKey} pushOn={pushOn} pushSupported={pushSupported} pushText={pushText} onFilter={f=>{setFilter(f);setPage(0);}} onPage={setPage} onRetry={()=>void load()} onAction={(name,body)=>void action(name,body)} onPreference={(event,inApp,on)=>void preference(event,inApp,on)} onPush={next=>void push(next).then(readPush)}/>;
+ if(teacher)return <TeacherNotifications rows={data?.rows??null} unread={data?.unread??0} labels={eventLabels} filter={filter} page={page} loading={loading} error={error} busy={busy} events={offered} prefs={prefs} publicKey={publicKey} pushOn={pushOn} pushSupported={pushSupported} pushText={pushText} onFilter={f=>{setFilter(f);setPage(0);}} onPage={setPage} onRetry={()=>void load()} onAction={(name,body)=>void action(name,body)} onPreference={(event,inApp,on)=>void preference(event,inApp,on)} onPush={next=>void push(next).then(readPush)}/>;
  return <div className="mx-auto max-w-4xl space-y-5 pb-12">
   <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-black bg-white p-5 shadow-hard"><h1 className="flex items-center gap-3 font-display text-3xl"><Bell/><L id="settings.notifications"/></h1><Button disabled={busy||!data?.unread} onClick={()=>void action('read-all')}><L id="notifications.mark_all_as_read"/></Button></div>
   {error&&<p role="alert" className={panel}><L text={error}/><Button variant="outline" onClick={()=>void load()}><L id="home.retry"/></Button></p>}

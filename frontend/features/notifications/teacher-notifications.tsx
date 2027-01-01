@@ -5,16 +5,15 @@ import { Button, buttonClass } from '@/frontend/components/design/button';
 import { SegmentedControl, Switch } from '@/frontend/components/design/controls';
 import { PageHeader } from '@/frontend/components/design/page-header';
 import { DesignSkeleton } from '@/frontend/components/design/skeleton';
-import { notificationEvents } from '@/shared/contracts/communications';
+import type { NotificationEvent } from '@/shared/contracts/communications';
 
 type Row = { id: string; event_type: string; created_at: string; read_at: string | null; link: string | null };
 type Preference = { event_type: string; in_app: boolean; push: boolean };
-type EventName = typeof notificationEvents[number];
 
 /** The Notifications page inside the teacher app: the same data and the same handlers as the shared page, drawn with the design components. */
-export function TeacherNotifications({ rows, unread, labels, filter, page, loading, error, busy, prefs, publicKey, pushOn, pushSupported, pushText, onFilter, onPage, onRetry, onAction, onPreference, onPush }: {
-  rows: readonly Row[] | null; unread: number; labels: Record<string, string>; filter: string; page: number; loading: boolean; error: string; busy: boolean; prefs: readonly Preference[]; publicKey: string; pushOn: boolean | null; pushSupported: boolean; pushText: string;
-  onFilter: (filter: string) => void; onPage: (page: number) => void; onRetry: () => void; onAction: (name: string, body?: unknown) => void; onPreference: (event: EventName, inApp: boolean, push: boolean) => void; onPush: (next: boolean) => void;
+export function TeacherNotifications({ rows, unread, labels, filter, page, loading, error, busy, events, prefs, publicKey, pushOn, pushSupported, pushText, onFilter, onPage, onRetry, onAction, onPreference, onPush }: {
+  rows: readonly Row[] | null; unread: number; labels: Record<string, string>; filter: string; page: number; loading: boolean; error: string; busy: boolean; /** The switches the server offers this person. */ events: readonly NotificationEvent[]; prefs: readonly Preference[]; publicKey: string; pushOn: boolean | null; pushSupported: boolean; pushText: string;
+  onFilter: (filter: string) => void; onPage: (page: number) => void; onRetry: () => void; onAction: (name: string, body?: unknown) => void; onPreference: (event: NotificationEvent, inApp: boolean, push: boolean) => void; onPush: (next: boolean) => void;
 }) {
   const { language, t, ui } = useLanguage();
   return <div data-teacher-notifications className="d-page">
@@ -48,7 +47,7 @@ export function TeacherNotifications({ rows, unread, labels, filter, page, loadi
       <p className="d-meta"><L id="notifications.push_permission_is_requested_only" /></p>
       <Switch data-browser-push checked={pushOn === true} disabled={busy || pushOn === null || !pushSupported || (pushOn !== true && !publicKey)} reasonId="browser-push-status" onChange={onPush} label={<L id="notifications.browser_push" />} />
       <p id="browser-push-status" role="status" data-browser-push-status className="d-meta"><L text={pushText} /></p>
-      <ul className="d-list">{notificationEvents.map(event => {
+      <ul className="d-list">{events.map(event => {
         const p = prefs.find(v => v.event_type === event);
         return <li key={event} className="d-row d-row--action">
           <span className="d-row-body"><span className="d-body"><L text={labels[event]} /></span></span>

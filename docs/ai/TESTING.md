@@ -778,3 +778,13 @@ homeserver on 127.0.0.1, with stand-in `docker` and `df`. No real server or toke
 `LMS_SQL_ONLY=staff-permissions` runs `supabase/tests/staff-permissions.sql` (each switch allowed and refused, presets, scope, owner/admin rules, invitations)
 and `scripts/staff-permissions-landing.cjs`, which builds a database from the migrations before `20261231140000`, records what every person can do and read,
 applies that one file and requires the record to be identical. Server side: `scripts/staff-permissions.test.cjs`.
+
+## Support helpers (`claude/support-helpers-ou5def`)
+
+- `LMS_SQL_ONLY=support-helpers` runs `supabase/tests/support-helpers.sql` (61 checks: who is refused, the look-up by issuer and subject, a helper in and out of the ticket assignees, the ticket switch for
+  twelve kinds of people) and `scripts/support-helpers-sql.cjs`, which drives the real route, gate, service and contract against those functions with a stand-in for Firebase's account look-up.
+- `scripts/support-helpers.test.cjs` (11 tests, in `npm test`): the contract, the service, the route's gates, the page's states and the notification settings.
+- `scripts/platform-admin-browser.cjs` has two new steps ("Support helpers: ..."). They were written on a machine with no browser and **have not run in Chromium yet**: run
+  `PA_ONLY="Support helpers|middleware|uncaught" node scripts/platform-admin-browser.cjs` after a build. The same clicks passed there against the real component in jsdom.
+- Not checked: a real Firebase account look-up (`getUserByEmail`, `getUsers`) on staging.
+- `npm test` needs Node 24, as the image has: on Node 22 about 50 tests are reported as cancelled ("the event loop has already resolved"), on any commit.

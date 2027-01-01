@@ -1063,3 +1063,17 @@ Not done, on purpose:
   from text that still reads it. `20261231150000` is left for the notification cleanup, which was not committed when this was built.
 * The R2 and video gateway origins are in the enforced policy in `middleware.ts`, read when a request is served.
 * `scripts/lms-storage-maintenance.cjs` stays removed (R2 storage had added R2 deletion to it; the worker's storage sweep does both).
+
+## Support helpers (2027-01-01; branch `claude/support-helpers-ou5def`, post-V1 job 9, draft `20261231190000`, not applied)
+
+Owner rule (2026-12-23): EduLabs' own support helpers are added and removed only by a platform administrator; inside a teaching space, "answer support tickets" is one of the per-person permissions.
+
+- **The page** is `/platform-admin/support`. Add and remove go through `platform_support_operator` (track 8b) unchanged, so both stay audited.
+- **Finding a person by email asks Firebase,** because the database stores no address. The account must have a verified email (anybody can open an unverified account with somebody else's address, and a
+  helper reads every space's tickets), be active, and have signed in once (only then does a profile exist). The database finds only accounts of the administrator's own issuer.
+- **The list shows each helper's current email**, read from Firebase when the page opens; if Firebase does not answer, the names still show. Nothing new is stored. A suspended helper stays listed so they can be removed.
+- **The ticket switch in the notification settings** is offered by the server (`notifications` action `events`), which asks `private.support_staff_for`, the rule `support_command` uses, for each of the
+  person's spaces. Until the server answers, or if it cannot, the switch is hidden. The student settings never show it, as before.
+- Open question for the owner: **EduLabs' helpers get no bell notice for a new ticket.** `emit_support_staff_notice` tells only the space's own people, and a ticket with no space tells nobody. So for a helper
+  who also teaches, the switch shows but nothing is sent to them as a helper. Left as it is (who is told was not part of this job).
+- No demo data: helpers belong to EduLabs, not to a teaching space, so the demo seed does not change.
